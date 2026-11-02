@@ -1,0 +1,217 @@
+import type {
+  AuthResult,
+  OnboardingInput,
+  PathView,
+  PublicUser,
+  ReplayView,
+  SubmitTakeResult,
+  SurveyAnswer,
+  TakeView,
+} from "./types";
+
+/** Error from the API, or a network failure (status 0). */
+export class ApiError extends Error {
+  constructor(
+    public readonly status: number,
+    public readonly code: string,
+    message: string,
+    public readonly retryable: boolean = false,
+  ) {
+    super(message);
+    this.name = "ApiError";
+  }
+}
+
+export interface Tokens {
+  accessToken: string;
+  refreshToken: string;
+}
+
+/** Where tokens live: localStorage on web, SecureStore on mobile. */
+export interface TokenStore {
+  load(): Promise<Tokens | null>;
+  save(tokens: Tokens): Promise<void>;
+  clear(): Promise<void>;
+}
+
+export interface ApiClientOptions {
+  /** e.g. "http://localhost:4000" or "" for same origin. No trailing slash. */
+  baseUrl: string;
+  tokens: TokenStore;
+  /** Called when the session can no longer be refreshed. */
+  onSignedOut?: () => void;
+  fetchImpl?: typeof fetch;
+}
+
+async function parseError(res: Response): Promise<ApiError> {
+  try {
+    const body = (await res.json()) as { error?: { code?: string; message?: string; retryable?: boolean } };
+    return new ApiError(
+      res.status,
+      body.error?.code ?? "internal",
+      body.error?.message ?? "Something went wrong",
+      body.error?.retryable ?? false,
+    );
+  } catch {
+    return new ApiError(res.status, "internal", "Something went wrong", res.status >= 500);
+  }
+}
+
+export function createApiClient(options: ApiClientOptions) {
+  const doFetch: typeof fetch = options.fetchImpl ?? ((input, init) => fetch(input, init));
+  let refreshing: Promise<Tokens | null> | null = null;
+
+  async function rawFetch(path: string, init: RequestInit): Promise<Response> {
+    try {
+      return await doFetch(`${options.baseUrl}${path}`, init);
+    } catch {
+      throw new ApiError(0, "network", "Cannot reach the server. Check your connection and try again.", true);
+    }
+  }
+
+  async function saveAuth(result: AuthResult): Promise<AuthResult> {
+    await options.tokens.save({ accessToken: result.accessToken, refreshToken: result.refreshToken });
+    return result;
+  }
+
+  /** One refresh at a time, shared by all callers that hit a 401 together. */
+  function refresh(): Promise<Tokens | null> {
+    if (!refreshing) {
+      refreshing = (async () => {
+        const current = await options.tokens.load();
+        if (!current) return null;
+        const res = await rawFetch("/api/auth/refresh", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ refreshToken: current.refreshToken }),
+        });
+        if (!res.ok) {
+          // Only a rejected token ends the session; a server error keeps it.
+          if (res.status === 401) {
+            await options.tokens.clear();
+            options.onSignedOut?.();
+          }
+          return null;
+        }
+        const result = (await res.json()) as AuthResult;
+        await saveAuth(result);
+        return { accessToken: result.accessToken, refreshToken: result.refreshToken };
+      })().finally(() => {
+        refreshing = null;
+      });
+    }
+    return refreshing;
+  }
+
+  /**
+   * Runs a request with the access token and retries once after a refresh on 401.
+   * `send` receives the Authorization header value.
+   */
+  async function withAuth<T>(send: (authorization: string) => Promise<T>, isUnauthorized: (result: T) => boolean): Promise<T> {
+    const tokens = await options.tokens.load();
+    if (!tokens) throw new ApiError(401, "unauthorized", "Sign in to continue");
+    const first = await send(`Bearer ${tokens.accessToken}`);
+    if (!isUnauthorized(first)) return first;
+    const renewed = await refresh();
+    if (!renewed) throw new ApiError(401, "unauthorized", "Sign in to continue");
+    return send(`Bearer ${renewed.accessToken}`);
+  }
+
+  async function authed(path: string, init: RequestInit = {}): Promise<Response> {
+    const res = await withAuth(
+      (authorization) => rawFetch(path, { ...init, headers: { ...(init.headers as Record<string, string>), Authorization: authorization } }),
+      (r) => r.status === 401,
+    );
+    if (!res.ok) throw await parseError(res);
+    return res;
+  }
+
+  async function authedJson<T>(method: string, path: string, body?: unknown): Promise<T> {
+    const res = await authed(path, {
+      method,
+      headers: body === undefined ? {} : { "Content-Type": "application/json" },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+    return res.status === 204 ? (undefined as T) : ((await res.json()) as T);
+  }
+
+  async function publicJson<T>(path: string, body: unknown): Promise<T> {
+    const res = await rawFetch(path, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    if (!res.ok) throw await parseError(res);
+    return res.status === 204 ? (undefined as T) : ((await res.json()) as T);
+  }
+
+  return {
+    baseUrl: options.baseUrl,
+    withAuth,
+
+    async register(input: { email: string; password: string; name: string }): Promise<AuthResult> {
+      return saveAuth(await publicJson<AuthResult>("/api/auth/register", input));
+    },
+    async login(input: { email: string; password: string }): Promise<AuthResult> {
+      return saveAuth(await publicJson<AuthResult>("/api/auth/login", input));
+    },
+    async logout(): Promise<void> {
+      const tokens = await options.tokens.load();
+      await options.tokens.clear();
+      if (tokens) {
+        await publicJson<void>("/api/auth/logout", { refreshToken: tokens.refreshToken }).catch(() => undefined);
+      }
+    },
+    async hasSession(): Promise<boolean> {
+      return (await options.tokens.load()) !== null;
+    },
+
+    async me(): Promise<PublicUser> {
+      return (await authedJson<{ user: PublicUser }>("GET", "/api/me")).user;
+    },
+    async updateMe(input: OnboardingInput): Promise<PublicUser> {
+      return (await authedJson<{ user: PublicUser }>("PATCH", "/api/me", input)).user;
+    },
+    async deleteAccount(password: string): Promise<void> {
+      await authedJson<void>("DELETE", "/api/me", { password });
+      await options.tokens.clear();
+    },
+
+    path(): Promise<PathView> {
+      return authedJson<PathView>("GET", "/api/path");
+    },
+    async take(id: number): Promise<TakeView> {
+      return (await authedJson<{ take: TakeView }>("GET", `/api/takes/${id}`)).take;
+    },
+    replay(unitId: number): Promise<ReplayView> {
+      return authedJson<ReplayView>("GET", `/api/units/${unitId}/replay`);
+    },
+
+    /** Web upload: the recording Blob is the request body. Mobile uploads the file natively via `withAuth`. */
+    async submitTake(lessonId: number, audio: Blob): Promise<SubmitTakeResult> {
+      const res = await authed(`/api/takes?lessonId=${lessonId}`, {
+        method: "POST",
+        headers: { "Content-Type": audio.type || "audio/webm" },
+        body: audio,
+      });
+      return (await res.json()) as SubmitTakeResult;
+    },
+    takeAudioPath(takeId: number): string {
+      return `/api/takes/${takeId}/audio`;
+    },
+    /** Web playback: fetches the audio with the auth header and returns a Blob. */
+    async takeAudio(takeId: number): Promise<Blob> {
+      return (await authed(`/api/takes/${takeId}/audio`)).blob();
+    },
+
+    logEvent(type: "app_open" | "replay", meta?: Record<string, string | number | boolean | null>): Promise<void> {
+      // Measurement must never break the app.
+      return authedJson<void>("POST", "/api/events", { type, meta }).catch(() => undefined);
+    },
+    answerSurvey(takeId: number, answer: SurveyAnswer): Promise<void> {
+      return authedJson<void>("POST", "/api/survey", { takeId, answer });
+    },
+  };
+}
+
+export type ApiClient = ReturnType<typeof createApiClient>;

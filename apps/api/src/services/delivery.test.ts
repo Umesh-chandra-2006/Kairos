@@ -1,0 +1,103 @@
+import { describe, expect, it } from "vitest";
+import type { ASRWord } from "./asr/types";
+import { wordsFromText } from "./asr/mock";
+import { bandDelivery, computeDeliveryStats, countFillers, deliveryActionItem, MAX_TAKE_MS, type DeliveryStats } from "./delivery";
+
+function w(word: string, startMs: number, endMs: number): ASRWord {
+  return { word, startMs, endMs, confidence: 0.9 };
+}
+
+function stats(overrides: Partial<DeliveryStats>): DeliveryStats {
+  return { durationSec: 60, wordCount: 140, wpm: 140, fillers: 0, pauses: 0, longestPauseMs: 0, ...overrides };
+}
+
+describe("computeDeliveryStats", () => {
+  it("computes words per minute over the whole take", () => {
+    const words = wordsFromText(Array.from({ length: 120 }, () => "word").join(" "), 60_000);
+    const s = computeDeliveryStats(words, 60_000);
+    expect(s.wordCount).toBe(120);
+    expect(s.wpm).toBe(120);
+    expect(s.durationSec).toBe(60);
+  });
+
+  it("counts only gaps longer than 2 seconds as pauses", () => {
+    const words = [
+      w("one", 0, 500),
+      w("two", 2_500, 3_000), // gap exactly 2000 ms: not a pause
+      w("three", 5_001, 5_500), // gap 2001 ms: pause
+      w("four", 6_200, 6_700), // gap 700 ms: not a pause (v0.2 counted this; the PRD does not)
+      w("five", 10_700, 11_000), // gap 4000 ms: pause
+    ];
+    const s = computeDeliveryStats(words, 12_000);
+    expect(s.pauses).toBe(2);
+    expect(s.longestPauseMs).toBe(4_000);
+  });
+
+  it("counts filler words and two-word filler phrases, ignoring case and punctuation", () => {
+    const text = "Um, so I basically built it. You know, it was, uh, hard. I mean it. Kind of. Actually yes.";
+    expect(countFillers(wordsFromText(text, 20_000))).toBe(7);
+  });
+
+  it("does not count ordinary uses of 'like', 'know' or 'mean'", () => {
+    const text = "I like Java and I know what the average or mean value is";
+    expect(countFillers(wordsFromText(text, 10_000))).toBe(0);
+  });
+
+  it("ignores everything after the 90 second cap", () => {
+    const words = [w("early", 1_000, 1_400), w("late", MAX_TAKE_MS + 10, MAX_TAKE_MS + 400)];
+    const s = computeDeliveryStats(words, 120_000);
+    expect(s.wordCount).toBe(1);
+    expect(s.durationSec).toBe(90);
+  });
+
+  it("returns zeros for an empty take", () => {
+    expect(computeDeliveryStats([], 0)).toEqual({ durationSec: 0, wordCount: 0, wpm: 0, fillers: 0, pauses: 0, longestPauseMs: 0 });
+  });
+
+  it("sorts out-of-order words before measuring gaps", () => {
+    const s = computeDeliveryStats([w("b", 3_000, 3_400), w("a", 0, 400)], 4_000);
+    expect(s.pauses).toBe(1);
+  });
+});
+
+describe("bandDelivery", () => {
+  it("gives Strong for a steady pace with few fillers and pauses", () => {
+    expect(bandDelivery(stats({ wpm: 140, fillers: 2, pauses: 1 }))).toBe("strong");
+  });
+
+  it("gives Needs Work when too slow or too fast", () => {
+    expect(bandDelivery(stats({ wpm: 80 }))).toBe("needs_work");
+    expect(bandDelivery(stats({ wpm: 200 }))).toBe("needs_work");
+  });
+
+  it("gives Needs Work for many fillers or many long pauses", () => {
+    expect(bandDelivery(stats({ fillers: 7 }))).toBe("needs_work");
+    expect(bandDelivery(stats({ pauses: 4 }))).toBe("needs_work");
+  });
+
+  it("gives Solid in between", () => {
+    expect(bandDelivery(stats({ wpm: 100 }))).toBe("solid");
+    expect(bandDelivery(stats({ fillers: 4 }))).toBe("solid");
+    expect(bandDelivery(stats({ pauses: 2 }))).toBe("solid");
+  });
+
+  it("scales the filler limit by duration", () => {
+    // 4 fillers in 30 seconds is 8 a minute.
+    expect(bandDelivery(stats({ durationSec: 30, fillers: 4 }))).toBe("needs_work");
+  });
+});
+
+describe("deliveryActionItem", () => {
+  it("names the measured problem and gives one instruction", () => {
+    expect(deliveryActionItem(stats({ wpm: 205 }))).toMatch(/205 words a minute/);
+    expect(deliveryActionItem(stats({ wpm: 70 }))).toMatch(/70 words a minute/);
+    expect(deliveryActionItem(stats({ pauses: 5 }))).toMatch(/5 times/);
+    expect(deliveryActionItem(stats({ fillers: 9 }))).toMatch(/9 filler words/);
+  });
+
+  it("never contains a numeric score", () => {
+    for (const s of [stats({ wpm: 205 }), stats({ pauses: 5 }), stats({ fillers: 9 }), stats({})]) {
+      expect(deliveryActionItem(s)).not.toMatch(/\d+\s*(\/|out of)\s*10/);
+    }
+  });
+});

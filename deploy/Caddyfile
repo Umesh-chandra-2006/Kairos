@@ -1,0 +1,13 @@
+# Caddy gets and renews the HTTPS certificate for DOMAIN by itself.
+{$DOMAIN} {
+	encode gzip
+	request_body {
+		max_size 8MB
+	}
+	reverse_proxy api:4000 {
+		# Grading runs inside the upload request and can take a while on a small CPU.
+		transport http {
+			response_header_timeout 180s
+		}
+	}
+}

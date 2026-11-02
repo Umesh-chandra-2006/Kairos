@@ -1,0 +1,88 @@
+import { useState, type FormEvent } from "react";
+import type { CohortGroup, PublicUser } from "@kairos/shared";
+import { api, errorMessage } from "../api";
+
+export function OnboardingScreen({ user, onDone }: { user: PublicUser; onDone: (user: PublicUser) => void }) {
+  const [consent, setConsent] = useState(Boolean(user.consentAt));
+  const [inviteCode, setInviteCode] = useState("");
+  const [group, setGroup] = useState<CohortGroup | null>(user.cohortGroup);
+  const [reminderTime, setReminderTime] = useState(user.reminderTime ?? "19:00");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const hasCode = inviteCode.trim() !== "";
+  const ready = consent && (hasCode || group !== null) && reminderTime !== "";
+
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    if (!ready) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const updated = await api.updateMe({
+        consent: true,
+        ...(hasCode ? { inviteCode: inviteCode.trim() } : group ? { cohortGroup: group } : {}),
+        reminderTime,
+        timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+      });
+      onDone(updated);
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <main className="page">
+      <h1>Welcome, {user.name}</h1>
+      <p className="lead">Three quick things before your first rep.</p>
+
+      <form className="stack" onSubmit={submit}>
+        <section className="card stack">
+          <h2>1. Recording</h2>
+          <p>
+            Kairos records your spoken answer so it can be graded. Recordings are private to you. The audio is deleted after 30
+            days; the transcript and your results are kept so you can see your progress. You can delete your account and all
+            your data at any time in Settings.
+          </p>
+          <label className="check">
+            <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} />
+            <span>I agree to my answers being recorded and stored this way.</span>
+          </label>
+        </section>
+
+        <section className="card stack">
+          <h2>2. About you</h2>
+          <p>Do you have placement or job interviews in the next 3 months?</p>
+          <div className="choice-row">
+            <button type="button" className={`btn ${group === "A" && !hasCode ? "selected" : ""}`} disabled={hasCode} onClick={() => setGroup("A")}>
+              Yes
+            </button>
+            <button type="button" className={`btn ${group === "B" && !hasCode ? "selected" : ""}`} disabled={hasCode} onClick={() => setGroup("B")}>
+              No
+            </button>
+          </div>
+          <label>
+            Have an invite code? (optional)
+            <input value={inviteCode} onChange={(e) => setInviteCode(e.target.value)} maxLength={64} autoCapitalize="none" />
+          </label>
+        </section>
+
+        <section className="card stack">
+          <h2>3. Daily reminder</h2>
+          <label>
+            When should we remind you to do your rep?
+            <input type="time" value={reminderTime} onChange={(e) => setReminderTime(e.target.value)} required />
+          </label>
+          <p className="hint">Reminders are sent by the mobile app. On the web, this is saved for when you install it.</p>
+        </section>
+
+        {error && <p className="error">{error}</p>}
+        <button className="btn primary" disabled={!ready || busy}>
+          {busy ? "Saving…" : "Start"}
+        </button>
+      </form>
+    </main>
+  );
+}

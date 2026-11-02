@@ -1,0 +1,183 @@
+# Progress
+
+## 2026-10-10 02:15
+Done: Inspected repo. Created progress.md, tasks.md.
+  Repo contents: CLAUDE.md, docs/Kairos v3 PRD Speak Well, Daily.md. Nothing else. Not a git repo.
+  Stack found in repo: none. DB: none. Auth: none. Frontend: none. LLM provider: none. No package.json, no .env, no app code.
+  What already works: nothing in this directory.
+  PRD-claimed stack (unverified): React Native + Expo (mobile), web app fallback, Node + Express, OpenRouter (LLM). DB/auth unresolved: MySQL/Drizzle + JWT (v0.2 PRD) vs MongoDB + Clerk (older notes).
+  Only one PRD in docs/ (v3); v0.2 PRD not present.
+Decisions: No feature code written; stopped per instructions after inventory and task plan.
+Broken/blocked: Conflict: PRD says "existing v0.2 stack stays" and "voice recorder on the existing mobile app", but no v0.2 code exists in D:\Kairos. Need location of v0.2 codebase (or approval to scaffold fresh). DB/auth choice cannot be verified until then.
+Next: Get v0.2 code location from user; inspect it and record actual DB/auth/frontend/LLM here; then start task "STT vendor benchmark script".
+
+## 2026-10-10 02:30
+Done: Inspected v0.2 codebase at "D:\kairos (3)" (read-only; no files changed there). Updated tasks.md.
+  Actual stack:
+  - Monorepo: pnpm 10 workspaces, Node 22, TypeScript. apps/api, apps/web, apps/mobile, packages/{db,shared,config,email}. Extra unrelated Next.js project in kairos/ (not in workspace).
+  - DB: MySQL 8.4 + Drizzle (packages/db, 14 migrations, 28 tables). Docker compose on port 3307. Redis optional (BullMQ queue, in-process fallback).
+  - Auth: custom JWT (jose) access + refresh tokens, bcrypt passwords, email verification. Not Clerk, not MongoDB.
+  - API: Express 4, zod, pino, Sentry, Razorpay billing, web-push.
+  - Web: Vite + React 19 + react-router. Has the only audio recorder (MediaRecorder, apps/web/src/pages/Practice.tsx).
+  - Mobile: Expo 54 / RN 0.81 / expo-router, expo-notifications. No audio recording library; answers are typed.
+  - LLM: OpenRouter via openai SDK (default model llama-3.1-8b-instruct:free).
+  - STT: provider abstraction with local faster-whisper (python subprocess, apps/api/scripts/transcribe.py), Groq whisper fallback, mock.
+  Already exists and is reusable: word-timestamp ASR interface; deterministic delivery metrics (services/delivery.ts); language check (services/language.ts); audio storage (services/audio/storage.ts); band evaluator v2 (needs_work/solid/strong); streaks; notification prefs + outbox + scheduler; analytics_events table.
+  Gaps vs PRD: no 30-day audio deletion; pause threshold 700ms (PRD: over 2s); no mobile recorder; no Course/Unit/Lesson/Take/Progress model; no XP; leagues/billing/referral/TPO features exist and must be hidden for Phase 0.
+  Test status: API suite 23/23 files fail, all with ECONNREFUSED 127.0.0.1:3307 (Docker Desktop not running). Not a code failure; unverified until MySQL is up.
+  Local tooling: Python 3.13, ffmpeg 8, Node 22.15, pnpm 10.4.1. faster-whisper NOT installed. Docker daemon not running.
+  Observed issues: transcribe.py maps word confidence as 1 + probability (faster-whisper returns probability 0..1, so confidence is always 1.0). LEGACY_SCORE_BY_BAND in evaluator v2 maps bands to 4/6/8; must not reach any UI. .data/audio holds ~70 small webm files (2.4 MB total), likely test fixtures, not usable as benchmark data. 27 uncommitted modified files plus untracked apps/mobile/android/ in the v0.2 repo.
+Decisions: Stack conflict resolved: MySQL/Drizzle + JWT is live (matches v0.2 PRD). No migration needed.
+  STT: user chose open-source only (no paid vendors). Benchmark open-source models instead of vendors; Groq provider stays unused.
+Broken/blocked: Workspace mismatch: CLAUDE.md/progress/tasks live in D:\Kairos, code lives in "D:\kairos (3)". Need user decision on where to work. Docker not running, so DB tests cannot run. No real Indian-English recordings with reference transcripts for the benchmark.
+Next: After user picks the workspace, start "STT benchmark script" (open-source models).
+
+## 2026-10-10 02:45
+Done: Planning only. Rewrote tasks.md for a from-scratch build in D:\Kairos with v0.2 file references per task. Files touched: tasks.md, progress.md. No code written; no tests run (nothing executable changed).
+Decisions: Build from scratch in D:\Kairos; "D:\kairos (3)" is read-only reference, port pieces by copy (user decision).
+  Keep v0.2 stack: pnpm, Express, MySQL + Drizzle, custom JWT, Expo 54, OpenRouter, vitest (CLAUDE.md "keep the existing stack").
+  STT is open source only (faster-whisper family, CrisperWhisper candidate); no paid vendors (user decision).
+  Scaffold first because every other task depends on it; benchmark script second.
+Broken/blocked: Benchmark real run needs user recordings + reference transcripts. Docker Desktop not running (needed from the DB task onward). faster-whisper not installed.
+Next: Do the first task in tasks.md "Next": git init in D:\Kairos and scaffold the pnpm monorepo (root package.json, pnpm-workspace.yaml, tsconfig.base.json, .gitignore, .env.example, docker-compose.yml, packages/config, apps/api with Express GET /health and one vitest test) using the named v0.2 files as reference; done when `pnpm install && pnpm -r test` passes.
+
+## 2026-10-10 02:55
+Done: Extended tasks.md to cover the whole project: missing Phase 0 build items (onboarding with consent/cohort group/reminder time, grade-trust survey, account deletion, metrics queries, deployment, EAS Android release, pilot), Phase 0 run (recruitment, monitoring, week 1 and week 4 kill-gate checks, decision), and a "Later (gated)" section for Phase 1, Phase 2 and later. Added blocked items for user-provided host, EAS account, OpenRouter key, recruitment. Files touched: tasks.md, progress.md. No code; no tests run.
+Decisions: Added "Later (gated)" section to tasks.md beyond the CLAUDE.md template, at user request; nothing in it is built until its gate passes.
+  Skill map, full history and badges placed in Phase 1 (PRD core features, not in Phase 0 build list).
+Broken/blocked: Same as previous entry, plus host/domain, EAS account and OPENROUTER_API_KEY needed from user later.
+Next: Do the first task under "Phase 0 build" in tasks.md: git init in D:\Kairos and scaffold the pnpm monorepo (root package.json, pnpm-workspace.yaml, tsconfig.base.json, .gitignore, .env.example, docker-compose.yml, packages/config, apps/api with Express GET /health and one vitest test) using the named v0.2 files as reference; done when `pnpm install && pnpm -r test` passes.
+
+## 2026-10-10 03:10
+Done: Scaffolded monorepo in D:\Kairos. git init (nothing committed). Files: package.json, pnpm-workspace.yaml, pnpm-lock.yaml, tsconfig.base.json, .gitignore, .env.example, docker-compose.yml, packages/config/{package.json,tsconfig.json,vitest.config.ts,src/env.ts,src/env.test.ts,src/index.ts}, apps/api/{package.json,tsconfig.json,vitest.config.ts,src/app.ts,src/app.test.ts,src/index.ts}. tasks.md updated.
+  Verified: pnpm install ok; pnpm -r test 8/8 pass (config 6, api 2); pnpm -r typecheck clean; API boots and GET /health returns {"ok":true}.
+Decisions: Env schema trimmed to Phase 0 vars; added AUDIO_RETENTION_DAYS (default 30). Dropped Redis, Groq, Stripe/Razorpay, Resend, web-push, Sentry vars. Only OPENROUTER_API_KEY required in production.
+  docker-compose has MySQL 8.4 only (port 3307); Redis dropped because Phase 0 has no BullMQ queue.
+  Health route is /health (task spec), not v0.2's /healthz.
+  Dependencies (all from v0.2 stack): dotenv + zod: env loading/validation; express: API server; helmet + cors: baseline HTTP security/CORS; vitest + supertest: tests; tsx: dev runner; typescript + @types/*: types.
+Broken/blocked: none for this task. Still open: Docker not running, faster-whisper not installed, benchmark recordings, host, EAS account, OpenRouter key (see tasks.md Blocked).
+Next: Start "STT benchmark script" in tasks.md: create scripts/stt-benchmark/ (python) running faster-whisper small/medium/large-v3-turbo, distil-large-v3, CrisperWhisper over audio+.txt pairs in a folder, outputting CSV of WER, filler recall, timestamp sanity, CPU seconds per clip; fix confidence to w.probability. Needs `pip install faster-whisper` (ask before installing).
+
+## 2026-10-11 00:55
+Done: Backend for Phase 0 (checkpoint; session continues with web, mobile, deploy).
+  packages/db: schema.ts (users, refresh_tokens, courses, units, lessons, takes, progress, events), client.ts, migrate.ts, migrate-cli.ts, migrations/0000_init.sql, seed/course1.ts (4 units, 25 prompts, tip + rubric each), seed/index.ts.
+  apps/api: lib/{http,logger,dates,ids,tokens,passwords}.ts; middleware/{auth,errorHandler,validate}.ts; services/{auth.service,user.service,path.service,take.service,events.service,delivery,language,qualityGate,grader,streak,audioStorage,audioRetention,metrics}.ts; services/asr/{types,mock,localWhisper,index}.ts; services/llm/{types,mock,openrouter,index}.ts; routes/index.ts; scripts/{transcribe.py,metrics.ts,delete-expired-audio.ts}.
+  packages/config: added AUDIO_DIR, INVITE_CODES_A, INVITE_CODES_B.
+  Verified: pnpm -r typecheck clean; apps/api 78/78 tests pass (64 unit + 14 end-to-end against MySQL), config 6/6, db 4/4.
+Decisions: User deferred STT benchmark (tasks 1 and 2) and CrisperWhisper; user said do not run Docker.
+  DB tests ran on a throwaway mysqld (installed MySQL 9.7 binaries, temp data dir in session scratchpad, port 3307), not Docker and not the user's MySQL service. Production target stays MySQL 8.4; not yet run on 8.4.
+  One new lesson unlocks per local day; done lessons can be retaken any time; after all 25, the daily rep is the lesson practised longest ago. Reason: 25 prompts must last the 4-week test.
+  XP is flat 10 per graded rep (not tied to bands, so it cannot read as a score). Retry takes give 0 XP, keep no audio, carry no bands.
+  Delivery bands (starting thresholds, tune on cohort data): Needs Work if wpm < 90 or > 190, fillers > 6/min, or 4+ pauses over 2s; Strong if wpm 110-170, fillers <= 2/min, pauses <= 1; else Solid.
+  Fillers counted: um, uh, er, erm, ah, hmm, mm, basically, actually, literally, "you know", "i mean", "kind of", "sort of". "like" excluded (too many false hits).
+  Action item: LLM's content/structure instruction, unless delivery is strictly the weakest band; then a deterministic delivery instruction built from the stats.
+  Quality gate retry reasons: silent, too_short (< 10s or < 15 words), noisy (mean word confidence < 0.55), non_english, no_timestamps.
+  Whisper runs with VAD off so long pauses stay measurable; confidence = w.probability (v0.2 bug fixed).
+  Grading is synchronous inside POST /api/takes (no queue, no Redis) for Phase 0.
+  Audio upload is the raw request body (no multipart dependency); 6 MB cap; anything after 90s is not graded.
+  LLM failure or invalid JSON returns 503 grader_unavailable; nothing is guessed or saved; client resubmits.
+  Token usage and cost of each grading call stored on the take (llmPromptTokens, llmCompletionTokens, llmCostUsd) for the per-rep cost check.
+  Retention metric reported two ways (rep exactly on day N; rep on day N or later). User must pick which one is the kill gate before launch.
+  Survey asked after the 3rd graded rep, then again 7 days after the last answer.
+  Email verification dropped for Phase 0.
+  Dependencies: drizzle-orm + mysql2: DB access (v0.2 stack); drizzle-kit: migration generation; jose: JWT; bcryptjs: password hashing; openai: OpenRouter client (v0.2 stack); express-rate-limit: brute-force protection on auth and upload.
+Broken/blocked: faster-whisper not installed, so real speech-to-text has not been run (mock ASR in tests). No OPENROUTER_API_KEY, so the real LLM grader has not been run (mock + fake LLM in tests).
+Next: Web fallback app (apps/web), then mobile app (apps/mobile), then deployment files.
+
+## 2026-10-11 01:25
+Done: Rest of the Phase 0 build, written and checked as far as this machine allows.
+  packages/shared (new): types.ts, client.ts (fetch client with token refresh), format.ts, shared.test.ts.
+  apps/web (new): Vite + React. src/{main,App,api,recorder}.ts(x), screens/{Auth,Onboarding,Home,Rep,Replay,Settings}.tsx, styles.css.
+  apps/mobile (new): Expo 54 + expo-router. app/{_layout,index,settings}.tsx, app/rep/[lessonId].tsx, app/replay/[unitId].tsx, src/{api,session,reminders,ui}.ts(x), src/screens/{AuthView,OnboardingView,HomeView}.tsx, app.json, eas.json, metro.config.js. Icons copied from v0.2 assets.
+  apps/api: app.ts now serves apps/web/dist when present and allows blob: audio in the CSP; index.ts applies migrations and seeds Course 1 on start; build script (esbuild bundle); packages/db client pins every connection to UTC.
+  Deploy: Dockerfile, .dockerignore, deploy/{docker-compose.prod.yml,Caddyfile,.env.example,backup.sh,README.md}. Root README.md. tasks.md updated.
+  Verified: pnpm -r typecheck clean (config, db, shared, api, web, mobile). pnpm -r test: 97/97 (api 78, shared 9, config 6, db 4). pnpm build passes (web + api bundle). Bundled server run against a throwaway MySQL: /health, web index + SPA fallback, register, onboarding, path, take upload graded with mock providers, replay, audio download, events, metrics CSV all worked. Mobile: expo export --platform android bundled 1129 modules.
+  Bug found and fixed in the smoke run: createdAt was shifted by the server's UTC offset (session time zone not UTC); now pinned to UTC, with a test.
+Decisions: Daily reminder is a local notification scheduled on the phone (next 7 days, today skipped once the rep is done), not Expo push. Reason: no push server, no EAS project ID needed. Differs from the tasks.md wording ("via Expo push"). Web has no reminders.
+  API serves the built web app from the same host in production (one server, one domain).
+  Server applies migrations and seeds on every start (both idempotent).
+  Pre-record noise check is advisory (user can record anyway); the server-side quality gate is what blocks a grade. Limits: web -38 dBFS, mobile -35 dBFS, uncalibrated.
+  Cohort group: invite code (INVITE_CODES_A / INVITE_CODES_B env) wins; otherwise one question ("interviews in the next 3 months?" yes = A, no = B). Group is fixed once set.
+  Mobile uploads with expo-file-system/legacy uploadAsync (binary body); audio is 16 kHz mono AAC at 32 kbps.
+  Dependencies: react + react-dom + vite + @vitejs/plugin-react: web fallback app (v0.2 stack); esbuild: production API bundle (v0.2 approach); expo, expo-router, expo-constants, expo-linking, expo-status-bar, expo-splash-screen, expo-secure-store, expo-notifications, react-native, react-native-screens, react-native-safe-area-context: mobile app (v0.2 stack); expo-audio: recording and playback (v0.2 had no recorder); expo-file-system: upload the recording and cache replay audio.
+  Not done because the user said do not run Docker: no Docker build, no compose run. I had started Docker Desktop before that message and quit it right after.
+Broken/blocked: Nothing fails. Not verified, in order of risk:
+  1. Mobile app has never run on a phone or emulator (recording, noise metering, upload, playback, notifications are untested at runtime).
+  2. Web app has never been clicked through in a browser (browser tool was not connected); microphone flow untested.
+  3. Real speech-to-text never run (faster-whisper not installed); real LLM grader never run (no OPENROUTER_API_KEY). All grading so far used mocks.
+  4. Dockerfile and deploy files never built or run. Tests ran on MySQL 9.7, not the 8.4 named in the compose files.
+  5. Delivery thresholds, filler list and noise limits are first guesses, not tuned on real recordings.
+  Waiting on user: a local MySQL DATABASE_URL (or OK to use the installed MySQL 9.7 service), OK to pip install faster-whisper, OPENROUTER_API_KEY, host + domain, Expo/EAS account, choice of retention definition for the kill gate, review of the 25 prompts and rubrics. Nothing is committed to git yet.
+Next: Get a local DATABASE_URL and OPENROUTER_API_KEY into .env and OK for faster-whisper; then run pnpm dev:api + pnpm dev:web, record one real rep in the browser, and fix what breaks. After that, run the mobile app on an Android phone.
+
+## 2026-10-11 01:35
+Done: Session close. Created status.md (current-state snapshot). tasks.md: added "First live run" as the first Phase 0 task; added blocked items for prompt/rubric review and uncommitted git state. No code changed since the previous entry.
+Decisions: status.md added at user request, alongside the two files CLAUDE.md defines; it is rewritten each session, progress.md stays append-only.
+Broken/blocked: Nothing fails. Unverified items and user inputs are listed in status.md and the previous entry. Temporary MySQL and API processes used for testing are stopped; a new session needs a database before the 14 end-to-end tests or the server can run.
+Next: Ask the user for DATABASE_URL, OPENROUTER_API_KEY and OK to pip install faster-whisper. Then do the "First live run" task in tasks.md: create .env from .env.example, run pnpm dev:api and pnpm dev:web, record one real rep in the browser, fix what breaks.
+
+## 2026-10-11 11:05
+Done: No code changed in this folder. At the user's request, copied this folder to D:\Kairos-phase1 and started Phase 1 there (take history, skill map, unit badges, weekly leagues, Course 2 content). That folder has its own CLAUDE.md, tasks.md, status.md and progress.md.
+Decisions: Phase 1 work happens only in D:\Kairos-phase1; this folder stays Phase 0. Fixes made here must be ported there by hand.
+Broken/blocked: The "First live run" task was not done: still waiting on DATABASE_URL, OPENROUTER_API_KEY and OK to pip install faster-whisper.
+Next: Unchanged. Ask the user for DATABASE_URL, OPENROUTER_API_KEY and OK to pip install faster-whisper, then do the "First live run" task in tasks.md.
+
+## 2026-10-31 12:00
+Done: Started "First live run". User supplied .env (a v0.2 copy, not from .env.example); changed ASR_PROVIDER=groq to auto and added WHISPER_MODEL=small (groq fails config validation and breaks the open-source STT rule; backup in session scratchpad). Installed faster-whisper 1.2.1 (pip, user OK; model not yet downloaded). pnpm -r typecheck clean; pnpm -r test 83 pass, 14 skipped (no TEST_DATABASE_URL). Files: .env, tasks.md, status.md, progress.md.
+Decisions: Did not start or create any database myself, per user instruction.
+Broken/blocked: DATABASE_URL in .env targets localhost:3307 (v0.2 Docker port, nothing listening). MySQL97 service listens on 3306 but rejects user 'kairos'. .env also holds unused v0.2 keys (Groq, Resend, Sentry, Turnstile, Razorpay), harmless to the app.
+Next: Once the user creates the kairos user and the kairos + kairos_test databases on MySQL97 (or gives another URL), set DATABASE_URL port to 3306, add TEST_DATABASE_URL, run migrations + seed, rerun pnpm -r test (expect 97), start pnpm dev:api and pnpm dev:web, record one real rep in the browser.
+
+## 2026-10-31 12:20
+Done: Session closed by the user while waiting on the database. No code changes. Files: progress.md, status.md.
+Decisions: none.
+Broken/blocked: Database still blocked (see previous entry). Groq, Resend, Sentry and Turnstile keys from the v0.2 .env were printed in this session's transcript; the user may want to rotate them (none are used by v3).
+Next: Ask which database option the user chose: (1) they created the kairos user + kairos and kairos_test DBs on MySQL97 (port 3306), (2) OK to start a throwaway mysqld, or (3) a hosted URL. Then fix DATABASE_URL, add TEST_DATABASE_URL, migrate + seed, rerun tests (expect 97), start pnpm dev:api and pnpm dev:web, record one real rep in the browser.
+
+## 2026-11-01 14:02
+Done: Read-only repo review reported to the user. User chose database option (a). In .env, changed the DATABASE_URL port to 3306 and added TEST_DATABASE_URL (kairos_test). Ran pnpm db:migrate and db:seed: both failed at login, nothing applied. pnpm -r typecheck clean; pnpm -r test with TEST_DATABASE_URL set in the shell: 83 pass, 14 skipped. dev:api, dev:web and the real rep were not started, since the API runs migrations on start and would exit. No code changed. Files: .env, tasks.md, status.md, progress.md.
+Decisions: Did not try other passwords or accounts, or alter MySQL users; credentials belong to the user.
+Broken/blocked: MySQL97 (server 9.7.0, port 3306) returns ER_ACCESS_DENIED for 'kairos'@'localhost' using the .env password. A diagnostic check printed that the .env database password equals the old v0.2 default, which breaks the rule against printing .env values; rotating it is recommended. Whether vitest picks up TEST_DATABASE_URL from the shell is still unproven, because the login fails either way.
+Next: After the user fixes the kairos login, rerun pnpm db:migrate and db:seed, run pnpm -r test with TEST_DATABASE_URL in the shell (expect 97), start pnpm dev:api and pnpm dev:web, record one real rep in the browser, and check asrModel and llmModel on the saved take. Ask before any code change.
+
+## 2026-11-01 14:13
+Done: User created the kairos MySQL account. Reran pnpm db:migrate and db:seed: both still denied, nothing applied. pnpm -r test: 83 pass, 14 skipped. Files: progress.md.
+Decisions: Did not edit the password in .env; the user holds the new password and should not paste it into the session.
+Broken/blocked: .env was last written at 13:58 (the port change, before the account existed) and still holds the old default password, so it does not match the new account. Both URLs parse and share one password.
+Next: After the user saves the new password in DATABASE_URL and TEST_DATABASE_URL in .env, rerun pnpm db:migrate and db:seed, run pnpm -r test with TEST_DATABASE_URL in the shell (expect 97), start pnpm dev:api and pnpm dev:web, record one real rep, and check asrModel and llmModel on the saved take. Ask before any code change.
+
+## 2026-11-01 14:19
+Done: User saved the new password; login works. pnpm db:migrate failed with ER_TABLE_EXISTS_ERROR on users, because the kairos database already holds older data from May 2026 (16 users; tables users, questions, answers, streaks; 2 older drizzle migrations). That run added 7 empty v3 tables to it before failing: courses, events, lessons, progress, refresh_tokens, takes, units. Inspected read-only with a scratchpad script. pnpm -r test with TEST_DATABASE_URL in the shell: 97 of 97 against kairos_test, confirming the shell setting works. Files: tasks.md, status.md, progress.md.
+Decisions: Did not drop, rename or alter anything in kairos, and did not read user rows (counts and column names only). Did not start the API, which would hit the same migration error.
+Broken/blocked: Dev database choice waits on the user. The 7 empty tables stay in kairos until the user approves removing them. My earlier CREATE DATABASE IF NOT EXISTS suggestion did not reveal the existing data; I should have checked what kairos held before migrating.
+Next: After the user creates a new database (recommended: kairos_v3) with grants, point DATABASE_URL at it, run pnpm db:migrate and db:seed, start pnpm dev:api and pnpm dev:web, record one real rep, and check asrModel and llmModel on the saved take. Ask before any code change.
+
+## 2026-11-01 14:23
+Done: User created kairos_v3. Pointed DATABASE_URL at it; pnpm db:migrate and db:seed succeeded (Course 1, id 1). pnpm dev:api (port 4000) and pnpm dev:web (port 5173) are running; both respond. No code changed. Files: .env, tasks.md, status.md, progress.md.
+Decisions: User's "2. done" on dropping the 7 empty tables was ambiguous and the tables are still there, so nothing was dropped; asking again.
+Broken/blocked: Claude in Chrome extension not connected, so the browser flow is untested by me. The real rep has not happened; speech-to-text and the LLM are still unproven.
+Next: User records one rep at http://localhost:5173. Then read the latest take in kairos_v3, check asrModel and llmModel, read the API log, and fix or report what breaks. Ask before any code change.
+
+## 2026-11-01 14:30
+Done: Session closed by the user before the rep. kairos_v3 has 0 users and 0 takes, so no rep was recorded. Stopped dev:api and dev:web. Added the ranked review risks and the session's constraints to status.md. No code changed. Files: tasks.md, status.md, progress.md.
+Decisions: Stopped the servers so ports 4000 and 5173 are free for the next session.
+Broken/blocked: Real speech-to-text, the real LLM and the browser flow are still unproven. The 7 empty v3 tables remain in the old kairos database, waiting on a clear yes or no. The Claude in Chrome extension was not connected.
+Next: Start pnpm dev:api and pnpm dev:web, ask the user to record one rep at http://localhost:5173, then read the latest take in kairos_v3, check asrModel and llmModel, and read the API log. Ask before any code change.
+
+## 2026-11-03 01:05
+Done: Started dev:api (4000) and dev:web (5173); both respond. User registered, onboarded and uploaded a 156,458-byte recording; it failed with "Grading is not available right now". kairos_v3 now has 1 user and 0 takes, so asrModel and llmModel could not be checked. Found the cause by running transcribe.py directly on generated test audio. No app code changed; web and app source last changed 2026-10-11. Files: tasks.md, status.md, progress.md. A temporary read-only DB script was briefly placed at packages/db/.tmp-live-run-read.cjs, because it needed mysql2 from there, and deleted right after it ran.
+Decisions: Did not change the global Python without the user's OK. Tested the fix in a scratchpad venv only. Proposed dependency reason: av==15.1.0 because av 19.0.2 removed an argument faster-whisper 1.2.1 uses.
+Broken/blocked: PyAV 19.0.2 removed the metadata_errors argument that faster-whisper 1.2.1 passes to av.open, so every transcription fails. With av 15.1.0, a test tone in WAV and WebM exited 0; real speech and the real LLM are still unproven. Dockerfile:22 is unpinned and would likely fail the same way. The temporary script should have gone in the scratchpad, not the repo.
+Next: After the user approves, run python -m pip install "av==15.1.0", have the user record one more rep at http://localhost:5173, then read the latest take in kairos_v3, check asrModel and llmModel, and read the API log. Ask before any code change.
+
+## 2026-11-03 01:20
+Done: User approved the install; ran python -m pip install "av==15.1.0" on the global Python (reason: av 19.0.2 removed an argument faster-whisper 1.2.1 uses). transcribe.py exits 0 on a test tone. Listed all Kairos folders, databases and PRDs read-only; the 7 extra tables in old kairos have 0 rows. No code changed. Files: tasks.md, status.md, progress.md.
+Decisions: Deleted nothing. The user's "delete if needed" and "else leave them" were conditional or ambiguous, the app does not need any deletion, and D:\Kairos and D:\Kairos-phase1 have no git commits to restore from.
+Broken/blocked: Real speech and the real LLM are still unproven. Waiting on the user for the rep, the archive choice, the 7 tables and a first git commit.
+Next: User records one rep at http://localhost:5173. Then read the latest take in kairos_v3, check asrModel and llmModel, and read the API log. Ask before any code change.
+
+## 2026-11-03 01:25
+Done: Second real rep (155 KB) passed speech-to-text and the quality gate about 25s after upload, then OpenRouter returned 404 because the configured free model is no longer free. kairos_v3 still has 0 takes, so asrModel and llmModel remain unconfirmed. User approved and I did: dropped the 7 empty tables from old kairos, after confirming 0 rows and no outside references (users=16, questions=950, answers=4, streaks=16 unchanged); moved "kairos (3)" and Kairos-phase1 to D:\Kairos-archive; made the first git commit. No app code changed. Files: tasks.md, status.md, progress.md, memory.
+Decisions: Did not change OPENROUTER_MODEL; paid or free is the user's choice. Scanned staged files against real .env secrets before committing; the only match was a stale duplicate TEST_DATABASE_URL line whose password is a common word in the project. The real database password and API keys had no match.
+Broken/blocked: Real LLM has never returned a grade. .env has two TEST_DATABASE_URL lines; one is stale. Dockerfile:22 is unpinned for av.
+Next: After the user picks a model, set OPENROUTER_MODEL in .env, restart dev:api, have the user record one rep at http://localhost:5173, then read the latest take in kairos_v3, check asrModel and llmModel, and read the API log. Ask before any code change.

@@ -1,0 +1,392 @@
+import fs from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import request from "supertest";
+import { eq, sql } from "drizzle-orm";
+import { closeDb, getDb, getPool } from "@kairos/db/client";
+import { runMigrations } from "@kairos/db";
+import { events, progress, refreshTokens, takes, users } from "@kairos/db/schema";
+import { seedCourse1 } from "@kairos/db";
+import { createApp } from "../app";
+import { addDaysStr, localDateStr } from "../lib/dates";
+import { wordsFromText } from "../services/asr/mock";
+import { LocalDiskAudioStorage, setAudioStorage } from "../services/audioStorage";
+import { deleteExpiredAudio } from "../services/audioRetention";
+import { pathService } from "../services/path.service";
+import { takeService } from "../services/take.service";
+
+/**
+ * End-to-end API tests against a real MySQL database. They only run when
+ * DATABASE_URL points at a reachable database whose name ends in "_test"
+ * (the suite truncates tables). Otherwise the whole suite is skipped.
+ */
+async function testDbReady(): Promise<boolean> {
+  const url = process.env.DATABASE_URL ?? "";
+  if (!/_test(\?|$)/.test(url)) return false;
+  try {
+    await getPool().query("SELECT 1");
+    return true;
+  } catch {
+    await closeDb();
+    return false;
+  }
+}
+
+const ready = await testDbReady();
+if (!ready) {
+  console.warn("[integration] SKIPPED: no reachable *_test MySQL database at DATABASE_URL");
+}
+
+const GOOD_ANSWER =
+  "I am a final year computer science student. First I built a food delivery app with two friends, where I wrote the order " +
+  "tracking service. Then I did an internship and fixed bugs in a billing system because I enjoy backend work. So next I want " +
+  "a role where I can build services that many people use, and that is why this role fits me well.";
+
+function audio(fixture: Record<string, unknown>): Buffer {
+  return Buffer.from(JSON.stringify({ mockAsr: fixture }));
+}
+const goodAudio = () => audio({ transcript: GOOD_ANSWER, durationMs: 30_000 });
+
+describe.skipIf(!ready)("API with database", () => {
+  const app = createApp();
+  let audioDir: string;
+  let lessonIds: number[] = [];
+  let unitIds: number[] = [];
+
+  async function register(email = "asha@example.com") {
+    const res = await request(app).post("/api/auth/register").send({ email, password: "correct-horse", name: "Asha" });
+    expect(res.status).toBe(201);
+    return { token: res.body.accessToken as string, refreshToken: res.body.refreshToken as string, id: res.body.user.id as number };
+  }
+  async function onboard(token: string, cohortGroup: "A" | "B" = "A") {
+    const res = await request(app)
+      .patch("/api/me")
+      .set("Authorization", `Bearer ${token}`)
+      .send({ consent: true, cohortGroup, reminderTime: "19:30", timezone: "Asia/Kolkata" });
+    expect(res.status).toBe(200);
+    return res.body.user;
+  }
+  function postTake(token: string, lessonId: number, body: Buffer = goodAudio()) {
+    return request(app)
+      .post(`/api/takes?lessonId=${lessonId}`)
+      .set("Authorization", `Bearer ${token}`)
+      .set("Content-Type", "audio/webm")
+      .send(body);
+  }
+
+  beforeAll(async () => {
+    const db = getDb();
+    await runMigrations(db);
+    await seedCourse1(db);
+    audioDir = await fs.mkdtemp(path.join(os.tmpdir(), "kairos-audio-"));
+    setAudioStorage(new LocalDiskAudioStorage(audioDir));
+    const view = await db.execute(sql`SELECT l.id AS id, l.unitId AS unitId FROM lessons l JOIN units u ON u.id = l.unitId ORDER BY u.\`order\`, l.\`order\``);
+    const rows = (view as unknown as [Array<{ id: number; unitId: number }>])[0];
+    lessonIds = rows.map((r) => r.id);
+    unitIds = [...new Set(rows.map((r) => r.unitId))];
+  });
+
+  beforeEach(async () => {
+    const db = getDb();
+    // Deleting users cascades to takes, events, progress and refresh tokens.
+    await db.delete(users);
+  });
+
+  afterAll(async () => {
+    setAudioStorage(null);
+    await fs.rm(audioDir, { recursive: true, force: true });
+    await closeDb();
+  });
+
+  it("registers, logs in, rotates refresh tokens and logs out", async () => {
+    const first = await register();
+    const dup = await request(app).post("/api/auth/register").send({ email: "ASHA@example.com", password: "correct-horse", name: "A" });
+    expect(dup.status).toBe(409);
+
+    const badLogin = await request(app).post("/api/auth/login").send({ email: "asha@example.com", password: "wrong-password" });
+    expect(badLogin.status).toBe(401);
+    const login = await request(app).post("/api/auth/login").send({ email: "asha@example.com", password: "correct-horse" });
+    expect(login.status).toBe(200);
+    expect(login.body.user).not.toHaveProperty("passwordHash");
+
+    const refreshed = await request(app).post("/api/auth/refresh").send({ refreshToken: first.refreshToken });
+    expect(refreshed.status).toBe(200);
+    const reused = await request(app).post("/api/auth/refresh").send({ refreshToken: first.refreshToken });
+    expect(reused.status).toBe(401);
+
+    await request(app).post("/api/auth/logout").send({ refreshToken: refreshed.body.refreshToken }).expect(204);
+    await request(app).post("/api/auth/refresh").send({ refreshToken: refreshed.body.refreshToken }).expect(401);
+
+    const [stored] = await getDb().select().from(refreshTokens).limit(1);
+    expect(stored!.tokenHash).not.toBe(first.refreshToken);
+  });
+
+  it("onboards with consent, cohort group and reminder time; the group is fixed once set", async () => {
+    const { token } = await register();
+    const me = await request(app).get("/api/me").set("Authorization", `Bearer ${token}`);
+    expect(me.body.user.onboarded).toBe(false);
+
+    const user = await onboard(token, "B");
+    expect(user).toMatchObject({ cohortGroup: "B", reminderTime: "19:30", timezone: "Asia/Kolkata", onboarded: true });
+    expect(user.consentAt).toBeTruthy();
+
+    const again = await request(app).patch("/api/me").set("Authorization", `Bearer ${token}`).send({ cohortGroup: "A" });
+    expect(again.body.user.cohortGroup).toBe("B");
+
+    const badCode = await request(app).patch("/api/me").set("Authorization", `Bearer ${token}`).send({ inviteCode: "nope" });
+    expect(badCode.status).toBe(400);
+  });
+
+  it("shows the path: 4 units, 25 lessons, only the first lesson available", async () => {
+    const { token } = await register();
+    await onboard(token);
+    const res = await request(app).get("/api/path").set("Authorization", `Bearer ${token}`);
+    expect(res.status).toBe(200);
+    expect(res.body.units).toHaveLength(4);
+    const all = res.body.units.flatMap((u: { lessons: Array<{ status: string }> }) => u.lessons);
+    expect(all).toHaveLength(25);
+    expect(all.filter((l: { status: string }) => l.status === "available")).toHaveLength(1);
+    expect(all[0].status).toBe("available");
+    expect(res.body.today).toMatchObject({ lessonId: lessonIds[0], repDone: false });
+    expect(res.body.progress).toEqual({ xp: 0, streak: 0, longestStreak: 0, freezesRemaining: 1 });
+  });
+
+  it("refuses to record before consent", async () => {
+    const { token } = await register();
+    const res = await postTake(token, lessonIds[0]!);
+    expect(res.status).toBe(403);
+  });
+
+  it("grades a take: 3 bands, one action item, delivery stats, XP, streak, events; no numeric score", async () => {
+    const { token, id } = await register();
+    await onboard(token);
+    const res = await postTake(token, lessonIds[0]!);
+    expect(res.status).toBe(201);
+    expect(res.body.status).toBe("graded");
+
+    const take = res.body.take;
+    for (const band of [take.contentBand, take.structureBand, take.deliveryBand]) {
+      expect(["needs_work", "solid", "strong"]).toContain(band);
+    }
+    expect(typeof take.actionItem).toBe("string");
+    expect(take.actionItem.length).toBeGreaterThan(10);
+    expect(take.durationSec).toBe(30);
+    expect(take.wpm).toBeGreaterThan(100);
+    expect(take.fillers).toBe(0);
+    expect(take.pauses).toBe(0);
+    expect(take.hasAudio).toBe(true);
+    // Database timestamps are UTC regardless of the server's own time zone.
+    expect(Math.abs(Date.parse(take.createdAt) - Date.now())).toBeLessThan(60_000);
+    expect(JSON.stringify(res.body)).not.toMatch(/"(score|rating|points|overall)"/i);
+
+    expect(res.body.xpAwarded).toBe(10);
+    expect(res.body.progress).toMatchObject({ xp: 10, streak: 1, longestStreak: 1 });
+    expect(res.body.askSurvey).toBe(false);
+
+    const logged = await getDb().select().from(events).where(eq(events.userId, id));
+    expect(logged.map((e) => e.type).sort()).toEqual(["grade", "record"]);
+
+    const pathRes = await request(app).get("/api/path").set("Authorization", `Bearer ${token}`);
+    expect(pathRes.body.today.repDone).toBe(true);
+    expect(pathRes.body.units[0].lessons[0].status).toBe("done");
+    // One new lesson per day: the second lesson stays locked today.
+    expect(pathRes.body.units[0].lessons[1].status).toBe("locked");
+  });
+
+  it("measures delivery from timestamps: fillers and pauses over 2 seconds", async () => {
+    const { token } = await register();
+    await onboard(token);
+    const words = wordsFromText(`um ${GOOD_ANSWER} you know basically`, 30_000);
+    // Open a 3-second gap after the 10th word by shifting everything after it.
+    const shifted = words.map((w, i) => (i > 10 ? { ...w, startMs: w.startMs + 3_000, endMs: w.endMs + 3_000 } : w));
+    const res = await postTake(token, lessonIds[0]!, audio({ words: shifted, durationMs: 33_000 }));
+    expect(res.status).toBe(201);
+    expect(res.body.take.fillers).toBe(3);
+    expect(res.body.take.pauses).toBe(1);
+  });
+
+  it("returns retry, not a grade, for noisy, silent, short or non-English audio", async () => {
+    const { token, id } = await register();
+    await onboard(token);
+    const noisyWords = wordsFromText(GOOD_ANSWER, 30_000).map((w) => ({ ...w, confidence: 0.2 }));
+    const cases: Array<[Buffer, string]> = [
+      [audio({ words: noisyWords, durationMs: 30_000 }), "noisy"],
+      [audio({ words: [], transcript: "", durationMs: 20_000 }), "silent"],
+      [audio({ transcript: "hello there", durationMs: 3_000 }), "too_short"],
+      [audio({ transcript: GOOD_ANSWER, durationMs: 30_000, language: "hi" }), "non_english"],
+    ];
+    for (const [body, reason] of cases) {
+      const res = await postTake(token, lessonIds[0]!, body);
+      expect(res.status).toBe(200);
+      expect(res.body.status).toBe("retry");
+      expect(res.body.reason).toBe(reason);
+      expect(res.body.message.length).toBeGreaterThan(10);
+      expect(res.body).not.toHaveProperty("take");
+    }
+    const rows = await getDb().select().from(takes).where(eq(takes.userId, id));
+    expect(rows.every((t) => t.status === "retry" && t.contentBand === null && t.audioKey === null && t.xpAwarded === 0)).toBe(true);
+    const [prog] = await getDb().select().from(progress).where(eq(progress.userId, id));
+    expect(prog?.xp ?? 0).toBe(0);
+    expect(await fs.readdir(audioDir).then((d) => d.includes(`u${id}`))).toBe(false);
+  });
+
+  it("locks future lessons, allows retakes, and unlocks one new lesson the next day", async () => {
+    const { token, id } = await register();
+    await onboard(token);
+    const db = getDb();
+
+    expect((await postTake(token, lessonIds[1]!)).status).toBe(403);
+
+    const day1 = new Date("2026-10-05T06:00:00Z");
+    const submit = (lessonId: number, now: Date) =>
+      takeService.submit(db, { userId: id, lessonId, audio: goodAudio(), mimeType: "audio/webm" }, now);
+
+    await submit(lessonIds[0]!, day1);
+    await expect(submit(lessonIds[1]!, day1)).rejects.toMatchObject({ status: 403 });
+    await submit(lessonIds[0]!, day1); // retake of a done lesson is allowed
+
+    const day2 = new Date("2026-10-06T06:00:00Z");
+    const view = await pathService.getPath(db, id, day2);
+    expect(view.today).toMatchObject({ lessonId: lessonIds[1], repDone: false });
+    const second = await submit(lessonIds[1]!, day2);
+    expect(second.status).toBe("graded");
+    if (second.status === "graded") {
+      expect(second.progress).toMatchObject({ xp: 30, streak: 2, longestStreak: 2 });
+    }
+  });
+
+  it("keeps the streak with the weekly freeze and resets it after a longer gap", async () => {
+    const { token, id } = await register();
+    await onboard(token);
+    const db = getDb();
+    const at = (day: string) => new Date(`${day}T06:00:00Z`);
+    const submit = async (lessonId: number, day: string) => {
+      const r = await takeService.submit(db, { userId: id, lessonId, audio: goodAudio(), mimeType: "audio/webm" }, at(day));
+      if (r.status !== "graded") throw new Error("expected graded");
+      return r.progress;
+    };
+    expect(await submit(lessonIds[0]!, "2026-10-05")).toMatchObject({ streak: 1 });
+    expect(await submit(lessonIds[1]!, "2026-10-07")).toMatchObject({ streak: 2, freezesRemaining: 0 });
+    expect(await submit(lessonIds[2]!, "2026-10-10")).toMatchObject({ streak: 1, longestStreak: 2 });
+    const view = await pathService.getPath(db, id, at("2026-10-13"));
+    expect(view.progress.streak).toBe(0);
+  });
+
+  it("serves replay: first and latest take on a unit, with audio only for the owner", async () => {
+    const owner = await register();
+    await onboard(owner.token);
+    const other = await register("ravi@example.com");
+    await onboard(other.token);
+    const auth = { Authorization: `Bearer ${owner.token}` };
+
+    const empty = await request(app).get(`/api/units/${unitIds[0]}/replay`).set(auth);
+    expect(empty.body).toEqual({ first: null, latest: null });
+
+    const first = await postTake(owner.token, lessonIds[0]!);
+    const one = await request(app).get(`/api/units/${unitIds[0]}/replay`).set(auth);
+    expect(one.body.first.id).toBe(first.body.take.id);
+    expect(one.body.latest).toBeNull();
+
+    const latest = await postTake(owner.token, lessonIds[0]!);
+    const both = await request(app).get(`/api/units/${unitIds[0]}/replay`).set(auth);
+    expect(both.body.first.id).toBe(first.body.take.id);
+    expect(both.body.latest.id).toBe(latest.body.take.id);
+
+    const audioRes = await request(app).get(`/api/takes/${first.body.take.id}/audio`).set(auth);
+    expect(audioRes.status).toBe(200);
+    expect(audioRes.headers["content-type"]).toMatch(/audio\/webm/);
+    expect(audioRes.headers["cache-control"]).toMatch(/no-store/);
+
+    const stolen = await request(app).get(`/api/takes/${first.body.take.id}/audio`).set("Authorization", `Bearer ${other.token}`);
+    expect(stolen.status).toBe(404);
+    const peek = await request(app).get(`/api/takes/${first.body.take.id}`).set("Authorization", `Bearer ${other.token}`);
+    expect(peek.status).toBe(404);
+  });
+
+  it("logs app_open and replay events and the grade-trust survey answer", async () => {
+    const { token, id } = await register();
+    await onboard(token);
+    const auth = { Authorization: `Bearer ${token}` };
+    await request(app).post("/api/events").set(auth).send({ type: "app_open" }).expect(204);
+    await request(app).post("/api/events").set(auth).send({ type: "replay", meta: { unitId: unitIds[0] } }).expect(204);
+    const take = await postTake(token, lessonIds[0]!);
+    await request(app).post("/api/survey").set(auth).send({ takeId: take.body.take.id, answer: "agree" }).expect(204);
+    await request(app).post("/api/survey").set(auth).send({ takeId: 999_999, answer: "agree" }).expect(404);
+
+    const logged = await getDb().select().from(events).where(eq(events.userId, id));
+    expect(logged.map((e) => e.type).sort()).toEqual(["app_open", "grade", "record", "replay", "survey_answer"]);
+    const today = localDateStr("Asia/Kolkata");
+    expect(logged.every((e) => e.date === today)).toBe(true);
+    const survey = logged.find((e) => e.type === "survey_answer")!;
+    expect(survey.meta).toMatchObject({ question: "grade_felt_fair", answer: "agree" });
+  });
+
+  it("asks the survey after the 3rd graded rep and not again within 7 days of an answer", async () => {
+    const { token, id } = await register();
+    await onboard(token);
+    const first = await postTake(token, lessonIds[0]!);
+    const second = await postTake(token, lessonIds[0]!);
+    const third = await postTake(token, lessonIds[0]!);
+    expect([first.body.askSurvey, second.body.askSurvey, third.body.askSurvey]).toEqual([false, false, true]);
+    await request(app)
+      .post("/api/survey")
+      .set("Authorization", `Bearer ${token}`)
+      .send({ takeId: third.body.take.id, answer: "neutral" })
+      .expect(204);
+    const fourth = await postTake(token, lessonIds[0]!);
+    expect(fourth.body.askSurvey).toBe(false);
+
+    // Move the answer 7 days back: the survey is due again.
+    await getDb()
+      .update(events)
+      .set({ date: addDaysStr(localDateStr("Asia/Kolkata"), -7) })
+      .where(eq(events.userId, id));
+    const fifth = await postTake(token, lessonIds[0]!);
+    expect(fifth.body.askSurvey).toBe(true);
+  });
+
+  it("deletes raw audio after 30 days and keeps the transcript and stats", async () => {
+    const { token, id } = await register();
+    await onboard(token);
+    const res = await postTake(token, lessonIds[0]!);
+    const takeId = res.body.take.id as number;
+    const db = getDb();
+
+    expect((await deleteExpiredAudio(db)).deleted).toBe(0);
+    expect((await deleteExpiredAudio(db, new Date(Date.now() + 29 * 86_400_000))).deleted).toBe(0);
+    expect((await deleteExpiredAudio(db, new Date(Date.now() + 31 * 86_400_000))).deleted).toBe(1);
+
+    const [row] = await db.select().from(takes).where(eq(takes.id, takeId));
+    expect(row!.audioKey).toBeNull();
+    expect(row!.audioDeletedAt).toBeTruthy();
+    expect(row!.transcript.length).toBeGreaterThan(50);
+    expect(row!.wpm).toBeGreaterThan(0);
+    expect(row!.contentBand).toBeTruthy();
+    expect(await fs.readdir(path.join(audioDir, `u${id}`))).toEqual([]);
+
+    const audioRes = await request(app).get(`/api/takes/${takeId}/audio`).set("Authorization", `Bearer ${token}`);
+    expect(audioRes.status).toBe(404);
+    const view = await request(app).get(`/api/takes/${takeId}`).set("Authorization", `Bearer ${token}`);
+    expect(view.body.take.hasAudio).toBe(false);
+  });
+
+  it("deletes an account with its audio, takes, events and tokens", async () => {
+    const { token, id } = await register();
+    await onboard(token);
+    await postTake(token, lessonIds[0]!);
+    const auth = { Authorization: `Bearer ${token}` };
+
+    await request(app).delete("/api/me").set(auth).send({ password: "wrong-password" }).expect(403);
+    await request(app).delete("/api/me").set(auth).send({ password: "correct-horse" }).expect(204);
+
+    const db = getDb();
+    expect(await db.select().from(users).where(eq(users.id, id))).toHaveLength(0);
+    expect(await db.select().from(takes).where(eq(takes.userId, id))).toHaveLength(0);
+    expect(await db.select().from(events).where(eq(events.userId, id))).toHaveLength(0);
+    expect(await db.select().from(progress).where(eq(progress.userId, id))).toHaveLength(0);
+    expect(await db.select().from(refreshTokens).where(eq(refreshTokens.userId, id))).toHaveLength(0);
+    expect(await fs.readdir(audioDir).then((d) => d.includes(`u${id}`))).toBe(false);
+    await request(app).get("/api/me").set(auth).expect(401);
+  });
+});

@@ -1,0 +1,144 @@
+import type { Band } from "@kairos/db/schema";
+import type { ASRWord } from "./asr/types";
+
+/**
+ * Deterministic delivery stats. These are the ONLY delivery numbers in a grade
+ * and they come exclusively from ASR word timestamps: the LLM never measures
+ * delivery. Pure functions, no I/O.
+ */
+
+/** The 90-second cap is a product rule: anything spoken after it is not graded. */
+export const MAX_TAKE_MS = 90_000;
+
+/** PRD: pauses over 2 seconds. */
+export const LONG_PAUSE_MS = 2_000;
+
+const FILLER_WORDS = new Set(["um", "umm", "uh", "uhh", "er", "erm", "ah", "hmm", "mm", "basically", "actually", "literally"]);
+const FILLER_PHRASES: Array<[string, string]> = [
+  ["you", "know"],
+  ["i", "mean"],
+  ["kind", "of"],
+  ["sort", "of"],
+];
+
+export interface DeliveryStats {
+  durationSec: number;
+  wordCount: number;
+  /** Words per minute over the whole take. */
+  wpm: number;
+  /** Count of filler words and phrases. */
+  fillers: number;
+  /** Count of gaps between words longer than 2 seconds. */
+  pauses: number;
+  longestPauseMs: number;
+}
+
+export function normalizeWord(word: string): string {
+  return word.toLowerCase().replace(/[^\p{L}\p{N}']/gu, "");
+}
+
+/** Drops anything after the 90-second cap and orders words by start time. */
+export function capWords(words: ASRWord[]): ASRWord[] {
+  return words.filter((w) => w.startMs < MAX_TAKE_MS).sort((a, b) => a.startMs - b.startMs);
+}
+
+export function countFillers(words: ASRWord[]): number {
+  const tokens = words.map((w) => normalizeWord(w.word)).filter(Boolean);
+  let count = 0;
+  for (let i = 0; i < tokens.length; i++) {
+    if (FILLER_WORDS.has(tokens[i]!)) {
+      count++;
+      continue;
+    }
+    if (FILLER_PHRASES.some(([a, b]) => tokens[i] === a && tokens[i + 1] === b)) {
+      count++;
+      i++;
+    }
+  }
+  return count;
+}
+
+export function computeDeliveryStats(words: ASRWord[], durationMs: number): DeliveryStats {
+  const clean = capWords(words);
+  const cappedMs = Math.min(Math.max(durationMs, 0), MAX_TAKE_MS);
+  const durationSec = round(cappedMs / 1000, 1);
+  if (clean.length === 0 || cappedMs <= 0) {
+    return { durationSec, wordCount: 0, wpm: 0, fillers: 0, pauses: 0, longestPauseMs: 0 };
+  }
+
+  let pauses = 0;
+  let longestPauseMs = 0;
+  for (let i = 1; i < clean.length; i++) {
+    const gap = clean[i]!.startMs - clean[i - 1]!.endMs;
+    if (gap > LONG_PAUSE_MS) {
+      pauses++;
+      longestPauseMs = Math.max(longestPauseMs, gap);
+    }
+  }
+
+  return {
+    durationSec,
+    wordCount: clean.length,
+    wpm: round(clean.length / (cappedMs / 60_000), 1),
+    fillers: countFillers(clean),
+    pauses,
+    longestPauseMs,
+  };
+}
+
+/**
+ * Maps the stats onto the three bands. Thresholds are a starting point and
+ * should be tuned on real cohort recordings.
+ * - Needs Work: pace under 90 or over 190 wpm, more than 6 fillers a minute, or 4+ long pauses.
+ * - Strong: pace 110 to 170 wpm, at most 2 fillers a minute, at most 1 long pause.
+ * - Solid: everything in between.
+ */
+export function bandDelivery(stats: DeliveryStats): Band {
+  const minutes = stats.durationSec / 60;
+  const fillersPerMin = minutes > 0 ? stats.fillers / minutes : 0;
+
+  if (stats.wpm < 90 || stats.wpm > 190) return "needs_work";
+  if (fillersPerMin > 6) return "needs_work";
+  if (stats.pauses >= 4) return "needs_work";
+
+  const strong = stats.wpm >= 110 && stats.wpm <= 170 && fillersPerMin <= 2 && stats.pauses <= 1;
+  return strong ? "strong" : "solid";
+}
+
+/**
+ * One instruction for the next rep, chosen deterministically from the stats.
+ * Used when delivery is the weakest of the three bands.
+ */
+export function deliveryActionItem(stats: DeliveryStats): string {
+  const minutes = stats.durationSec / 60;
+  const fillersPerMin = minutes > 0 ? stats.fillers / minutes : 0;
+  const wpm = Math.round(stats.wpm);
+
+  if (stats.wpm > 190) {
+    return `You spoke at about ${wpm} words a minute, which is hard to follow. Next rep, stop for one breath after every sentence.`;
+  }
+  if (stats.wpm > 0 && stats.wpm < 90) {
+    return `You spoke at about ${wpm} words a minute, which sounds unsure. Next rep, plan your first two sentences in the prep time and say them without stopping.`;
+  }
+  if (stats.pauses >= 4) {
+    return `You stopped for more than 2 seconds ${stats.pauses} times. Next rep, note three points in the prep time and move to the next one when you get stuck.`;
+  }
+  if (fillersPerMin > 6) {
+    return `You used ${stats.fillers} filler words like "um" and "basically". Next rep, stay silent for a moment when you need to think, instead of filling the gap.`;
+  }
+  if (stats.pauses > 1) {
+    return `You stopped for more than 2 seconds ${stats.pauses} times. Next rep, decide your closing line before you start so you always know where you are going.`;
+  }
+  if (fillersPerMin > 2) {
+    return `You used ${stats.fillers} filler words. Next rep, slow down a little at the start of each sentence so you do not need them.`;
+  }
+  if (stats.wpm > 170) {
+    return `You spoke at about ${wpm} words a minute. Next rep, slow down slightly on your most important sentence.`;
+  }
+  return `You spoke at about ${wpm} words a minute. Next rep, pick up the pace a little so you sound more sure.`;
+}
+
+function round(n: number, places: number): number {
+  const f = 10 ** places;
+  return Math.round(n * f) / f;
+}

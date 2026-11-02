@@ -1,0 +1,115 @@
+import { useCallback, useEffect, useState } from "react";
+import type { PathView, PublicUser } from "@kairos/shared";
+import { api, errorMessage, onSignedOut } from "./api";
+import { AuthScreen } from "./screens/Auth";
+import { HomeScreen } from "./screens/Home";
+import { OnboardingScreen } from "./screens/Onboarding";
+import { RepScreen } from "./screens/Rep";
+import { ReplayScreen } from "./screens/Replay";
+import { SettingsScreen } from "./screens/Settings";
+
+type Screen = { name: "home" } | { name: "rep"; lessonId: number } | { name: "replay"; unitId: number } | { name: "settings" };
+
+export function App() {
+  const [user, setUser] = useState<PublicUser | null>(null);
+  const [path, setPath] = useState<PathView | null>(null);
+  const [screen, setScreen] = useState<Screen>({ name: "home" });
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  const signOut = useCallback(() => {
+    setUser(null);
+    setPath(null);
+    setScreen({ name: "home" });
+  }, []);
+
+  const loadPath = useCallback(async () => {
+    try {
+      setPath(await api.path());
+      setError(null);
+    } catch (err) {
+      setError(errorMessage(err));
+    }
+  }, []);
+
+  // Restore the session on load.
+  useEffect(() => {
+    const unsubscribe = onSignedOut(signOut);
+    void (async () => {
+      try {
+        if (await api.hasSession()) setUser(await api.me());
+      } catch {
+        // No valid session: show the sign-in screen.
+      } finally {
+        setLoading(false);
+      }
+    })();
+    return unsubscribe;
+  }, [signOut]);
+
+  // Once signed in and onboarded: log the open and load the path.
+  useEffect(() => {
+    if (!user?.onboarded) return;
+    void api.logEvent("app_open", { client: "web" });
+    void loadPath();
+  }, [user?.id, user?.onboarded, loadPath]);
+
+  if (loading) return <main className="page center muted">Loading…</main>;
+  if (!user) return <AuthScreen onSignedIn={setUser} />;
+  if (!user.onboarded) return <OnboardingScreen user={user} onDone={setUser} />;
+
+  if (screen.name === "settings") {
+    return (
+      <SettingsScreen
+        user={user}
+        onUser={setUser}
+        onBack={() => setScreen({ name: "home" })}
+        onSignedOut={signOut}
+      />
+    );
+  }
+
+  if (!path) {
+    return (
+      <main className="page center">
+        {error ? (
+          <>
+            <p className="error">{error}</p>
+            <button className="btn" onClick={() => void loadPath()}>
+              Try again
+            </button>
+          </>
+        ) : (
+          <p className="muted">Loading your path…</p>
+        )}
+      </main>
+    );
+  }
+
+  if (screen.name === "rep") {
+    return (
+      <RepScreen
+        path={path}
+        lessonId={screen.lessonId}
+        onExit={() => {
+          setScreen({ name: "home" });
+          void loadPath();
+        }}
+      />
+    );
+  }
+
+  if (screen.name === "replay") {
+    return <ReplayScreen path={path} unitId={screen.unitId} onBack={() => setScreen({ name: "home" })} />;
+  }
+
+  return (
+    <HomeScreen
+      user={user}
+      path={path}
+      onStartRep={(lessonId) => setScreen({ name: "rep", lessonId })}
+      onReplay={(unitId) => setScreen({ name: "replay", unitId })}
+      onSettings={() => setScreen({ name: "settings" })}
+    />
+  );
+}

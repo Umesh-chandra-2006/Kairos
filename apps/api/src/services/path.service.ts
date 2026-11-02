@@ -1,0 +1,217 @@
+import { and, asc, eq } from "drizzle-orm";
+import type { DB } from "@kairos/db/client";
+import { courses, lessons, progress, takes, units, type Band, type Progress } from "@kairos/db/schema";
+import { AppError } from "../lib/http";
+import { localDateStr } from "../lib/dates";
+import { visibleStreak } from "./streak";
+import { getUser } from "./user.service";
+
+/**
+ * The learning path. Rules for Phase 0:
+ * - A lesson is done once it has one graded take.
+ * - One new lesson unlocks per local day, so ~25 prompts last the 4-week test.
+ * - Done lessons can be retaken any time (retakes never unlock the next lesson early).
+ * - When every lesson is done, the daily rep becomes the lesson practised longest ago.
+ */
+
+export type LessonStatus = "done" | "available" | "locked";
+
+export interface PathLesson {
+  id: number;
+  order: number;
+  prompt: string;
+  status: LessonStatus;
+  /** Bands of the latest graded take, if any. */
+  latest: { contentBand: Band; structureBand: Band; deliveryBand: Band } | null;
+}
+
+export interface PathUnit {
+  id: number;
+  order: number;
+  skill: string;
+  tip: string;
+  lessons: PathLesson[];
+  /** Number of graded takes in this unit; replay needs at least 2. */
+  gradedTakes: number;
+}
+
+export interface PathView {
+  course: { id: number; title: string };
+  units: PathUnit[];
+  progress: { xp: number; streak: number; longestStreak: number; freezesRemaining: number };
+  today: {
+    date: string;
+    /** The lesson to do today; null only if the course has no lessons. */
+    lessonId: number | null;
+    /** True once a graded rep exists for today. */
+    repDone: boolean;
+    courseComplete: boolean;
+  };
+}
+
+interface LessonRow {
+  id: number;
+  order: number;
+  unitId: number;
+  promptTemplate: string;
+}
+
+export async function getCourse1(db: DB): Promise<{ id: number; title: string }> {
+  const [course] = await db.select().from(courses).where(eq(courses.order, 1));
+  if (!course) throw new AppError(500, "internal", "Course 1 is not seeded. Run: pnpm db:seed");
+  return { id: course.id, title: course.title };
+}
+
+export async function getOrCreateProgress(db: DB, userId: number, courseId: number): Promise<Progress> {
+  const where = and(eq(progress.userId, userId), eq(progress.courseId, courseId));
+  const [row] = await db.select().from(progress).where(where);
+  if (row) return row;
+  await db.insert(progress).values({ userId, courseId }).onDuplicateKeyUpdate({ set: { courseId } });
+  const [created] = await db.select().from(progress).where(where);
+  return created!;
+}
+
+interface PathState {
+  orderedLessons: LessonRow[];
+  /** lessonId -> local date of the first graded take. */
+  firstDone: Map<number, string>;
+  /** lessonId -> createdAt of the latest graded take. */
+  lastDone: Map<number, Date>;
+  latestBands: Map<number, PathLesson["latest"]>;
+  gradedPerUnit: Map<number, number>;
+  gradedToday: boolean;
+  /** The lesson to do today, per the rules above. */
+  todayLessonId: number | null;
+  /** Lesson ids the user may record right now. */
+  recordable: Set<number>;
+  courseComplete: boolean;
+}
+
+async function loadState(db: DB, userId: number, courseId: number, today: string): Promise<{ state: PathState; unitRows: (typeof units.$inferSelect)[] }> {
+  const unitRows = await db.select().from(units).where(eq(units.courseId, courseId)).orderBy(asc(units.order));
+  const unitOrder = new Map(unitRows.map((u) => [u.id, u.order]));
+  const lessonRows = await db
+    .select({ id: lessons.id, order: lessons.order, unitId: lessons.unitId, promptTemplate: lessons.promptTemplate })
+    .from(lessons)
+    .innerJoin(units, eq(lessons.unitId, units.id))
+    .where(eq(units.courseId, courseId));
+  const orderedLessons = lessonRows.sort(
+    (a, b) => (unitOrder.get(a.unitId) ?? 0) - (unitOrder.get(b.unitId) ?? 0) || a.order - b.order,
+  );
+
+  const graded = await db
+    .select({
+      lessonId: takes.lessonId,
+      unitId: takes.unitId,
+      date: takes.date,
+      createdAt: takes.createdAt,
+      contentBand: takes.contentBand,
+      structureBand: takes.structureBand,
+      deliveryBand: takes.deliveryBand,
+    })
+    .from(takes)
+    .where(and(eq(takes.userId, userId), eq(takes.status, "graded")))
+    .orderBy(asc(takes.createdAt), asc(takes.id));
+
+  const firstDone = new Map<number, string>();
+  const lastDone = new Map<number, Date>();
+  const latestBands = new Map<number, PathLesson["latest"]>();
+  const gradedPerUnit = new Map<number, number>();
+  let gradedToday = false;
+  for (const t of graded) {
+    if (!firstDone.has(t.lessonId)) firstDone.set(t.lessonId, t.date);
+    lastDone.set(t.lessonId, t.createdAt);
+    gradedPerUnit.set(t.unitId, (gradedPerUnit.get(t.unitId) ?? 0) + 1);
+    if (t.date === today) gradedToday = true;
+    if (t.contentBand && t.structureBand && t.deliveryBand) {
+      latestBands.set(t.lessonId, {
+        contentBand: t.contentBand,
+        structureBand: t.structureBand,
+        deliveryBand: t.deliveryBand,
+      });
+    }
+  }
+
+  const nextNew = orderedLessons.find((l) => !firstDone.has(l.id)) ?? null;
+  const newDoneToday = orderedLessons.find((l) => firstDone.get(l.id) === today) ?? null;
+  const courseComplete = orderedLessons.length > 0 && nextNew === null;
+
+  let todayLessonId: number | null;
+  if (newDoneToday) {
+    todayLessonId = newDoneToday.id;
+  } else if (nextNew) {
+    todayLessonId = nextNew.id;
+  } else {
+    // Course complete: practise the lesson done longest ago.
+    const oldest = [...orderedLessons].sort(
+      (a, b) => (lastDone.get(a.id)?.getTime() ?? 0) - (lastDone.get(b.id)?.getTime() ?? 0),
+    )[0];
+    todayLessonId = oldest?.id ?? null;
+  }
+
+  const recordable = new Set<number>(firstDone.keys());
+  if (nextNew && !newDoneToday) recordable.add(nextNew.id);
+
+  return {
+    unitRows,
+    state: { orderedLessons, firstDone, lastDone, latestBands, gradedPerUnit, gradedToday, todayLessonId, recordable, courseComplete },
+  };
+}
+
+export const pathService = {
+  async getPath(db: DB, userId: number, now: Date = new Date()): Promise<PathView> {
+    const user = await getUser(db, userId);
+    const today = localDateStr(user.timezone, now);
+    const course = await getCourse1(db);
+    const prog = await getOrCreateProgress(db, userId, course.id);
+    const { state, unitRows } = await loadState(db, userId, course.id, today);
+    const visible = visibleStreak(prog, today);
+
+    return {
+      course,
+      units: unitRows.map((u) => ({
+        id: u.id,
+        order: u.order,
+        skill: u.skill,
+        tip: u.tip,
+        gradedTakes: state.gradedPerUnit.get(u.id) ?? 0,
+        lessons: state.orderedLessons
+          .filter((l) => l.unitId === u.id)
+          .map((l) => ({
+            id: l.id,
+            order: l.order,
+            prompt: l.promptTemplate,
+            status: state.firstDone.has(l.id) ? "done" : state.recordable.has(l.id) ? "available" : "locked",
+            latest: state.latestBands.get(l.id) ?? null,
+          })),
+      })),
+      progress: {
+        xp: prog.xp,
+        streak: visible.streak,
+        longestStreak: prog.longestStreak,
+        freezesRemaining: visible.freezesRemaining,
+      },
+      today: {
+        date: today,
+        lessonId: state.todayLessonId,
+        repDone: state.gradedToday,
+        courseComplete: state.courseComplete,
+      },
+    };
+  },
+
+  /** Loads a lesson with its unit and checks the user may record it now. */
+  async getRecordableLesson(db: DB, userId: number, lessonId: number, today: string) {
+    const [row] = await db
+      .select({ lesson: lessons, unit: units })
+      .from(lessons)
+      .innerJoin(units, eq(lessons.unitId, units.id))
+      .where(eq(lessons.id, lessonId));
+    if (!row) throw AppError.notFound("Lesson not found");
+    const { state } = await loadState(db, userId, row.unit.courseId, today);
+    if (!state.recordable.has(lessonId)) {
+      throw AppError.forbidden("This lesson is locked. One new lesson unlocks each day.");
+    }
+    return { ...row, isFirstGradedTakeOfLesson: !state.firstDone.has(lessonId) };
+  },
+};
