@@ -8,8 +8,9 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "metrics": "tsx scripts/metrics.ts",
+    "admin": "tsx scripts/admin.ts",
     "audio:purge": "tsx scripts/delete-expired-audio.ts",
-    "build": "esbuild src/index.ts --platform=node --bundle --format=cjs --target=node22 --outfile=dist/index.cjs --sourcemap",
+    "build": "esbuild src/index.ts scripts/metrics.ts scripts/admin.ts scripts/delete-expired-audio.ts --platform=node --bundle --format=cjs --target=node22 --outdir=dist --entry-names=[name] --out-extension:.js=.cjs --sourcemap",
     "start": "node dist/index.cjs"
   },
   "dependencies": {

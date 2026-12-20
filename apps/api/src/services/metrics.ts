@@ -63,6 +63,7 @@ export interface GroupMetrics {
 }
 
 export interface CostMetrics {
+  /** Reps with a measured grading time (held reps and deleted accounts' reps have none). */
   gradedReps: number;
   medianGradeMs: number | null;
   p95GradeMs: number | null;
@@ -179,7 +180,7 @@ export function computeMetrics(users: MetricsUser[], takes: MetricsTake[], event
       groupMetrics("all", users, takes, events, now),
     ],
     cost: {
-      gradedReps: takes.length,
+      gradedReps: gradeMs.length,
       medianGradeMs: median(gradeMs),
       p95GradeMs: percentile(gradeMs, 0.95),
       meanLlmCostUsd: costs.length > 0 ? costs.reduce((a, b) => a + b, 0) / costs.length : null,
