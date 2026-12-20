@@ -1,0 +1,184 @@
+[
+  {
+    "key": "whisper-small",
+    "label": "Whisper small (today's model)",
+    "where": "self-hosted or on-device",
+    "license": "MIT (OpenAI Whisper weights)",
+    "status": "tested",
+    "sets": {
+      "nptel": {
+        "n": 150,
+        "audio_min": 19.2,
+        "wer": 14.4,
+        "filler_recall": 0,
+        "filler_hits": 0,
+        "ref_fillers": 28,
+        "filler_precision": null,
+        "hyp_fillers": 0,
+        "ref_fillers_per_min": 1.5,
+        "hyp_fillers_per_min": 0.0,
+        "rtf": 0.261
+      }
+    },
+    "load_s": 1.4819640600001094,
+    "model_mb": 374.668597,
+    "rep90_s": 34.42867209199994
+  },
+  {
+    "key": "whisper-small-prompt",
+    "label": "Whisper small + filler prompt",
+    "where": "self-hosted or on-device",
+    "license": "MIT (OpenAI Whisper weights)",
+    "status": "tested",
+    "sets": {
+      "nptel": {
+        "n": 150,
+        "audio_min": 19.2,
+        "wer": 28.0,
+        "filler_recall": 7,
+        "filler_hits": 2,
+        "ref_fillers": 28,
+        "filler_precision": 15,
+        "hyp_fillers": 13,
+        "ref_fillers_per_min": 1.5,
+        "hyp_fillers_per_min": 0.7,
+        "rtf": 0.291
+      }
+    },
+    "load_s": 1.3300361530000373,
+    "model_mb": 374.668597,
+    "rep90_s": 41.328205675999925
+  },
+  {
+    "key": "whisper-turbo",
+    "label": "Whisper large-v3-turbo (Groq's model, run locally)",
+    "where": "cloud via Groq, or self-hosted",
+    "license": "MIT (OpenAI Whisper weights)",
+    "status": "tested",
+    "sets": {
+      "nptel": {
+        "n": 150,
+        "audio_min": 19.2,
+        "wer": 13.9,
+        "filler_recall": 11,
+        "filler_hits": 3,
+        "ref_fillers": 28,
+        "filler_precision": 75,
+        "hyp_fillers": 4,
+        "ref_fillers_per_min": 1.5,
+        "hyp_fillers_per_min": 0.2,
+        "rtf": 0.371
+      }
+    },
+    "load_s": 2.406243510999957,
+    "model_mb": 1035.797061,
+    "rep90_s": 76.47120242700021
+  },
+  {
+    "key": "whisper-turbo-prompt",
+    "label": "Whisper large-v3-turbo + filler prompt",
+    "where": "cloud via Groq, or self-hosted",
+    "license": "MIT (OpenAI Whisper weights)",
+    "status": "tested",
+    "sets": {
+      "nptel": {
+        "n": 150,
+        "audio_min": 19.2,
+        "wer": 21.0,
+        "filler_recall": 11,
+        "filler_hits": 3,
+        "ref_fillers": 28,
+        "filler_precision": 100,
+        "hyp_fillers": 3,
+        "ref_fillers_per_min": 1.5,
+        "hyp_fillers_per_min": 0.2,
+        "rtf": 0.401
+      }
+    },
+    "load_s": 2.49113145299998,
+    "model_mb": 1035.797061,
+    "rep90_s": 79.34230888000002
+  },
+  {
+    "key": "parakeet-v2",
+    "label": "NVIDIA Parakeet TDT 0.6B v2",
+    "where": "on-device or self-hosted",
+    "license": "CC-BY-4.0",
+    "status": "tested",
+    "sets": {
+      "nptel": {
+        "n": 150,
+        "audio_min": 19.2,
+        "wer": 13.9,
+        "filler_recall": 18,
+        "filler_hits": 5,
+        "ref_fillers": 28,
+        "filler_precision": 83,
+        "hyp_fillers": 6,
+        "ref_fillers_per_min": 1.5,
+        "hyp_fillers_per_min": 0.3,
+        "rtf": 0.06
+      }
+    },
+    "load_s": 1.8836558110001533,
+    "model_mb": 661.279142,
+    "rep90_s": 6.405096283999683
+  },
+  {
+    "key": "moonshine-base",
+    "label": "Moonshine base (English)",
+    "where": "on-device",
+    "license": "MIT",
+    "status": "tested",
+    "sets": {
+      "nptel": {
+        "n": 150,
+        "audio_min": 19.2,
+        "wer": 19.3,
+        "filler_recall": 7,
+        "filler_hits": 2,
+        "ref_fillers": 28,
+        "filler_precision": 20,
+        "hyp_fillers": 10,
+        "ref_fillers_per_min": 1.5,
+        "hyp_fillers_per_min": 0.5,
+        "rtf": 0.033
+      }
+    },
+    "load_s": 0.9708695120002631,
+    "model_mb": 286.493072,
+    "rep90_s": 4.025190455000029
+  },
+  {
+    "key": "faster-whisper-small",
+    "label": "faster-whisper small (exact production setup)",
+    "where": "self-hosted (current API server)",
+    "license": "MIT",
+    "status": "failed: RuntimeError: could not get the model from Hugging Face (ProxyError)",
+    "sets": {}
+  },
+  {
+    "key": "faster-whisper-small-prompt",
+    "label": "faster-whisper small + filler prompt",
+    "where": "self-hosted (current API server)",
+    "license": "MIT",
+    "status": "failed: RuntimeError: could not get the model from Hugging Face (ProxyError)",
+    "sets": {}
+  },
+  {
+    "key": "groq-turbo",
+    "label": "Groq whisper-large-v3-turbo (API)",
+    "where": "cloud API (free plan)",
+    "license": "MIT weights, Groq terms",
+    "status": "not run: set GROQ_API_KEY",
+    "sets": {}
+  },
+  {
+    "key": "deepgram-nova3",
+    "label": "Deepgram Nova-3, filler_words=true (API)",
+    "where": "cloud API (free credit)",
+    "license": "proprietary",
+    "status": "not run: set DEEPGRAM_API_KEY",
+    "sets": {}
+  }
+]

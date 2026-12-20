@@ -1,0 +1,8 @@
+numpy>=1.26
+soundfile>=0.12
+sherpa-onnx>=1.12
+onnxruntime>=1.18
+tiktoken>=0.7
+jiwer>=3.0
+whisper-normalizer>=0.0.10
+faster-whisper>=1.0  # only for the production-baseline rows; needs Hugging Face access on first run
