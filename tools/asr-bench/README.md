@@ -101,18 +101,34 @@ Full tables: [`results/results.md`](results/results.md).
 | Groq API | not tested | | | | no key; limits above |
 | Deepgram Nova-3 | not tested | | | | no key; $200 credit lasts about 10 months at $19/month |
 
+**Confirmation on all 1,000 clips** (998 with a transcript; [`results/full/results.md`](results/full/results.md)),
+for the three cheapest options:
+
+| Option | WER | Filler recall | 90-s rep |
+|---|---|---|---|
+| Whisper small (today) | 13.5% | 0% (0/28) | 39.8 s |
+| Parakeet TDT 0.6B v2 | 13.8% | 18% (5/28) | 6.4 s |
+| Moonshine base | 20.3% | 7% (2/28) | 3.9 s |
+
+The 150-clip edge Parakeet had on words disappears over 1,000 clips: the two are
+level on word accuracy. Every clip with a marked filler is in both runs, so the
+filler numbers don't change.
+
 Findings:
 
-1. **No free option keeps fillers reliably.** Parakeet kept the most, 5 of 28.
+1. **No free option fixes wrong words on this data.** Whisper small, Parakeet and
+   large-v3-turbo land between 13.5% and 14.4% WER across the two runs. Whether that holds for interview
+   answers, rather than lectures, is what your own reps will show.
+2. **No free option keeps fillers reliably.** Parakeet kept the most, 5 of 28.
    Whisper small kept none, which matches the problem you reported.
-2. **The filler prompt backfires.** It doubled Whisper small's WER: in 14 of 150
+3. **The filler prompt backfires.** It doubled Whisper small's WER: in 14 of 150
    clips the model wrote the prompt ("Let me think like, hmm...") instead of
    the speech. My Whisper runs use greedy decoding; faster-whisper's beam search
    and temperature fallback may cut this, so run `faster-whisper-small-prompt`
    before ruling it out completely.
-3. **Parakeet matches large-v3-turbo on words at a twelfth of the time.** Same
-   13.9% WER, 6.4 s against 76.5 s for a 90-second rep, on a CPU.
-4. **Groq's free plan doesn't cover 100 users.** 7,200 audio seconds a day is 80
+4. **Parakeet matches Whisper's words at a sixth of the time.** 6.4 s against
+   34 to 40 s for a 90-second rep on a CPU, and 76.5 s for large-v3-turbo.
+5. **Groq's free plan doesn't cover 100 users.** 7,200 audio seconds a day is 80
    reps of 90 seconds.
 
 ## What I could not test, and what it needs

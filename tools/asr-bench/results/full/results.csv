@@ -1,0 +1,4 @@
+option,set,status,wer_pct,filler_recall_pct,filler_hits,ref_fillers,filler_precision_pct,hyp_fillers,hyp_fillers_per_min,ref_fillers_per_min,rep90_s,rtf,model_mb,where,capacity,license
+parakeet-v2,nptel,tested,13.8,18,5,28,42,12,0.1,0.2,6.44,0.059,661,on-device or self-hosted,"on-device: no server cost. Self-hosted: about 11 CPU-busy min/day on this 4-vCPU box (a free 2-vCPU box needs roughly twice that, my estimate)",CC-BY-4.0
+moonshine-base,nptel,tested,20.3,7,2,28,8,26,0.2,0.2,3.92,0.032,286,on-device,"on-device: no server cost. Self-hosted: about 7 CPU-busy min/day on this 4-vCPU box (a free 2-vCPU box needs roughly twice that, my estimate)",MIT
+whisper-small,nptel,tested,13.5,0,0,28,0,1,0.0,0.2,39.76,0.278,375,self-hosted or on-device,"on-device: no server cost. Self-hosted: about 66 CPU-busy min/day on this 4-vCPU box (a free 2-vCPU box needs roughly twice that, my estimate)",MIT (OpenAI Whisper weights)
