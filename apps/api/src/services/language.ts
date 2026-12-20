@@ -1,8 +1,9 @@
 /**
  * Conservative English-only gate. A take is flagged only on clear evidence:
- * the ASR model detected another language, the transcript has non-Latin
- * script, or it is mostly Hinglish function words. A few Hindi words in an
- * English answer are normal Indian-English speech and must NOT flag.
+ * the speech-to-text detector is sure it heard another language, the
+ * transcript has non-Latin script, or it is mostly Hinglish function words.
+ * A few Hindi words in an English answer are normal Indian-English speech and
+ * must NOT flag, and neither must an accent that makes the detector unsure.
  */
 
 export interface LanguageCheck {
@@ -21,7 +22,15 @@ const HINGLISH_TOKENS = new Set([
   "karo", "karna", "karke", "liye", "wala", "wali", "tha", "thi", "hum",
 ]);
 
-export function checkLanguage(transcript: string, asrLanguage?: string): LanguageCheck {
+/** Below this, a non-English guess from the detector is treated as accented English. */
+export const DEFAULT_NON_ENGLISH_MIN_PROB = 0.8;
+
+export function checkLanguage(
+  transcript: string,
+  asrLanguage?: string,
+  asrProbability?: number,
+  minProbability = DEFAULT_NON_ENGLISH_MIN_PROB,
+): LanguageCheck {
   if (DEVANAGARI.test(transcript)) {
     return { detectedLanguage: "hi", english: false, reason: "Devanagari script in transcript" };
   }
@@ -37,8 +46,9 @@ export function checkLanguage(transcript: string, asrLanguage?: string): Languag
   }
 
   const lang = asrLanguage?.toLowerCase();
-  if (lang && lang !== "en" && lang !== "unknown") {
-    return { detectedLanguage: lang, english: false, reason: `speech-to-text detected language "${lang}"` };
+  if (lang && lang !== "en" && lang !== "unknown" && (asrProbability === undefined || asrProbability >= minProbability)) {
+    const sure = asrProbability === undefined ? "" : ` (${Math.round(asrProbability * 100)}% sure)`;
+    return { detectedLanguage: lang, english: false, reason: `speech-to-text heard "${lang}"${sure}` };
   }
 
   return { detectedLanguage: "en", english: true, reason: null };

@@ -10,7 +10,7 @@ describe("app", () => {
   it("GET /health returns ok", async () => {
     const res = await request(app).get("/health");
     expect(res.status).toBe(200);
-    expect(res.body).toEqual({ ok: true });
+    expect(res.body).toEqual({ ok: true, sttQueue: 0 });
   });
 
   it("GET /api/config returns the public settings without signing in", async () => {

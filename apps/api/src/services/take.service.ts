@@ -176,6 +176,7 @@ async function submitNew(db: DB, input: SubmitInput, now: Date): Promise<SubmitT
   await logEvent(db, { userId: user.id, type: "record", date: today, meta: { lessonId: lesson.id, bytes: input.audio.length } });
 
   let asr: ASRResult;
+  const sttStarted = Date.now();
   try {
     const provider = await getASRProvider();
     asr = await provider.transcribe(input.audio, input.mimeType);
@@ -185,8 +186,11 @@ async function submitNew(db: DB, input: SubmitInput, now: Date): Promise<SubmitT
     throw AppError.graderUnavailable("We could not process that recording just now. Your recording is still here: send it again in a minute.");
   }
 
+  const sttMs = Date.now() - sttStarted;
+  // Kept on the events, to tune STT_NON_ENGLISH_MIN_PROB on real answers.
+  const heard = { language: asr.language, languageProbability: asr.languageProbability ?? null, sttMs };
   const durationMs = Math.min(asr.durationMs, MAX_TAKE_MS);
-  const gate = checkQuality(asr);
+  const gate = checkQuality(asr, { nonEnglishMinProb: env.STT_NON_ENGLISH_MIN_PROB });
   if (!gate.ok) {
     // A retry is recorded for measurement but carries no bands and keeps no audio.
     let takeId: number;
@@ -215,7 +219,7 @@ async function submitNew(db: DB, input: SubmitInput, now: Date): Promise<SubmitT
       }
       throw err;
     }
-    await logEvent(db, { userId: user.id, type: "retry", date: today, takeId, meta: { reason: gate.reason } });
+    await logEvent(db, { userId: user.id, type: "retry", date: today, takeId, meta: { reason: gate.reason, ...heard } });
     return { status: "retry", reason: gate.reason, message: gate.message };
   }
 
@@ -319,6 +323,7 @@ async function submitNew(db: DB, input: SubmitInput, now: Date): Promise<SubmitT
         structureBand: grade.structureBand,
         deliveryBand: grade.deliveryBand,
         gradeMs,
+        ...heard,
       },
     });
   } else {
@@ -327,7 +332,7 @@ async function submitNew(db: DB, input: SubmitInput, now: Date): Promise<SubmitT
       type: "grade_held",
       date: today,
       takeId,
-      meta: { lessonId: lesson.id, deliveryBand: bandDelivery(stats), reason: heldReason, gradeMs },
+      meta: { lessonId: lesson.id, deliveryBand: bandDelivery(stats), reason: heldReason, gradeMs, ...heard },
     });
   }
 

@@ -14,6 +14,11 @@ export interface ASRResult {
   words: ASRWord[];
   /** Language code detected by the model, e.g. "en", "hi". */
   language: string;
+  /**
+   * How sure the detector was of `language`, 0..1. Absent when the provider
+   * does not say; the language check then trusts `language` as it is.
+   */
+  languageProbability?: number;
   durationMs: number;
   provider: string;
   modelVersion: string;

@@ -33,6 +33,20 @@ export async function getASRProvider(): Promise<ASRProvider> {
   throw new Error("Speech-to-text is not available: faster-whisper is not installed (pip install faster-whisper)");
 }
 
+/**
+ * Starts the speech-to-text worker at boot, so the first rep does not wait
+ * for the model to load (or, on a new server, to download).
+ */
+export async function warmUpASR(): Promise<void> {
+  const provider = await getASRProvider();
+  if (provider instanceof LocalWhisperProvider) await provider.warmUp();
+}
+
+/** Recordings waiting for or in speech-to-text, for the health check. */
+export function asrQueueLength(): number {
+  return cached instanceof LocalWhisperProvider ? cached.queued : 0;
+}
+
 /** Tests may inject a provider; pass null to reset. */
 export function setASRProvider(provider: ASRProvider | null): void {
   cached = provider;

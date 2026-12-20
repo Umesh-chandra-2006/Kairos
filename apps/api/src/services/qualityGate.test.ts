@@ -18,6 +18,7 @@ function asr(overrides: Partial<ASRResult> & { text?: string; confidence?: numbe
     transcript: overrides.transcript ?? text,
     words,
     language: overrides.language ?? "en",
+    ...(overrides.languageProbability !== undefined ? { languageProbability: overrides.languageProbability } : {}),
     durationMs,
     provider: "mock",
     modelVersion: "mock",
@@ -46,11 +47,36 @@ describe("checkLanguage", () => {
     expect(result.english).toBe(false);
     expect(result.detectedLanguage).toBe("hi");
   });
+
+  it("treats an unsure non-English guess as accented English", () => {
+    expect(checkLanguage(ENGLISH, "hi", 0.55).english).toBe(true);
+    expect(checkLanguage(ENGLISH, "ur", 0.79).english).toBe(true);
+  });
+
+  it("flags when the detector is sure it heard another language", () => {
+    const result = checkLanguage(ENGLISH, "hi", 0.93);
+    expect(result).toMatchObject({ english: false, detectedLanguage: "hi" });
+    expect(result.reason).toContain("93% sure");
+    expect(checkLanguage(ENGLISH, "te", 0.8).english).toBe(false);
+  });
+
+  it("uses the given threshold", () => {
+    expect(checkLanguage(ENGLISH, "hi", 0.85, 0.9).english).toBe(true);
+    expect(checkLanguage(ENGLISH, "hi", 0.6, 0.5).english).toBe(false);
+  });
 });
 
 describe("checkQuality", () => {
   it("passes a clear English answer", () => {
     expect(checkQuality(asr())).toEqual({ ok: true });
+  });
+
+  it("passes accented English the detector was unsure about, and passes the threshold through", () => {
+    expect(checkQuality(asr({ language: "hi", languageProbability: 0.6 }))).toEqual({ ok: true });
+    expect(checkQuality(asr({ language: "hi", languageProbability: 0.6 }), { nonEnglishMinProb: 0.5 })).toMatchObject({
+      ok: false,
+      reason: "non_english",
+    });
   });
 
   it("asks for a retry on silence", () => {

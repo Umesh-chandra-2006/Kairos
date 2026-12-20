@@ -25,14 +25,17 @@ export const MIN_MEAN_CONFIDENCE = 0.55;
 
 export type GateResult = { ok: true } | { ok: false; reason: RetryReason; message: string };
 
-export function checkQuality(asr: ASRResult): GateResult {
+/** `nonEnglishMinProb`: how sure the language detector must be before an answer counts as not English. */
+export function checkQuality(asr: ASRResult, options: { nonEnglishMinProb?: number } = {}): GateResult {
   const words = capWords(asr.words);
 
   if (words.length === 0 || asr.transcript.trim().length === 0) return fail("silent");
   if (!asr.hasRealTimestamps) return fail("no_timestamps");
 
   // Language before length: a short answer in Hindi should hear "English only".
-  if (!checkLanguage(asr.transcript, asr.language).english) return fail("non_english");
+  if (!checkLanguage(asr.transcript, asr.language, asr.languageProbability, options.nonEnglishMinProb).english) {
+    return fail("non_english");
+  }
 
   if (asr.durationMs < MIN_DURATION_MS || words.length < MIN_WORDS) return fail("too_short");
 

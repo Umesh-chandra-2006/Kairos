@@ -6,6 +6,7 @@ import cors from "cors";
 import { corsOrigins, getEnv, getProjectRoot } from "@kairos/config";
 import { errorHandler, notFoundHandler } from "./middleware/errorHandler";
 import { apiRouter } from "./routes";
+import { asrQueueLength } from "./services/asr";
 
 const webDist = path.join(getProjectRoot(), "apps", "web", "dist");
 
@@ -27,7 +28,8 @@ export function createApp(): Express {
   app.use(cors({ origin: corsOrigins(env), credentials: true }));
 
   app.get("/health", (_req, res) => {
-    res.status(200).json({ ok: true });
+    // sttQueue: recordings waiting for speech-to-text. Steadily above 3 means the server is too slow for the traffic.
+    res.status(200).json({ ok: true, sttQueue: asrQueueLength() });
   });
 
   // Body parsers are attached per route: JSON routes get a small limit and
