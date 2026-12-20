@@ -1,0 +1,62 @@
+{
+  "demand": {
+    "users": 100,
+    "reps_per_user_per_day": 1,
+    "rep_seconds": 90,
+    "note": "9,000 audio seconds and 100 requests a day; about 4,500 audio minutes a month"
+  },
+  "providers": {
+    "groq": {
+      "name": "Groq free plan",
+      "kind": "rate_limited",
+      "applies_to": ["groq-turbo", "whisper-turbo", "whisper-turbo-prompt"],
+      "requests_per_minute": 10,
+      "requests_per_day": 100,
+      "audio_seconds_per_hour": 1800,
+      "audio_seconds_per_day": 7200,
+      "max_file_mb_free": 25,
+      "min_billed_seconds": 10,
+      "paid_usd_per_audio_hour": 0.04,
+      "sources": [
+        "https://console.groq.com/docs/rate-limits",
+        "https://console.groq.com/docs/speech-to-text"
+      ],
+      "read_on": "2026-12-20",
+      "caveat": "The rate-limit page shows one table under a combined 'Free Plan Limits / Developer Plan Limits' heading, and its Markdown copy calls these the Developer plan base limits. Check console.groq.com/settings/limits for the numbers on your own account."
+    },
+    "deepgram": {
+      "name": "Deepgram pay-as-you-go free credit",
+      "kind": "credit",
+      "applies_to": ["deepgram-nova3"],
+      "free_credit_usd": 200,
+      "credit_expires": false,
+      "card_required": false,
+      "usd_per_min": 0.0043,
+      "model": "Nova-3 monolingual, pre-recorded",
+      "filler_words": "off by default; filler_words=true returns uh, um, mhmm, mm-mm, uh-uh, uh-huh, nuh-uh",
+      "sources": [
+        "https://deepgram.com/pricing",
+        "https://developers.deepgram.com/docs/filler-words"
+      ],
+      "read_on": "2026-12-20",
+      "caveat": "A one-time credit, not a monthly free tier. Opening the account is yours to do."
+    },
+    "hf_spaces_cpu_basic": {
+      "name": "Hugging Face Spaces CPU Basic (free self-hosting option)",
+      "kind": "host",
+      "applies_to": [],
+      "vcpu": 2,
+      "ram_gb": 16,
+      "disk_gb_not_persistent": 50,
+      "sleeps_when_unused": true,
+      "sources": ["https://huggingface.co/docs/hub/spaces-overview"],
+      "read_on": "2026-12-20",
+      "caveat": "The page does not say how long until a free Space sleeps; the first request after sleep waits for a cold start."
+    }
+  },
+  "models": {
+    "parakeet-v2": {"license": "CC-BY-4.0", "max_audio": "up to 24 minutes in one pass", "source": "https://huggingface.co/nvidia/parakeet-tdt-0.6b-v2", "read_on": "2026-12-20"},
+    "moonshine-base": {"license": "MIT", "source": "LICENSE file in the sherpa-onnx-moonshine-base-en-int8 package"},
+    "whisper": {"license": "MIT", "source": "https://github.com/openai/whisper"}
+  }
+}

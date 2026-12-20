@@ -1,0 +1,7 @@
+.venv/
+.cache/
+__pycache__/
+# Your own recordings stay on your machine unless you choose to commit them.
+data/own/*
+!data/own/README.md
+!data/own/example.txt

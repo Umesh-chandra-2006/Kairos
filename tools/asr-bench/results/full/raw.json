@@ -1,0 +1,77 @@
+[
+  {
+    "key": "parakeet-v2",
+    "label": "NVIDIA Parakeet TDT 0.6B v2",
+    "where": "on-device or self-hosted",
+    "license": "CC-BY-4.0",
+    "status": "tested",
+    "sets": {
+      "nptel": {
+        "n": 998,
+        "audio_min": 130.1,
+        "wer": 13.8,
+        "filler_recall": 18,
+        "filler_hits": 5,
+        "ref_fillers": 28,
+        "filler_precision": 42,
+        "hyp_fillers": 12,
+        "ref_fillers_per_min": 0.2,
+        "hyp_fillers_per_min": 0.1,
+        "rtf": 0.059
+      }
+    },
+    "load_s": 2.0074307559998488,
+    "model_mb": 661.279142,
+    "rep90_s": 6.4395447140000215
+  },
+  {
+    "key": "moonshine-base",
+    "label": "Moonshine base (English)",
+    "where": "on-device",
+    "license": "MIT",
+    "status": "tested",
+    "sets": {
+      "nptel": {
+        "n": 998,
+        "audio_min": 130.1,
+        "wer": 20.3,
+        "filler_recall": 7,
+        "filler_hits": 2,
+        "ref_fillers": 28,
+        "filler_precision": 8,
+        "hyp_fillers": 26,
+        "ref_fillers_per_min": 0.2,
+        "hyp_fillers_per_min": 0.2,
+        "rtf": 0.032
+      }
+    },
+    "load_s": 0.9403418269998838,
+    "model_mb": 286.493072,
+    "rep90_s": 3.919141951999336
+  },
+  {
+    "key": "whisper-small",
+    "label": "Whisper small (today's model)",
+    "where": "self-hosted or on-device",
+    "license": "MIT (OpenAI Whisper weights)",
+    "status": "tested",
+    "sets": {
+      "nptel": {
+        "n": 998,
+        "audio_min": 130.1,
+        "wer": 13.5,
+        "filler_recall": 0,
+        "filler_hits": 0,
+        "ref_fillers": 28,
+        "filler_precision": 0,
+        "hyp_fillers": 1,
+        "ref_fillers_per_min": 0.2,
+        "hyp_fillers_per_min": 0.0,
+        "rtf": 0.278
+      }
+    },
+    "load_s": 1.3610871629998655,
+    "model_mb": 374.668597,
+    "rep90_s": 39.762293743000555
+  }
+]
