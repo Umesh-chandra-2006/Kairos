@@ -13,6 +13,12 @@ describe("app", () => {
     expect(res.body).toEqual({ ok: true });
   });
 
+  it("GET /api/config returns the public settings without signing in", async () => {
+    const res = await request(app).get("/api/config");
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ registrationMode: "open", supportContact: null, audioRetentionDays: 30, maxTakesPerDay: 15 });
+  });
+
   it("unknown routes return 404 JSON", async () => {
     const res = await request(app).get("/api/nope");
     expect(res.status).toBe(404);
@@ -28,6 +34,7 @@ describe("app", () => {
       ["get", "/api/units/1/replay"],
       ["post", "/api/events"],
       ["post", "/api/survey"],
+      ["post", "/api/me/password"],
       ["delete", "/api/me"],
     ] as const) {
       const res = await request(app)[method](path);
@@ -63,6 +70,27 @@ describe("app", () => {
       .set("Content-Type", "audio/webm")
       .send(Buffer.from("x"));
     expect(badLesson.status).toBe(400);
+  });
+
+  it("rejects a malformed Idempotency-Key before doing any work", async () => {
+    const { token } = await signAccessToken(1);
+    const res = await request(app)
+      .post("/api/takes?lessonId=1")
+      .set("Authorization", `Bearer ${token}`)
+      .set("Content-Type", "audio/webm")
+      .set("Idempotency-Key", "bad key!")
+      .send(Buffer.from("x"));
+    expect(res.status).toBe(400);
+    expect(res.body.error.message).toMatch(/Idempotency-Key/);
+  });
+
+  it("validates a password change before touching the database", async () => {
+    const { token } = await signAccessToken(1);
+    const res = await request(app)
+      .post("/api/me/password")
+      .set("Authorization", `Bearer ${token}`)
+      .send({ currentPassword: "x", newPassword: "short" });
+    expect(res.status).toBe(400);
   });
 
   it("rejects audio over the size cap with 413", async () => {

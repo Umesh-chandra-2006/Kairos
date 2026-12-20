@@ -1,7 +1,7 @@
-import { eq } from "drizzle-orm";
-import { getEnv } from "@kairos/config";
+import { and, eq, inArray } from "drizzle-orm";
+import { getEnv, splitList } from "@kairos/config";
 import type { DB } from "@kairos/db/client";
-import { users, type CohortGroup, type User } from "@kairos/db/schema";
+import { deletedAccounts, takes, users, type CohortGroup, type User } from "@kairos/db/schema";
 import { AppError } from "../lib/http";
 import { verifyPassword } from "../lib/passwords";
 import { getAudioStorage, userAudioPrefix } from "./audioStorage";
@@ -23,12 +23,7 @@ export function cohortFromInviteCode(code: string): CohortGroup | null {
   const env = getEnv();
   const normalized = code.trim().toLowerCase();
   if (!normalized) return null;
-  const has = (list: string) =>
-    list
-      .split(",")
-      .map((c) => c.trim().toLowerCase())
-      .filter(Boolean)
-      .includes(normalized);
+  const has = (list: string) => splitList(list.toLowerCase()).includes(normalized);
   if (has(env.INVITE_CODES_A)) return "A";
   if (has(env.INVITE_CODES_B)) return "B";
   return null;
@@ -51,12 +46,13 @@ export const userService = {
 
     if (input.consent === true && !user.consentAt) patch.consentAt = new Date();
 
+    // The cohort group is fixed once set (by invite code or by the onboarding
+    // question), so the Phase 0 groups stay clean. A later code is checked but never moves anyone.
     if (input.inviteCode !== undefined && input.inviteCode.trim() !== "") {
       const group = cohortFromInviteCode(input.inviteCode);
       if (!group) throw AppError.validation("That invite code is not valid");
-      patch.cohortGroup = group;
+      if (!user.cohortGroup) patch.cohortGroup = group;
     } else if (input.cohortGroup && !user.cohortGroup) {
-      // The cohort group is fixed once set, so the Phase 0 groups stay clean.
       patch.cohortGroup = input.cohortGroup;
     }
 
@@ -71,14 +67,30 @@ export const userService = {
 
   /**
    * Deletes the account and everything tied to it. Audio files go first, then
-   * the user row; takes, events, progress and refresh tokens cascade.
+   * the user row; takes, events, progress and refresh tokens cascade. What the
+   * kill-gate metrics need (cohort, timezone, signup time and the dates of
+   * reps) is kept in deleted_accounts with nothing that identifies the person,
+   * so a deletion does not quietly raise or lower retention.
    */
   async deleteAccount(db: DB, userId: number, password: string): Promise<void> {
     const user = await getUser(db, userId);
     if (!(await verifyPassword(password, user.passwordHash))) {
       throw AppError.forbidden("Wrong password");
     }
+    const reps = await db
+      .selectDistinct({ date: takes.date })
+      .from(takes)
+      .where(and(eq(takes.userId, userId), inArray(takes.status, ["graded", "pending"])));
     await getAudioStorage().deletePrefix(userAudioPrefix(userId));
-    await db.delete(users).where(eq(users.id, userId));
+    await db.transaction(async (tx) => {
+      await tx.insert(deletedAccounts).values({
+        cohortGroup: user.cohortGroup,
+        timezone: user.timezone,
+        signupAt: user.createdAt,
+        repDates: reps.map((r) => r.date).sort(),
+        excludeFromMetrics: user.excludeFromMetrics,
+      });
+      await tx.delete(users).where(eq(users.id, userId));
+    });
   },
 };

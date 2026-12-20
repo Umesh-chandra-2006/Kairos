@@ -34,3 +34,15 @@ export function nextReminderDates(reminderTime: string, repDoneToday: boolean, n
   }
   return out;
 }
+
+/**
+ * A fresh id for one recording, sent as the Idempotency-Key so a resent upload
+ * (after a timeout or a lost connection) never counts or grades twice.
+ */
+export function newClientKey(): string {
+  const c = (globalThis as { crypto?: { randomUUID?: () => string } }).crypto;
+  if (typeof c?.randomUUID === "function") return c.randomUUID();
+  let out = "";
+  for (let i = 0; i < 32; i++) out += Math.floor(Math.random() * 16).toString(16);
+  return out;
+}

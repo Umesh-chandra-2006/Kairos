@@ -13,6 +13,11 @@ export interface AudioStorage {
   delete(key: string): Promise<void>;
   /** Removes every object under a key prefix (used for account deletion). */
   deletePrefix(prefix: string): Promise<void>;
+  /**
+   * Deletes every object last written before `cutoff`, referenced or not, and
+   * returns how many went. A safety net for files no take row points at.
+   */
+  deleteOlderThan(cutoff: Date): Promise<number>;
 }
 
 export function userAudioPrefix(userId: number): string {
@@ -63,6 +68,34 @@ export class LocalDiskAudioStorage implements AudioStorage {
 
   async deletePrefix(prefix: string): Promise<void> {
     await fs.rm(this.resolve(prefix), { recursive: true, force: true });
+  }
+
+  async deleteOlderThan(cutoff: Date): Promise<number> {
+    let deleted = 0;
+    let userDirs: string[];
+    try {
+      userDirs = await fs.readdir(this.baseDir);
+    } catch {
+      return 0; // nothing stored yet
+    }
+    for (const dir of userDirs) {
+      const full = path.join(this.baseDir, dir);
+      let files: string[];
+      try {
+        files = await fs.readdir(full);
+      } catch {
+        continue; // not a directory
+      }
+      for (const file of files) {
+        const filePath = path.join(full, file);
+        const stat = await fs.stat(filePath).catch(() => null);
+        if (stat?.isFile() && stat.mtime < cutoff) {
+          await fs.rm(filePath, { force: true });
+          deleted++;
+        }
+      }
+    }
+    return deleted;
   }
 }
 

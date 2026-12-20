@@ -1,30 +1,64 @@
-import { getEnv } from "@kairos/config";
+import { getEnv, splitList } from "@kairos/config";
+import { getDb } from "@kairos/db/client";
 import { logger } from "../../lib/logger";
+import { DbQuotaStore } from "../llmUsage";
+import { GraderChain, type ChainTarget } from "./chain";
+import { groqProvider } from "./groq";
 import { MockLLMProvider } from "./mock";
-import { OpenRouterProvider } from "./openrouter";
+import { openRouterProvider } from "./openrouter";
 import type { ChatJSONProvider } from "./types";
 
 export * from "./types";
 
+/** A grading attempt across all models must leave time for the rest of the request. */
+export const LLM_TOTAL_BUDGET_MS = 60_000;
+
 let cached: ChatJSONProvider | null = null;
 
+/** The free models in the order they are tried: OpenRouter first, then each Groq model. */
+export function chainTargets(): ChainTarget[] {
+  const env = getEnv();
+  const targets: ChainTarget[] = [];
+  if (env.OPENROUTER_API_KEY) {
+    for (const model of [env.OPENROUTER_MODEL, ...splitList(env.OPENROUTER_FALLBACK_MODELS)]) {
+      targets.push({
+        provider: openRouterProvider(env.OPENROUTER_API_KEY, model, env.OPENROUTER_TIMEOUT_MS),
+        quotaKey: "openrouter",
+        dailyLimit: env.OPENROUTER_DAILY_LIMIT,
+      });
+    }
+  }
+  if (env.GROQ_API_KEY) {
+    for (const model of splitList(env.GROQ_MODELS)) {
+      targets.push({
+        provider: groqProvider(env.GROQ_API_KEY, model, env.GROQ_TIMEOUT_MS),
+        quotaKey: `groq:${model}`,
+        dailyLimit: env.GROQ_DAILY_LIMIT_PER_MODEL,
+      });
+    }
+  }
+  return targets;
+}
+
 /**
- * auto: OpenRouter when a key is set; otherwise the mock in test and
- * development (with a warning). Production requires the key (enforced by the
- * env schema), so real users never get mock grades.
+ * auto: the chain of free models when any key is set; otherwise the mock in
+ * test and development (with a warning). Production requires a key and
+ * forbids the mock (enforced by the env schema), so real users never get mock grades.
  */
 export function getLLMProvider(): ChatJSONProvider {
   if (cached) return cached;
   const env = getEnv();
+  const targets = env.AI_PROVIDER === "mock" ? [] : chainTargets();
   if (env.AI_PROVIDER === "mock" || (env.AI_PROVIDER === "auto" && env.NODE_ENV === "test")) {
     cached = new MockLLMProvider();
-  } else if (env.OPENROUTER_API_KEY) {
-    cached = new OpenRouterProvider(env.OPENROUTER_API_KEY);
+  } else if (targets.length > 0) {
+    cached = new GraderChain(targets, new DbQuotaStore(getDb()), { totalBudgetMs: LLM_TOTAL_BUDGET_MS });
+    logger.info({ models: targets.map((t) => `${t.provider.name}:${t.provider.modelVersion}`) }, "AI grader models");
   } else if (env.AI_PROVIDER === "auto" && env.NODE_ENV === "development") {
-    logger.warn({}, "OPENROUTER_API_KEY is not set; using the mock grader. Content and structure bands are fake.");
+    logger.warn({}, "No OPENROUTER_API_KEY or GROQ_API_KEY; using the mock grader. Content and structure bands are fake.");
     cached = new MockLLMProvider();
   } else {
-    throw new Error("OPENROUTER_API_KEY is required for the LLM grader");
+    throw new Error("OPENROUTER_API_KEY or GROQ_API_KEY is required for the LLM grader");
   }
   return cached;
 }

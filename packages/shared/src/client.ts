@@ -1,4 +1,5 @@
 import type {
+  AppConfig,
   AuthResult,
   OnboardingInput,
   PathView,
@@ -135,6 +136,12 @@ export function createApiClient(options: ApiClientOptions) {
     return res.status === 204 ? (undefined as T) : ((await res.json()) as T);
   }
 
+  async function publicGet<T>(path: string): Promise<T> {
+    const res = await rawFetch(path, { method: "GET" });
+    if (!res.ok) throw await parseError(res);
+    return (await res.json()) as T;
+  }
+
   async function publicJson<T>(path: string, body: unknown): Promise<T> {
     const res = await rawFetch(path, {
       method: "POST",
@@ -149,7 +156,10 @@ export function createApiClient(options: ApiClientOptions) {
     baseUrl: options.baseUrl,
     withAuth,
 
-    async register(input: { email: string; password: string; name: string }): Promise<AuthResult> {
+    config(): Promise<AppConfig> {
+      return publicGet<AppConfig>("/api/config");
+    },
+    async register(input: { email: string; password: string; name: string; inviteCode?: string }): Promise<AuthResult> {
       return saveAuth(await publicJson<AuthResult>("/api/auth/register", input));
     },
     async login(input: { email: string; password: string }): Promise<AuthResult> {
@@ -172,6 +182,9 @@ export function createApiClient(options: ApiClientOptions) {
     async updateMe(input: OnboardingInput): Promise<PublicUser> {
       return (await authedJson<{ user: PublicUser }>("PATCH", "/api/me", input)).user;
     },
+    async changePassword(currentPassword: string, newPassword: string): Promise<void> {
+      await saveAuth(await authedJson<AuthResult>("POST", "/api/me/password", { currentPassword, newPassword }));
+    },
     async deleteAccount(password: string): Promise<void> {
       await authedJson<void>("DELETE", "/api/me", { password });
       await options.tokens.clear();
@@ -187,13 +200,15 @@ export function createApiClient(options: ApiClientOptions) {
       return authedJson<ReplayView>("GET", `/api/units/${unitId}/replay`);
     },
 
-    /** Web upload: the recording Blob is the request body. Mobile uploads the file natively via `withAuth`. */
-    async submitTake(lessonId: number, audio: Blob): Promise<SubmitTakeResult> {
-      const res = await authed(`/api/takes?lessonId=${lessonId}`, {
-        method: "POST",
-        headers: { "Content-Type": audio.type || "audio/webm" },
-        body: audio,
-      });
+    /**
+     * Web upload: the recording Blob is the request body. Mobile uploads the file natively via `withAuth`.
+     * `clientKey` identifies this recording: sending the same recording again with the same key
+     * returns the first result instead of grading it twice.
+     */
+    async submitTake(lessonId: number, audio: Blob, clientKey?: string): Promise<SubmitTakeResult> {
+      const headers: Record<string, string> = { "Content-Type": audio.type || "audio/webm" };
+      if (clientKey) headers["Idempotency-Key"] = clientKey;
+      const res = await authed(`/api/takes?lessonId=${lessonId}`, { method: "POST", headers, body: audio });
       return (await res.json()) as SubmitTakeResult;
     },
     takeAudioPath(takeId: number): string {

@@ -12,7 +12,7 @@ export type RetryReason = (typeof RETRY_REASONS)[number];
 
 export const RETRY_MESSAGES: Record<RetryReason, string> = {
   silent: "We could not hear any speech. Check your microphone and try again.",
-  too_short: "That was too short to grade. Speak for at least 15 seconds and try again.",
+  too_short: "That was too short to grade. Speak for at least 10 seconds (most good answers take 60 to 90) and try again.",
   noisy: "The recording was too noisy or unclear to grade fairly. Move somewhere quieter, hold the phone closer, and try again.",
   non_english: "This course is English only. Answer in English and try again.",
   no_timestamps: "We could not measure your delivery on that recording. Please try again.",

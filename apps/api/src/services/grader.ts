@@ -3,7 +3,7 @@ import { BANDS, type Band } from "@kairos/db/schema";
 import { AppError } from "../lib/http";
 import { logger } from "../lib/logger";
 import { bandDelivery, deliveryActionItem, type DeliveryStats } from "./delivery";
-import type { ChatJSONProvider, LLMUsage } from "./llm/types";
+import { LLMUnavailableError, type ChatJSONProvider, type LLMUsage } from "./llm/types";
 
 /**
  * The honest grader. Two halves that never mix:
@@ -13,9 +13,9 @@ import type { ChatJSONProvider, LLMUsage } from "./llm/types";
  * score anywhere: not in the prompt, not in the schema, not in storage.
  */
 
-export const GRADER_PROMPT_VERSION = "grader@1";
+export const GRADER_PROMPT_VERSION = "grader@2";
 
-/** The only fields the LLM may produce. `.strict()` rejects extras such as a score. */
+/** The only fields a grade keeps from the LLM. `.strict()` rejects extras such as a score. */
 export const llmGradeSchema = z
   .object({
     contentBand: z.enum(BANDS),
@@ -73,31 +73,87 @@ export function buildUserPrompt(input: GradeInput): string {
   ].join("\n\n");
 }
 
+const ACTION_MAX = 280;
+/** "7/10" or "7 out of 10": a number grade must never reach the learner. ("8.4/10" as a CGPA is fine.) */
+const NUMERIC_SCORE = /(?<![\d.])(10|\d)\s*(\/|out of)\s*10\b/i;
+
+function toBand(value: unknown): Band | null {
+  if (typeof value !== "string") return null;
+  const key = value.trim().toLowerCase().replace(/[\s-]+/g, "_");
+  return key === "needs_work" || key === "solid" || key === "strong" ? key : null;
+}
+
+/** Trims to one tidy action item under the length cap, cutting at a sentence end where possible. */
+export function tidyActionItem(value: string): string | null {
+  let text = value.replace(/\s+/g, " ").trim().replace(/^["'`]+|["'`]+$/g, "").trim();
+  if (NUMERIC_SCORE.test(text)) return null;
+  if (text.length > ACTION_MAX) {
+    const head = text.slice(0, ACTION_MAX);
+    const sentenceEnd = Math.max(head.lastIndexOf(". "), head.lastIndexOf("! "), head.lastIndexOf("? "));
+    if (sentenceEnd >= 40) {
+      text = head.slice(0, sentenceEnd + 1);
+    } else {
+      text = `${head.slice(0, head.lastIndexOf(" ", ACTION_MAX - 1)).replace(/[,;:\s]+$/, "")}.`;
+    }
+  }
+  return text.length >= 15 ? text : null;
+}
+
 /**
- * One LLM call for content and structure. Invalid output is never repaired or
- * guessed: it throws `grader_unavailable` and the client asks the user to
- * submit again.
+ * Reads the model's JSON leniently: key spelling ("content_band"), band case
+ * ("Needs Work") and an over-long action item are tolerated; extra keys such
+ * as a score are dropped. Anything that is not three usable fields is null.
+ */
+export function parseLLMGrade(raw: unknown): LLMGrade | null {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+  const fields = new Map(Object.entries(raw).map(([k, v]) => [k.toLowerCase().replace(/[_\s-]/g, ""), v]));
+  const contentBand = toBand(fields.get("contentband") ?? fields.get("content"));
+  const structureBand = toBand(fields.get("structureband") ?? fields.get("structure"));
+  const action = fields.get("actionitem") ?? fields.get("action");
+  if (!contentBand || !structureBand || typeof action !== "string") return null;
+  const actionItem = tidyActionItem(action);
+  if (!actionItem) return null;
+  const parsed = llmGradeSchema.safeParse({ contentBand, structureBand, actionItem });
+  return parsed.success ? parsed.data : null;
+}
+
+/** No model could grade content and structure right now; the take is held and graded later. */
+export class GraderUnavailableError extends AppError {
+  constructor(public readonly reason: "capacity" | "failed") {
+    super(503, "grader_unavailable", undefined, undefined, true);
+    this.name = "GraderUnavailableError";
+  }
+}
+
+/**
+ * One grading request for content and structure (a chain of free models may
+ * try more than one model, each a single call). Output is validated strictly
+ * after a lenient read; unusable output is never guessed at: it throws
+ * GraderUnavailableError and the caller holds the grade.
  */
 export async function gradeContentAndStructure(
   llm: ChatJSONProvider,
   input: GradeInput,
-): Promise<{ grade: LLMGrade; usage: LLMUsage | null }> {
-  let raw: unknown;
-  let usage: LLMUsage | null;
+): Promise<{ grade: LLMGrade; usage: LLMUsage | null; model: string }> {
+  let res;
   try {
-    const res = await llm.completeJSON({ system: SYSTEM_PROMPT, user: buildUserPrompt(input), temperature: 0.2 });
-    raw = res.json;
-    usage = res.usage;
+    res = await llm.completeJSON({
+      system: SYSTEM_PROMPT,
+      user: buildUserPrompt(input),
+      temperature: 0.2,
+      accept: (json) => parseLLMGrade(json) !== null,
+    });
   } catch (err) {
-    logger.warn({ err, provider: llm.name }, "LLM grader call failed");
-    throw AppError.graderUnavailable();
+    const reason = err instanceof LLMUnavailableError ? err.reason : "failed";
+    logger.warn({ provider: llm.name, reason, error: err instanceof Error ? err.message : String(err) }, "LLM grader unavailable");
+    throw new GraderUnavailableError(reason);
   }
-  const parsed = llmGradeSchema.safeParse(raw);
-  if (!parsed.success) {
-    logger.warn({ issues: parsed.error.issues, provider: llm.name }, "LLM grader returned invalid JSON shape");
-    throw AppError.graderUnavailable();
+  const grade = parseLLMGrade(res.json);
+  if (!grade) {
+    logger.warn({ provider: llm.name, model: res.model }, "LLM grader returned an unusable grade");
+    throw new GraderUnavailableError("failed");
   }
-  return { grade: parsed.data, usage };
+  return { grade, usage: res.usage, model: res.model ?? `${llm.name}:${llm.modelVersion}` };
 }
 
 const RANK: Record<Band, number> = { needs_work: 0, solid: 1, strong: 2 };
@@ -108,12 +164,27 @@ const RANK: Record<Band, number> = { needs_work: 0, solid: 1, strong: 2 };
  * is strictly the weakest band, otherwise the LLM's content/structure one.
  */
 export function mergeGrade(llm: LLMGrade, stats: DeliveryStats): Grade {
-  const deliveryBand = bandDelivery(stats);
+  return mergeBands(llm, bandDelivery(stats), deliveryActionItem(stats));
+}
+
+/** The same merge when only the stored delivery band and instruction are at hand (a held take). */
+export function mergeBands(llm: LLMGrade, deliveryBand: Band, deliveryAction: string): Grade {
   const deliveryIsWeakest = RANK[deliveryBand] < Math.min(RANK[llm.contentBand], RANK[llm.structureBand]);
   return gradeSchema.parse({
     contentBand: llm.contentBand,
     structureBand: llm.structureBand,
     deliveryBand,
-    actionItem: deliveryIsWeakest ? deliveryActionItem(stats) : llm.actionItem,
+    actionItem: deliveryIsWeakest ? deliveryAction : llm.actionItem,
   });
+}
+
+/**
+ * While content and structure wait (a held take), the learner still gets one
+ * instruction now: the delivery one, unless delivery was already strong.
+ */
+export function heldActionItem(stats: DeliveryStats): string {
+  if (bandDelivery(stats) === "strong") {
+    return "Your delivery was steady. Keep the same pace next rep; feedback on what you said is on its way.";
+  }
+  return deliveryActionItem(stats);
 }

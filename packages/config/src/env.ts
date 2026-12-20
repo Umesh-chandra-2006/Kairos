@@ -35,6 +35,9 @@ export function getProjectRoot(): string {
 // variables that are already set in the process environment.
 dotenv.config({ path: path.join(resolvedProjectRoot, ".env"), quiet: true });
 
+/** Placeholder or test secrets that must never sign production tokens. */
+const WEAK_SECRET = /change-me|changeme|example|placeholder|test-secret|^(.)\1+$/i;
+
 const envSchema = z
   .object({
     NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
@@ -42,29 +45,75 @@ const envSchema = z
     JWT_SECRET: z.string().min(32, "JWT_SECRET must be at least 32 characters"),
     JWT_ACCESS_TTL: z.string().default("15m"),
     JWT_REFRESH_TTL: z.string().default("30d"),
+
+    // --- AI grader: a chain of free OpenAI-compatible providers, tried in order ---
     OPENROUTER_API_KEY: z.string().optional(),
-    OPENROUTER_MODEL: z.string().default("meta-llama/llama-3.1-8b-instruct:free"),
+    /** First model tried on OpenRouter. */
+    OPENROUTER_MODEL: z.string().default("nvidia/nemotron-3-ultra-550b-a55b:free"),
+    /** More OpenRouter models, comma-separated, tried after OPENROUTER_MODEL. */
+    OPENROUTER_FALLBACK_MODELS: z.string().default(""),
+    /** Requests a day across all OpenRouter models (free plan: 50, or 1000 after buying 10 credits). 0 = no limit. */
+    OPENROUTER_DAILY_LIMIT: z.coerce.number().int().min(0).default(50),
     OPENROUTER_TIMEOUT_MS: z.coerce.number().default(30_000),
+    GROQ_API_KEY: z.string().optional(),
+    /** Groq models, comma-separated, tried after OpenRouter. Each has its own daily limit on the free plan. */
+    GROQ_MODELS: z.string().default("openai/gpt-oss-120b,qwen/qwen3.8-27b,openai/gpt-oss-20b"),
+    GROQ_DAILY_LIMIT_PER_MODEL: z.coerce.number().int().min(0).default(100),
+    GROQ_TIMEOUT_MS: z.coerce.number().default(30_000),
+    /** How often held grades (all providers were at their limit) are retried. */
+    HELD_GRADE_RETRY_MINUTES: z.coerce.number().int().positive().default(10),
     AI_PROVIDER: z.enum(["auto", "openrouter", "mock"]).default("auto"),
+
+    // --- Speech-to-text (open source, runs on this server) ---
     ASR_PROVIDER: z.enum(["auto", "localwhisper", "mock"]).default("auto"),
     WHISPER_MODEL: z.string().default("small"),
+    /** CPU threads for speech-to-text; 0 lets the engine decide. */
+    STT_THREADS: z.coerce.number().int().min(0).default(0),
+    /** Longest a single transcription may take before it is abandoned. */
+    STT_TIMEOUT_MS: z.coerce.number().int().positive().default(150_000),
+    /** A take is "not English" only when the language detector is at least this sure. */
+    STT_NON_ENGLISH_MIN_PROB: z.coerce.number().min(0).max(1).default(0.8),
+
     AUDIO_RETENTION_DAYS: z.coerce.number().int().positive().default(30),
     /** Where raw audio is stored. Defaults to <repo>/.data/audio. */
     AUDIO_DIR: z.string().optional(),
+
+    // --- Phase 0 cohort ---
     /** Comma-separated invite codes that place a user in cohort group A or B. */
     INVITE_CODES_A: z.string().default(""),
     INVITE_CODES_B: z.string().default(""),
+    /** invite: sign-up needs a valid invite code. Default: invite when any code is set, else open. */
+    REGISTRATION_MODE: z.enum(["invite", "open"]).optional(),
+    /** Uploads a user may make per local day (graded, held and retried together). */
+    MAX_TAKES_PER_DAY: z.coerce.number().int().positive().default(15),
+    /** Shown for "forgot password" and on the privacy page, e.g. an email address or a WhatsApp number. */
+    SUPPORT_CONTACT: z.string().default(""),
+
     LOG_LEVEL: z.string().default("info"),
     PORT: z.coerce.number().default(4000),
     CORS_ORIGINS: z.string().default("http://localhost:5173"),
   })
   .superRefine((data, ctx) => {
     if (data.NODE_ENV !== "production") return;
-    if (!data.OPENROUTER_API_KEY) {
+    if (!data.OPENROUTER_API_KEY && !data.GROQ_API_KEY) {
       ctx.addIssue({
         code: "custom",
         path: ["OPENROUTER_API_KEY"],
-        message: "OPENROUTER_API_KEY is required in production (LLM grader)",
+        message: "OPENROUTER_API_KEY or GROQ_API_KEY is required in production (LLM grader)",
+      });
+    }
+    if (WEAK_SECRET.test(data.JWT_SECRET)) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["JWT_SECRET"],
+        message: "JWT_SECRET is a placeholder; generate a random one for production",
+      });
+    }
+    if (data.AI_PROVIDER === "mock" || data.ASR_PROVIDER === "mock") {
+      ctx.addIssue({
+        code: "custom",
+        path: ["AI_PROVIDER"],
+        message: "Mock grading or speech-to-text is not allowed in production",
       });
     }
   });
@@ -91,7 +140,19 @@ export function getEnv(): Env {
 }
 
 export function corsOrigins(env: Env): string[] {
-  return env.CORS_ORIGINS.split(",")
-    .map((o) => o.trim())
+  return splitList(env.CORS_ORIGINS);
+}
+
+/** Splits a comma-separated env value into trimmed, non-empty items. */
+export function splitList(value: string): string[] {
+  return value
+    .split(",")
+    .map((item) => item.trim())
     .filter(Boolean);
+}
+
+/** Invite-only unless set otherwise, as soon as any invite code exists. */
+export function registrationMode(env: Env): "invite" | "open" {
+  if (env.REGISTRATION_MODE) return env.REGISTRATION_MODE;
+  return splitList(env.INVITE_CODES_A).length + splitList(env.INVITE_CODES_B).length > 0 ? "invite" : "open";
 }

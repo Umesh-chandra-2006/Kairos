@@ -26,6 +26,9 @@
     "onlyBuiltDependencies": [
       "esbuild",
       "drizzle-kit"
-    ]
+    ],
+    "overrides": {
+      "tsx>esbuild": "0.25.12"
+    }
   }
 }

@@ -1,6 +1,12 @@
 ## Now
-- [ ] Copy take 1's audio (.data/audio/u1/mvzopxtl-65e2b7e9) out of the repo before the next `pnpm dev:api`: the 30-day deletion runs at API start (apps/api/src/index.ts:17) and the file passed 30 days on 2026-12-03. Waiting on the user's OK and a folder (found 2026-12-20)
-- [ ] Replace faster-whisper small: user checked take 1 and found wrong names, missing words and words never said. Researched options (2026-11-03). Waiting on the user's OK to compare Whisper medium, Parakeet TDT 0.6B v3 and Qwen3-ASR 1.7B with aligner on the user's own recordings
+Launch work, started 2026-12-20 ("fix everything, make it ready to launch"). User decisions that day: Oracle Cloud free ARM server; Android APK through EAS; free AI models only, OpenRouter free plus Groq free plan, and held grades past all caps; kill gate uses a rep on exactly day N; MySQL97 start/stop, local commits, installs, model downloads and local Docker allowed.
+- [ ] L3 Persistent speech-to-text worker, English check by language probability, 95-second trim; model picked from the comparison
+- [ ] L4 Clients: invite-only sign-up, held-grade screens, change and forgot password, privacy and consent text (OpenRouter/Groq disclosure), idempotency keys, web noise-check fixes, keep unsent web recordings, mobile audio cache cleanup
+- [ ] L5 Admin and ops scripts: reset password, invite codes, exclude test users, daily ops report
+- [ ] L6 Deployment for an Oracle Cloud free ARM server: pinned Python packages, compose, Caddy, setup and backup scripts, guide; image tested in Docker on the laptop
+- [ ] L7 Android APK through EAS: needs the user's Expo login and the server address
+- [ ] L8 Launch docs: LAUNCH.md checklist, privacy page, pilot plan, invite message
+- [ ] Speech-to-text comparison: environment on D:\Kairos-tools; waiting on the user's take1.txt and 3 script recordings in D:\Kairos-stt-samples
 - [ ] Web fallback, rest of the flow: replay, settings and survey not yet seen working
 
 ## Next
@@ -47,13 +53,16 @@ Stack (keep v0.2 choices): pnpm 10 workspaces, Node 22, TypeScript, Express 4, z
 
 ## Blocked
 - [ ] Review of the 25 prompts and 4 rubrics (packages/db/src/seed/course1.ts): written by Claude, needs the user to read and correct
-- [ ] Kill-gate retention definition: metrics report both "rep exactly on day N" and "rep on day N or later"; user must pick one before launch
 - [ ] STT benchmark real run: needs ~20+ Indian-English recordings from budget Android phones, each with an exact reference transcript (.txt), from the user
-- [ ] Deployment: Dockerfile, deploy/docker-compose.prod.yml, Caddyfile, backup.sh, deploy/README.md written; never built or run (user said do not run Docker; needs host + domain)
-- [ ] Mobile release + push: needs user's Expo/EAS account and project ID
+- [ ] Oracle Cloud server: the user creates the account and the free ARM instance; the deploy files can be finished first
+- [ ] Mobile release: needs the user's Expo login (`npx eas-cli login`) and the server address for the build
 - [ ] Cohort recruitment: user-run (college, batch groups, working freshers)
 
 ## Done
+- [x] L2 Migration 0001 and backend: resend-safe uploads (Idempotency-Key), held grades with a background job, free-model chain OpenRouter then Groq with daily limits in llm_usage, refresh-token 60 s grace, deleted-account records for metrics, metrics exclusion flag, password change, invite-only sign-up, daily recording cap, orphan audio sweep, GET /api/config; 131 tests pass (2026-12-20)
+- [x] L1 Backend fixes: lenient grader parsing, cohort fixed once set, kill-gate metrics on exact day N with per-user local days and a pass/fail table, production env guards, quality-gate message, seed updates edited prompts in place, per-user rate limits, tests read TEST_DATABASE_URL from .env, stale duplicate line removed from .env (2026-12-20)
+- [x] Kill-gate retention definition: a rep on exactly day N (user decision, 2026-12-20)
+- [x] Copied take 1's audio to D:\Kairos-stt-samples\take1.webm, checksum verified, user approved (2026-12-20)
 - [x] First live run: one real web rep graded and saved; asrModel faster-whisper:small, llmModel openrouter:nvidia/nemotron-3-ultra-550b-a55b:free; 74s to grade; accuracy not yet checked (2026-11-03)
 - [x] First git commit of D:\Kairos, user approved; commit further only when asked (2026-11-03)
 - [x] Dropped the 7 empty leftover tables from the old kairos database, user approved; its older data is unchanged (2026-11-03)

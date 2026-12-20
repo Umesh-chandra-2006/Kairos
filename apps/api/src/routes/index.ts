@@ -1,6 +1,7 @@
-import express, { Router } from "express";
+import express, { Router, type Request } from "express";
 import rateLimit from "express-rate-limit";
 import { z } from "zod";
+import { getEnv, registrationMode } from "@kairos/config";
 import { getDb } from "@kairos/db/client";
 import { COHORT_GROUPS } from "@kairos/db/schema";
 import { AppError, asyncHandler, userIdOf } from "../lib/http";
@@ -20,7 +21,14 @@ const registerSchema = z.object({
   email: z.string().trim().email().max(320),
   password: z.string().min(8, "Password must be at least 8 characters").max(200),
   name: z.string().trim().min(1).max(120),
+  inviteCode: z.string().trim().max(64).optional(),
 });
+const changePasswordSchema = z.object({
+  currentPassword: z.string().min(1).max(200),
+  newPassword: z.string().min(8, "Password must be at least 8 characters").max(200),
+});
+/** A client-made id for one recording, so a resent upload is recognised. */
+const idempotencyKey = z.string().regex(/^[A-Za-z0-9_-]{8,64}$/, "Idempotency-Key must be 8 to 64 letters, digits, - or _");
 const loginSchema = z.object({ email: z.string().trim().email().max(320), password: z.string().min(1).max(200) });
 const refreshSchema = z.object({ refreshToken: z.string().min(10).max(400) });
 
@@ -47,12 +55,17 @@ const surveySchema = z.object({
   answer: z.enum(["agree", "neutral", "disagree"]),
 });
 
-function limiter(max: number) {
+/**
+ * Requests per minute. Keyed by IP for sign-in routes (a class on one college
+ * network shares an IP, so these are generous) and by user once signed in.
+ */
+function limiter(max: number, by: "ip" | "user" = "ip") {
   return rateLimit({
     windowMs: 60_000,
     max,
     standardHeaders: true,
     legacyHeaders: false,
+    ...(by === "user" ? { keyGenerator: (req: Request) => `u${userIdOf(req)}` } : {}),
     skip: () => process.env.NODE_ENV === "test",
     handler: (_req, _res, next) => next(new AppError(429, "rate_limited", undefined, undefined, true)),
   });
@@ -62,8 +75,19 @@ export function apiRouter(): Router {
   const router = Router();
   const json = express.json({ limit: "100kb" });
 
+  // ---- public settings the apps need before sign-in ----
+  router.get("/config", (_req, res) => {
+    const env = getEnv();
+    res.json({
+      registrationMode: registrationMode(env),
+      supportContact: env.SUPPORT_CONTACT || null,
+      audioRetentionDays: env.AUDIO_RETENTION_DAYS,
+      maxTakesPerDay: env.MAX_TAKES_PER_DAY,
+    });
+  });
+
   // ---- auth ----
-  const authLimit = limiter(10);
+  const authLimit = limiter(30);
   router.post(
     "/auth/register",
     authLimit,
@@ -84,7 +108,7 @@ export function apiRouter(): Router {
   );
   router.post(
     "/auth/refresh",
-    limiter(30),
+    limiter(60),
     json,
     validate(refreshSchema),
     asyncHandler(async (req, res) => {
@@ -118,6 +142,16 @@ export function apiRouter(): Router {
       res.json({ user: await userService.updateOnboarding(getDb(), userIdOf(req), req.body) });
     }),
   );
+  router.post(
+    "/me/password",
+    requireAuth,
+    limiter(10, "user"),
+    json,
+    validate(changePasswordSchema),
+    asyncHandler(async (req, res) => {
+      res.json(await authService.changePassword(getDb(), userIdOf(req), req.body));
+    }),
+  );
   router.delete(
     "/me",
     requireAuth,
@@ -143,7 +177,7 @@ export function apiRouter(): Router {
   router.post(
     "/takes",
     requireAuth,
-    limiter(12),
+    limiter(6, "user"),
     express.raw({ type: ["audio/*", "video/webm", "application/octet-stream"], limit: MAX_AUDIO_BYTES }),
     validate(takeQuery, "query"),
     asyncHandler(async (req, res) => {
@@ -151,13 +185,21 @@ export function apiRouter(): Router {
         throw AppError.validation("Send the recording as the request body with an audio content type");
       }
       const { lessonId } = req.query as unknown as z.infer<typeof takeQuery>;
+      const rawKey = req.get("Idempotency-Key");
+      let clientKey: string | undefined;
+      if (rawKey !== undefined) {
+        const parsed = idempotencyKey.safeParse(rawKey);
+        if (!parsed.success) throw AppError.validation(parsed.error.issues[0]?.message);
+        clientKey = parsed.data;
+      }
       const result = await takeService.submit(getDb(), {
         userId: userIdOf(req),
         lessonId,
         audio: req.body,
         mimeType: req.headers["content-type"] ?? "audio/webm",
+        clientKey,
       });
-      res.status(result.status === "graded" ? 201 : 200).json(result);
+      res.status(result.status === "retry" ? 200 : 201).json(result);
     }),
   );
   router.get(

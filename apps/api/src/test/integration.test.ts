@@ -6,13 +6,17 @@ import request from "supertest";
 import { eq, sql } from "drizzle-orm";
 import { closeDb, getDb, getPool } from "@kairos/db/client";
 import { runMigrations } from "@kairos/db";
-import { events, progress, refreshTokens, takes, users } from "@kairos/db/schema";
+import { deletedAccounts, events, lessons, llmUsage, progress, refreshTokens, takes, users } from "@kairos/db/schema";
 import { seedCourse1 } from "@kairos/db";
 import { createApp } from "../app";
 import { addDaysStr, localDateStr } from "../lib/dates";
 import { wordsFromText } from "../services/asr/mock";
 import { LocalDiskAudioStorage, setAudioStorage } from "../services/audioStorage";
 import { deleteExpiredAudio } from "../services/audioRetention";
+import { gradeHeldTakes } from "../services/heldGrades";
+import { setLLMProvider } from "../services/llm";
+import { LLMUnavailableError, type ChatJSONProvider } from "../services/llm/types";
+import { DbQuotaStore } from "../services/llmUsage";
 import { pathService } from "../services/path.service";
 import { takeService } from "../services/take.service";
 
@@ -67,13 +71,22 @@ describe.skipIf(!ready)("API with database", () => {
     expect(res.status).toBe(200);
     return res.body.user;
   }
-  function postTake(token: string, lessonId: number, body: Buffer = goodAudio()) {
-    return request(app)
+  function postTake(token: string, lessonId: number, body: Buffer = goodAudio(), clientKey?: string) {
+    const req = request(app)
       .post(`/api/takes?lessonId=${lessonId}`)
       .set("Authorization", `Bearer ${token}`)
-      .set("Content-Type", "audio/webm")
-      .send(body);
+      .set("Content-Type", "audio/webm");
+    if (clientKey) req.set("Idempotency-Key", clientKey);
+    return req.send(body);
   }
+  /** An AI grader that is out of capacity, as when every free model is at its limit. */
+  const busyGrader: ChatJSONProvider = {
+    name: "busy",
+    modelVersion: "busy@1",
+    async completeJSON() {
+      throw new LLMUnavailableError("capacity", "every model is at its limit");
+    },
+  };
 
   beforeAll(async () => {
     const db = getDb();
@@ -91,9 +104,13 @@ describe.skipIf(!ready)("API with database", () => {
     const db = getDb();
     // Deleting users cascades to takes, events, progress and refresh tokens.
     await db.delete(users);
+    await db.delete(deletedAccounts);
+    await db.delete(llmUsage);
+    setLLMProvider(null);
   });
 
   afterAll(async () => {
+    setLLMProvider(null);
     setAudioStorage(null);
     await fs.rm(audioDir, { recursive: true, force: true });
     await closeDb();
@@ -112,11 +129,20 @@ describe.skipIf(!ready)("API with database", () => {
 
     const refreshed = await request(app).post("/api/auth/refresh").send({ refreshToken: first.refreshToken });
     expect(refreshed.status).toBe(200);
+    // A second use right away (two tabs, or a lost response) still works...
+    const again = await request(app).post("/api/auth/refresh").send({ refreshToken: first.refreshToken });
+    expect(again.status).toBe(200);
+    // ...but not once the grace period is over.
+    await getDb()
+      .update(refreshTokens)
+      .set({ rotatedAt: new Date(Date.now() - 5 * 60_000) })
+      .where(eq(refreshTokens.userId, first.id));
     const reused = await request(app).post("/api/auth/refresh").send({ refreshToken: first.refreshToken });
     expect(reused.status).toBe(401);
 
-    await request(app).post("/api/auth/logout").send({ refreshToken: refreshed.body.refreshToken }).expect(204);
-    await request(app).post("/api/auth/refresh").send({ refreshToken: refreshed.body.refreshToken }).expect(401);
+    const latest = await request(app).post("/api/auth/login").send({ email: "asha@example.com", password: "correct-horse" });
+    await request(app).post("/api/auth/logout").send({ refreshToken: latest.body.refreshToken }).expect(204);
+    await request(app).post("/api/auth/refresh").send({ refreshToken: latest.body.refreshToken }).expect(401);
 
     const [stored] = await getDb().select().from(refreshTokens).limit(1);
     expect(stored!.tokenHash).not.toBe(first.refreshToken);
@@ -371,6 +397,131 @@ describe.skipIf(!ready)("API with database", () => {
     expect(view.body.take.hasAudio).toBe(false);
   });
 
+  it("changes the password, signs out other sessions and keeps this one", async () => {
+    const { token, refreshToken } = await register();
+    const auth = { Authorization: `Bearer ${token}` };
+    await request(app).post("/api/me/password").set(auth).send({ currentPassword: "nope-nope", newPassword: "new-horse-1" }).expect(403);
+    const changed = await request(app).post("/api/me/password").set(auth).send({ currentPassword: "correct-horse", newPassword: "new-horse-1" });
+    expect(changed.status).toBe(200);
+    expect(changed.body.refreshToken).toBeTruthy();
+    await request(app).post("/api/auth/refresh").send({ refreshToken }).expect(401);
+    await request(app).post("/api/auth/refresh").send({ refreshToken: changed.body.refreshToken }).expect(200);
+    await request(app).post("/api/auth/login").send({ email: "asha@example.com", password: "correct-horse" }).expect(401);
+    await request(app).post("/api/auth/login").send({ email: "asha@example.com", password: "new-horse-1" }).expect(200);
+  });
+
+  it("rejects an unknown invite code at sign-up", async () => {
+    const res = await request(app)
+      .post("/api/auth/register")
+      .send({ email: "x@example.com", password: "correct-horse", name: "X", inviteCode: "NOPE" });
+    expect(res.status).toBe(400);
+  });
+
+  it("holds the grade when no AI grader is free: the rep counts now, content follows later", async () => {
+    const { token, id } = await register();
+    await onboard(token);
+    setLLMProvider(busyGrader);
+
+    const res = await postTake(token, lessonIds[0]!);
+    expect(res.status).toBe(201);
+    expect(res.body.status).toBe("held");
+    expect(res.body.take).toMatchObject({ status: "pending", contentBand: null, structureBand: null });
+    expect(["needs_work", "solid", "strong"]).toContain(res.body.take.deliveryBand);
+    expect(res.body.take.actionItem.length).toBeGreaterThan(15);
+    expect(res.body.progress).toMatchObject({ xp: 10, streak: 1 });
+    expect(res.body.askSurvey).toBe(false);
+
+    const pathRes = await request(app).get("/api/path").set("Authorization", `Bearer ${token}`);
+    expect(pathRes.body.today.repDone).toBe(true);
+    expect(pathRes.body.units[0].lessons[0].status).toBe("done");
+    expect(pathRes.body.units[0].gradedTakes).toBe(0);
+    expect(pathRes.body.heldTakes).toEqual([
+      { takeId: res.body.take.id, lessonId: lessonIds[0], date: res.body.take.date, status: "pending" },
+    ]);
+    // A held take cannot be rated yet.
+    await request(app).post("/api/survey").set("Authorization", `Bearer ${token}`).send({ takeId: res.body.take.id, answer: "agree" }).expect(400);
+
+    // Still busy: nothing changes and no attempt is used up.
+    expect(await gradeHeldTakes(getDb())).toEqual({ graded: 0, remaining: 1 });
+    const [stillHeld] = await getDb().select().from(takes).where(eq(takes.id, res.body.take.id));
+    expect(stillHeld).toMatchObject({ status: "pending", gradeAttempts: 0 });
+
+    // A grader is free again: the held take gets its full grade.
+    setLLMProvider(null);
+    expect(await gradeHeldTakes(getDb())).toEqual({ graded: 1, remaining: 0 });
+    const view = await request(app).get(`/api/takes/${res.body.take.id}`).set("Authorization", `Bearer ${token}`);
+    expect(view.body.take.status).toBe("graded");
+    expect(["needs_work", "solid", "strong"]).toContain(view.body.take.contentBand);
+    const after = await request(app).get("/api/path").set("Authorization", `Bearer ${token}`);
+    expect(after.body.heldTakes[0].status).toBe("graded");
+    expect(after.body.progress.xp).toBe(10);
+
+    const logged = await getDb().select().from(events).where(eq(events.userId, id));
+    expect(logged.map((e) => e.type).sort()).toEqual(["grade", "grade_held", "record"]);
+    expect(logged.find((e) => e.type === "grade")!.meta).toMatchObject({ held: true });
+  });
+
+  it("treats the same recording sent twice as one take", async () => {
+    const { token, id } = await register();
+    await onboard(token);
+    const key = "rec-0123456789abcdef";
+    const [a, b] = await Promise.all([postTake(token, lessonIds[0]!, goodAudio(), key), postTake(token, lessonIds[0]!, goodAudio(), key)]);
+    const c = await postTake(token, lessonIds[0]!, goodAudio(), key);
+    expect([a.status, b.status, c.status]).toEqual([201, 201, 201]);
+    expect(new Set([a.body.take.id, b.body.take.id, c.body.take.id]).size).toBe(1);
+    expect(await getDb().select().from(takes).where(eq(takes.userId, id))).toHaveLength(1);
+    const [prog] = await getDb().select().from(progress).where(eq(progress.userId, id));
+    expect(prog!.xp).toBe(10);
+    // A new recording gets a new key and a new take.
+    const d = await postTake(token, lessonIds[0]!, goodAudio(), "rec-another-recording");
+    expect(d.body.take.id).not.toBe(a.body.take.id);
+  });
+
+  it("stops at the daily maximum of recordings", async () => {
+    const { token, id } = await register();
+    await onboard(token);
+    const today = localDateStr("Asia/Kolkata");
+    await getDb()
+      .insert(takes)
+      .values(
+        Array.from({ length: 15 }, () => ({
+          userId: id,
+          lessonId: lessonIds[0]!,
+          unitId: unitIds[0]!,
+          date: today,
+          status: "retry" as const,
+          retryReason: "too_short",
+          transcript: "",
+          durationSec: 2,
+        })),
+      );
+    const res = await postTake(token, lessonIds[0]!);
+    expect(res.status).toBe(429);
+    expect(res.body.error.message).toMatch(/daily maximum/);
+  });
+
+  it("counts AI grader requests per quota and day, and stops at the limit", async () => {
+    const store = new DbQuotaStore(getDb());
+    expect(await store.tryTake("groq:m", 2, "2026-12-20")).toBe(true);
+    expect(await store.tryTake("groq:m", 2, "2026-12-20")).toBe(true);
+    expect(await store.tryTake("groq:m", 2, "2026-12-20")).toBe(false);
+    expect(await store.tryTake("groq:m", 2, "2026-12-21")).toBe(true);
+    expect(await store.tryTake("openrouter", 0, "2026-12-20")).toBe(true);
+    await store.recordFailure("groq:m", "2026-12-20");
+    const rows = await getDb().select().from(llmUsage).where(eq(llmUsage.quotaKey, "groq:m"));
+    expect(rows.find((r) => r.day === "2026-12-20")).toMatchObject({ requests: 2, failures: 1 });
+  });
+
+  it("updates edited course text in place when the seed runs again", async () => {
+    const db = getDb();
+    await db.update(lessons).set({ promptTemplate: "An old prompt" }).where(eq(lessons.id, lessonIds[0]!));
+    const result = await seedCourse1(db);
+    expect(result).toMatchObject({ created: false, updated: 1, added: 0 });
+    const [lesson] = await db.select().from(lessons).where(eq(lessons.id, lessonIds[0]!));
+    expect(lesson!.promptTemplate).not.toBe("An old prompt");
+    expect((await seedCourse1(db)).updated).toBe(0);
+  });
+
   it("deletes an account with its audio, takes, events and tokens", async () => {
     const { token, id } = await register();
     await onboard(token);
@@ -388,5 +539,11 @@ describe.skipIf(!ready)("API with database", () => {
     expect(await db.select().from(refreshTokens).where(eq(refreshTokens.userId, id))).toHaveLength(0);
     expect(await fs.readdir(audioDir).then((d) => d.includes(`u${id}`))).toBe(false);
     await request(app).get("/api/me").set(auth).expect(401);
+
+    // The metrics keep the rep dates, cohort and signup time, and nothing that names the person.
+    const tombstones = await db.select().from(deletedAccounts);
+    expect(tombstones).toHaveLength(1);
+    expect(tombstones[0]).toMatchObject({ cohortGroup: "A", timezone: "Asia/Kolkata", repDates: [localDateStr("Asia/Kolkata")] });
+    expect(JSON.stringify(tombstones[0])).not.toMatch(/asha|example\.com/i);
   });
 });

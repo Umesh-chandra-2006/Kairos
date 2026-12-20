@@ -1,9 +1,20 @@
 import { describe, expect, it } from "vitest";
-import { corsOrigins, loadEnv } from "./env";
+import { corsOrigins, loadEnv, registrationMode, splitList } from "./env";
 
+// loadEnv reads process.env (and so the developer's .env) under these values;
+// the ones the tests depend on are pinned here so the tests do not.
 const base = {
   DATABASE_URL: "mysql://user:pass@localhost:3307/kairos",
   JWT_SECRET: "0123456789abcdef0123456789abcdef", // exactly 32 characters
+  OPENROUTER_API_KEY: "",
+  GROQ_API_KEY: "",
+  AI_PROVIDER: "auto",
+  ASR_PROVIDER: "auto",
+  INVITE_CODES_A: "",
+  INVITE_CODES_B: "",
+  REGISTRATION_MODE: undefined,
+  PORT: undefined,
+  AUDIO_RETENTION_DAYS: undefined,
 };
 
 describe("loadEnv", () => {
@@ -29,6 +40,20 @@ describe("loadEnv", () => {
     expect(loadEnv({ ...base, NODE_ENV: "production", OPENROUTER_API_KEY: "sk-x" }).NODE_ENV).toBe("production");
   });
 
+  it("accepts a Groq key instead of an OpenRouter key in production", () => {
+    expect(loadEnv({ ...base, NODE_ENV: "production", OPENROUTER_API_KEY: "", GROQ_API_KEY: "gsk-x" }).GROQ_API_KEY).toBe("gsk-x");
+  });
+
+  it("refuses placeholder JWT secrets and mock providers in production", () => {
+    const prod = { ...base, NODE_ENV: "production", OPENROUTER_API_KEY: "sk-x" };
+    expect(() => loadEnv({ ...prod, JWT_SECRET: "change-me-generate-a-48-byte-random-hex-string" })).toThrow(/placeholder/);
+    expect(() => loadEnv({ ...prod, JWT_SECRET: "a".repeat(40) })).toThrow(/placeholder/);
+    expect(() => loadEnv({ ...prod, AI_PROVIDER: "mock" })).toThrow(/not allowed in production/);
+    expect(() => loadEnv({ ...prod, ASR_PROVIDER: "mock" })).toThrow(/not allowed in production/);
+    // Development keeps working with a placeholder and mocks.
+    expect(loadEnv({ ...base, JWT_SECRET: "change-me-generate-a-48-byte-random-hex-string", AI_PROVIDER: "mock" }).AI_PROVIDER).toBe("mock");
+  });
+
   it("throws a descriptive error when a required variable is missing", () => {
     expect(() => loadEnv({ ...base, DATABASE_URL: "" })).toThrow(/DATABASE_URL/);
   });
@@ -42,5 +67,14 @@ describe("corsOrigins", () => {
   it("splits and trims a comma-separated origin list", () => {
     const env = loadEnv({ ...base, CORS_ORIGINS: "http://a.test,  http://b.test ,http://c.test" });
     expect(corsOrigins(env)).toEqual(["http://a.test", "http://b.test", "http://c.test"]);
+    expect(splitList(" , x,, y ")).toEqual(["x", "y"]);
+  });
+});
+
+describe("registrationMode", () => {
+  it("is invite-only once any invite code exists, unless set explicitly", () => {
+    expect(registrationMode(loadEnv({ ...base, INVITE_CODES_A: "", INVITE_CODES_B: "" }))).toBe("open");
+    expect(registrationMode(loadEnv({ ...base, INVITE_CODES_A: "", INVITE_CODES_B: "CSE25" }))).toBe("invite");
+    expect(registrationMode(loadEnv({ ...base, INVITE_CODES_A: "X", REGISTRATION_MODE: "open" }))).toBe("open");
   });
 });

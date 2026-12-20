@@ -10,7 +10,7 @@ import { getAudioStorage } from "./audioStorage";
  * transcript and stats. The file is removed first, then the row is marked, so
  * a crash in between only means the same file is "deleted" again next run.
  */
-export async function deleteExpiredAudio(db: DB, now: Date = new Date()): Promise<{ deleted: number }> {
+export async function deleteExpiredAudio(db: DB, now: Date = new Date()): Promise<{ deleted: number; orphans: number }> {
   const cutoff = new Date(now.getTime() - getEnv().AUDIO_RETENTION_DAYS * 86_400_000);
   const storage = getAudioStorage();
   const expired = await db
@@ -28,8 +28,14 @@ export async function deleteExpiredAudio(db: DB, now: Date = new Date()): Promis
       logger.error({ err, takeId: take.id }, "Failed to delete expired audio");
     }
   }
-  if (deleted > 0) logger.info({ deleted }, "Deleted expired raw audio");
-  return { deleted };
+  // Safety net: a file no take points at (say, a crash between saving the
+  // audio and saving the take) still goes, one day after the window.
+  const orphans = await storage.deleteOlderThan(new Date(cutoff.getTime() - 86_400_000)).catch((err) => {
+    logger.error({ err }, "Failed to sweep old audio files");
+    return 0;
+  });
+  if (deleted > 0 || orphans > 0) logger.info({ deleted, orphans }, "Deleted expired raw audio");
+  return { deleted, orphans };
 }
 
 const SIX_HOURS_MS = 6 * 3_600_000;

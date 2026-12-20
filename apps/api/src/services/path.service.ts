@@ -1,4 +1,4 @@
-import { and, asc, eq } from "drizzle-orm";
+import { and, asc, eq, gte, inArray, isNotNull } from "drizzle-orm";
 import type { DB } from "@kairos/db/client";
 import { courses, lessons, progress, takes, units, type Band, type Progress } from "@kairos/db/schema";
 import { AppError } from "../lib/http";
@@ -8,7 +8,8 @@ import { getUser } from "./user.service";
 
 /**
  * The learning path. Rules for Phase 0:
- * - A lesson is done once it has one graded take.
+ * - A lesson is done once it has one graded or held take (a held take is a
+ *   counted rep whose content grade is still on its way).
  * - One new lesson unlocks per local day, so ~25 prompts last the 4-week test.
  * - Done lessons can be retaken any time (retakes never unlock the next lesson early).
  * - When every lesson is done, the daily rep becomes the lesson practised longest ago.
@@ -43,10 +44,15 @@ export interface PathView {
     date: string;
     /** The lesson to do today; null only if the course has no lessons. */
     lessonId: number | null;
-    /** True once a graded rep exists for today. */
+    /** True once a rep (graded or held) exists for today. */
     repDone: boolean;
     courseComplete: boolean;
   };
+  /**
+   * Takes held in the last 3 days because no AI grader was free, newest first.
+   * "pending" ones are still waiting; "graded" ones have their full grade now.
+   */
+  heldTakes: Array<{ takeId: number; lessonId: number; date: string; status: "pending" | "graded" }>;
 }
 
 interface LessonRow {
@@ -73,9 +79,9 @@ export async function getOrCreateProgress(db: DB, userId: number, courseId: numb
 
 interface PathState {
   orderedLessons: LessonRow[];
-  /** lessonId -> local date of the first graded take. */
+  /** lessonId -> local date of the first graded or held take. */
   firstDone: Map<number, string>;
-  /** lessonId -> createdAt of the latest graded take. */
+  /** lessonId -> createdAt of the latest graded or held take. */
   lastDone: Map<number, Date>;
   latestBands: Map<number, PathLesson["latest"]>;
   gradedPerUnit: Map<number, number>;
@@ -108,9 +114,10 @@ async function loadState(db: DB, userId: number, courseId: number, today: string
       contentBand: takes.contentBand,
       structureBand: takes.structureBand,
       deliveryBand: takes.deliveryBand,
+      status: takes.status,
     })
     .from(takes)
-    .where(and(eq(takes.userId, userId), eq(takes.status, "graded")))
+    .where(and(eq(takes.userId, userId), inArray(takes.status, ["graded", "pending"])))
     .orderBy(asc(takes.createdAt), asc(takes.id));
 
   const firstDone = new Map<number, string>();
@@ -121,7 +128,7 @@ async function loadState(db: DB, userId: number, courseId: number, today: string
   for (const t of graded) {
     if (!firstDone.has(t.lessonId)) firstDone.set(t.lessonId, t.date);
     lastDone.set(t.lessonId, t.createdAt);
-    gradedPerUnit.set(t.unitId, (gradedPerUnit.get(t.unitId) ?? 0) + 1);
+    if (t.status === "graded") gradedPerUnit.set(t.unitId, (gradedPerUnit.get(t.unitId) ?? 0) + 1);
     if (t.date === today) gradedToday = true;
     if (t.contentBand && t.structureBand && t.deliveryBand) {
       latestBands.set(t.lessonId, {
@@ -166,6 +173,11 @@ export const pathService = {
     const prog = await getOrCreateProgress(db, userId, course.id);
     const { state, unitRows } = await loadState(db, userId, course.id, today);
     const visible = visibleStreak(prog, today);
+    const held = await db
+      .select({ takeId: takes.id, lessonId: takes.lessonId, date: takes.date, status: takes.status })
+      .from(takes)
+      .where(and(eq(takes.userId, userId), isNotNull(takes.heldAt), gte(takes.heldAt, new Date(now.getTime() - 3 * 86_400_000))))
+      .orderBy(asc(takes.heldAt));
 
     return {
       course,
@@ -197,7 +209,20 @@ export const pathService = {
         repDone: state.gradedToday,
         courseComplete: state.courseComplete,
       },
+      heldTakes: held
+        .reverse()
+        .map((t) => ({ takeId: t.takeId, lessonId: t.lessonId, date: t.date, status: t.status === "graded" ? ("graded" as const) : ("pending" as const) })),
     };
+  },
+
+  async getLessonWithUnit(db: DB, lessonId: number) {
+    const [row] = await db
+      .select({ lesson: lessons, unit: units })
+      .from(lessons)
+      .innerJoin(units, eq(lessons.unitId, units.id))
+      .where(eq(lessons.id, lessonId));
+    if (!row) throw AppError.notFound("Lesson not found");
+    return row;
   },
 
   /** Loads a lesson with its unit and checks the user may record it now. */

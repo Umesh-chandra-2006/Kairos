@@ -1,29 +1,33 @@
-import { addDaysStr, daysBetween, localDateStr, mondayOf } from "../lib/dates";
+import { addDaysStr, daysBetween, localDateStr } from "../lib/dates";
 
 /**
  * Phase 0 kill-gate metrics, computed from plain rows so the maths is unit
- * tested without a database. Retention counts voice reps only (graded takes).
+ * tested without a database. Retention counts voice reps only: graded takes,
+ * plus held takes whose content grade is still waiting (the user did speak).
  *
  * Day 0 is the user's signup date in their own timezone.
- * - dN "exact": the user did a graded rep on day N.
- * - dN "on or after": the user did a graded rep on day N or any later day.
- * A user counts toward dN only once day N has passed for them (eligible).
+ * - dN (the kill gate, user decision 2026-12-20): a rep on exactly day N.
+ * - dN "on or after" is reported for context only: a rep on day N or later.
+ * A user counts toward dN only once day N has ended in their timezone, so a
+ * day that is still in progress never drags a rate down.
  */
 
 export interface MetricsUser {
-  id: number;
+  /** Live users have numeric ids; deleted-account tombstones use "d<id>". */
+  id: number | string;
   cohortGroup: "A" | "B" | null;
   timezone: string;
   createdAt: Date;
 }
 export interface MetricsTake {
-  userId: number;
+  userId: number | string;
+  /** The user's local date of the rep, YYYY-MM-DD. */
   date: string;
   gradeMs: number | null;
   llmCostUsd: number | null;
 }
 export interface MetricsEvent {
-  userId: number;
+  userId: number | string;
   type: string;
   meta: Record<string, unknown> | null;
 }
@@ -39,12 +43,18 @@ export interface RetentionCell {
 export interface GroupMetrics {
   group: "A" | "B" | "all";
   users: number;
-  /** Users with at least one graded rep. */
+  /** Users with at least one rep. */
   activeUsers: number;
   d1: RetentionCell;
   d7: RetentionCell;
   d28: RetentionCell;
-  /** Median graded reps per user-week, over weeks in which the user did at least one rep. */
+  /**
+   * The weekly-frequency gate: days with at least one rep, per user-week.
+   * Weeks run from signup (days 0-6, 7-13, ...), only finished weeks count,
+   * and only weeks with at least one rep (an "active" week).
+   */
+  medianRepDaysPerActiveWeek: number | null;
+  /** Same weeks, counting every rep including retakes. Context only. */
   medianRepsPerActiveWeek: number | null;
   replayUsers: number;
   replayPct: number | null;
@@ -59,6 +69,11 @@ export interface CostMetrics {
   /** Mean LLM cost per graded rep in USD, over reps where the provider reported a cost. */
   meanLlmCostUsd: number | null;
   repsWithCost: number;
+}
+
+export interface MetricsResult {
+  groups: GroupMetrics[];
+  cost: CostMetrics;
 }
 
 function pct(n: number, d: number): number | null {
@@ -78,14 +93,23 @@ function percentile(values: number[], p: number): number | null {
   return sorted[Math.min(sorted.length - 1, Math.ceil(p * sorted.length) - 1)]!;
 }
 
-function retention(users: MetricsUser[], repDates: Map<number, Set<string>>, day: number, today: string): RetentionCell {
+interface UserDays {
+  day0: string;
+  today: string;
+}
+
+function userDays(user: MetricsUser, now: Date): UserDays {
+  return { day0: localDateStr(user.timezone, user.createdAt), today: localDateStr(user.timezone, now) };
+}
+
+function retention(users: MetricsUser[], days: Map<MetricsUser["id"], UserDays>, repDates: Map<MetricsUser["id"], Set<string>>, day: number): RetentionCell {
   let eligible = 0;
   let exact = 0;
   let onOrAfter = 0;
   for (const user of users) {
-    const day0 = localDateStr(user.timezone, user.createdAt);
+    const { day0, today } = days.get(user.id)!;
     const target = addDaysStr(day0, day);
-    if (daysBetween(target, today) < 0) continue; // day N has not happened yet
+    if (daysBetween(target, today) <= 0) continue; // day N has not ended yet for this user
     eligible++;
     const dates = repDates.get(user.id) ?? new Set<string>();
     if (dates.has(target)) exact++;
@@ -99,19 +123,29 @@ function groupMetrics(
   users: MetricsUser[],
   takes: MetricsTake[],
   events: MetricsEvent[],
-  today: string,
+  now: Date,
 ): GroupMetrics {
   const ids = new Set(users.map((u) => u.id));
+  const days = new Map(users.map((u) => [u.id, userDays(u, now)]));
   const groupTakes = takes.filter((t) => ids.has(t.userId));
   const groupEvents = events.filter((e) => ids.has(e.userId));
 
-  const repDates = new Map<number, Set<string>>();
+  const repDates = new Map<MetricsUser["id"], Set<string>>();
   const repsPerUserWeek = new Map<string, number>();
+  const repDaysPerUserWeek = new Map<string, Set<string>>();
   for (const t of groupTakes) {
     if (!repDates.has(t.userId)) repDates.set(t.userId, new Set());
     repDates.get(t.userId)!.add(t.date);
-    const key = `${t.userId}:${mondayOf(t.date)}`;
+
+    const { day0, today } = days.get(t.userId)!;
+    const week = Math.floor(daysBetween(day0, t.date) / 7);
+    if (week < 0) continue;
+    const weekEnd = addDaysStr(day0, week * 7 + 6);
+    if (daysBetween(weekEnd, today) <= 0) continue; // the week has not finished yet
+    const key = `${t.userId}:${week}`;
     repsPerUserWeek.set(key, (repsPerUserWeek.get(key) ?? 0) + 1);
+    if (!repDaysPerUserWeek.has(key)) repDaysPerUserWeek.set(key, new Set());
+    repDaysPerUserWeek.get(key)!.add(t.date);
   }
 
   const activeUsers = repDates.size;
@@ -123,9 +157,10 @@ function groupMetrics(
     group,
     users: users.length,
     activeUsers,
-    d1: retention(users, repDates, 1, today),
-    d7: retention(users, repDates, 7, today),
-    d28: retention(users, repDates, 28, today),
+    d1: retention(users, days, repDates, 1),
+    d7: retention(users, days, repDates, 7),
+    d28: retention(users, days, repDates, 28),
+    medianRepDaysPerActiveWeek: median([...repDaysPerUserWeek.values()].map((s) => s.size)),
     medianRepsPerActiveWeek: median([...repsPerUserWeek.values()]),
     replayUsers,
     replayPct: pct(replayUsers, activeUsers),
@@ -134,19 +169,14 @@ function groupMetrics(
   };
 }
 
-export function computeMetrics(
-  users: MetricsUser[],
-  takes: MetricsTake[],
-  events: MetricsEvent[],
-  today: string,
-): { groups: GroupMetrics[]; cost: CostMetrics } {
+export function computeMetrics(users: MetricsUser[], takes: MetricsTake[], events: MetricsEvent[], now: Date): MetricsResult {
   const gradeMs = takes.map((t) => t.gradeMs).filter((v): v is number => v !== null);
   const costs = takes.map((t) => t.llmCostUsd).filter((v): v is number => v !== null);
   return {
     groups: [
-      groupMetrics("A", users.filter((u) => u.cohortGroup === "A"), takes, events, today),
-      groupMetrics("B", users.filter((u) => u.cohortGroup === "B"), takes, events, today),
-      groupMetrics("all", users, takes, events, today),
+      groupMetrics("A", users.filter((u) => u.cohortGroup === "A"), takes, events, now),
+      groupMetrics("B", users.filter((u) => u.cohortGroup === "B"), takes, events, now),
+      groupMetrics("all", users, takes, events, now),
     ],
     cost: {
       gradedReps: takes.length,
@@ -158,13 +188,14 @@ export function computeMetrics(
   };
 }
 
-export function metricsToCsv(result: { groups: GroupMetrics[]; cost: CostMetrics }): string {
+export function metricsToCsv(result: MetricsResult): string {
   const header = [
     "group", "users", "active_users",
-    "d1_eligible", "d1_exact_pct", "d1_on_or_after_pct",
-    "d7_eligible", "d7_exact_pct", "d7_on_or_after_pct",
-    "d28_eligible", "d28_exact_pct", "d28_on_or_after_pct",
-    "median_reps_per_active_week", "replay_users", "replay_pct", "survey_answers", "grade_trust_pct",
+    "d1_eligible", "d1_pct", "d1_on_or_after_pct",
+    "d7_eligible", "d7_pct", "d7_on_or_after_pct",
+    "d28_eligible", "d28_pct", "d28_on_or_after_pct",
+    "median_rep_days_per_active_week", "median_reps_per_active_week",
+    "replay_users", "replay_pct", "survey_answers", "grade_trust_pct",
   ];
   const cell = (v: number | null) => (v === null ? "" : String(v));
   const rows = result.groups.map((g) =>
@@ -173,7 +204,8 @@ export function metricsToCsv(result: { groups: GroupMetrics[]; cost: CostMetrics
       g.d1.eligible, cell(g.d1.exactPct), cell(g.d1.onOrAfterPct),
       g.d7.eligible, cell(g.d7.exactPct), cell(g.d7.onOrAfterPct),
       g.d28.eligible, cell(g.d28.exactPct), cell(g.d28.onOrAfterPct),
-      cell(g.medianRepsPerActiveWeek), g.replayUsers, cell(g.replayPct), g.surveyAnswers, cell(g.gradeTrustPct),
+      cell(g.medianRepDaysPerActiveWeek), cell(g.medianRepsPerActiveWeek),
+      g.replayUsers, cell(g.replayPct), g.surveyAnswers, cell(g.gradeTrustPct),
     ].join(","),
   );
   const c = result.cost;
@@ -183,4 +215,53 @@ export function metricsToCsv(result: { groups: GroupMetrics[]; cost: CostMetrics
     [c.gradedReps, cell(c.medianGradeMs), cell(c.p95GradeMs), cell(c.meanLlmCostUsd), c.repsWithCost].join(","),
   ];
   return [header.join(","), ...rows, ...cost].join("\n") + "\n";
+}
+
+// ---------------------------------------------------------------------------
+// Kill gates (PRD "Metrics and kill gates", decided before launch)
+// ---------------------------------------------------------------------------
+
+export type GateStatus = "pass" | "fail" | "not yet";
+
+export interface GateRow {
+  metric: string;
+  group: GroupMetrics["group"];
+  value: number | null;
+  passLine: number;
+  /** How many users or answers the value is based on. */
+  basis: number;
+  status: GateStatus;
+}
+
+function gate(metric: string, group: GroupMetrics["group"], value: number | null, passLine: number, basis: number): GateRow {
+  const status: GateStatus = value === null || basis === 0 ? "not yet" : value >= passLine ? "pass" : "fail";
+  return { metric, group, value, passLine, basis, status };
+}
+
+/** The PRD's six gates. D7 is shown per group and for everyone; the PRD says "both groups". */
+export function killGates(result: MetricsResult): GateRow[] {
+  const by = (g: GroupMetrics["group"]) => result.groups.find((x) => x.group === g)!;
+  const [a, b, all] = [by("A"), by("B"), by("all")];
+  const activeWeeks = (g: GroupMetrics) => (g.medianRepDaysPerActiveWeek === null ? 0 : g.activeUsers);
+  return [
+    gate("D7 retention, % (rep on day 7)", "A", a.d7.exactPct, 40, a.d7.eligible),
+    gate("D7 retention, % (rep on day 7)", "B", b.d7.exactPct, 40, b.d7.eligible),
+    gate("D7 retention, % (rep on day 7)", "all", all.d7.exactPct, 40, all.d7.eligible),
+    gate("D28 retention, % (rep on day 28)", "A", a.d28.exactPct, 25, a.d28.eligible),
+    gate("D28 retention, % (rep on day 28)", "B", b.d28.exactPct, 20, b.d28.eligible),
+    gate("Median rep days per active user per week", "all", all.medianRepDaysPerActiveWeek, 4, activeWeeks(all)),
+    gate("Replay usage, % of active users", "all", all.replayPct, 30, all.activeUsers),
+    gate("Grade trust, % agree", "all", all.gradeTrustPct, 70, all.surveyAnswers),
+  ];
+}
+
+export function killGateReport(result: MetricsResult): string {
+  const lines = ["Phase 0 kill gates (retention = a rep on exactly day N)", ""];
+  for (const row of killGates(result)) {
+    const value = row.value === null ? "-" : String(row.value);
+    lines.push(
+      `${row.status.toUpperCase().padEnd(8)} ${row.metric} [${row.group}]: ${value} (pass line ${row.passLine}, based on ${row.basis})`,
+    );
+  }
+  return lines.join("\n") + "\n";
 }

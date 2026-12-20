@@ -1,10 +1,21 @@
 import { describe, expect, it } from "vitest";
 import { AppError } from "../lib/http";
 import type { DeliveryStats } from "./delivery";
-import { buildUserPrompt, gradeContentAndStructure, gradeSchema, llmGradeSchema, mergeGrade } from "./grader";
+import {
+  buildUserPrompt,
+  gradeContentAndStructure,
+  GraderUnavailableError,
+  gradeSchema,
+  heldActionItem,
+  llmGradeSchema,
+  mergeBands,
+  mergeGrade,
+  parseLLMGrade,
+  tidyActionItem,
+} from "./grader";
 import { MockLLMProvider } from "./llm/mock";
 import { extractJson } from "./llm/openrouter";
-import type { ChatJSONProvider, ChatJSONRequest } from "./llm/types";
+import { LLMUnavailableError, type ChatJSONProvider, type ChatJSONRequest } from "./llm/types";
 
 const INPUT = {
   unitSkill: "Tell me about yourself",
@@ -50,9 +61,23 @@ describe("gradeContentAndStructure", () => {
     expect(llm.calls[0]!.system).not.toMatch(/1.?(to|-).?10/);
   });
 
-  it("rejects output that carries a numeric score", async () => {
+  it("drops extra fields such as a score, so no number is ever stored or shown", async () => {
     const llm = fakeLLM({ contentBand: "solid", structureBand: "solid", actionItem: ACTION, score: 7 });
-    await expect(gradeContentAndStructure(llm, INPUT)).rejects.toMatchObject({ code: "grader_unavailable" });
+    const { grade } = await gradeContentAndStructure(llm, INPUT);
+    expect(grade).toEqual({ contentBand: "solid", structureBand: "solid", actionItem: ACTION });
+  });
+
+  it("rejects an action item that gives a score out of 10", async () => {
+    const llm = fakeLLM({ contentBand: "solid", structureBand: "solid", actionItem: "This was a 6/10 answer. Next rep, add one number." });
+    await expect(gradeContentAndStructure(llm, INPUT)).rejects.toBeInstanceOf(GraderUnavailableError);
+  });
+
+  it("passes an accept check to the provider so a chain can skip unusable output", async () => {
+    const llm = fakeLLM({ contentBand: "solid", structureBand: "solid", actionItem: ACTION });
+    await gradeContentAndStructure(llm, INPUT);
+    const accept = llm.calls[0]!.accept!;
+    expect(accept({ contentBand: "solid", structureBand: "strong", actionItem: ACTION })).toBe(true);
+    expect(accept({ contentBand: "great", structureBand: "strong", actionItem: ACTION })).toBe(false);
   });
 
   it("rejects unknown bands, missing fields and empty action items", async () => {
@@ -66,12 +91,16 @@ describe("gradeContentAndStructure", () => {
     }
   });
 
-  it("maps a provider failure to a retryable grader_unavailable error", async () => {
+  it("maps a provider failure to a retryable grader_unavailable error, keeping the reason", async () => {
     await expect(gradeContentAndStructure(fakeLLM(new Error("timeout")), INPUT)).rejects.toMatchObject({
       status: 503,
       code: "grader_unavailable",
       retryable: true,
+      reason: "failed",
     });
+    await expect(
+      gradeContentAndStructure(fakeLLM(new LLMUnavailableError("capacity", "all models busy")), INPUT),
+    ).rejects.toMatchObject({ reason: "capacity" });
   });
 
   it("works with the deterministic mock provider", async () => {
@@ -106,11 +135,69 @@ describe("mergeGrade", () => {
   });
 });
 
+describe("parseLLMGrade", () => {
+  it("accepts the spellings free models actually use", () => {
+    expect(parseLLMGrade({ content_band: "Needs Work", Structure_Band: "STRONG", action_item: ACTION })).toEqual({
+      contentBand: "needs_work",
+      structureBand: "strong",
+      actionItem: ACTION,
+    });
+    expect(parseLLMGrade({ content: "needs-work", structure: "solid", action: ACTION })?.contentBand).toBe("needs_work");
+  });
+
+  it("rejects anything that is not three usable fields", () => {
+    expect(parseLLMGrade(null)).toBeNull();
+    expect(parseLLMGrade([1, 2])).toBeNull();
+    expect(parseLLMGrade({ contentBand: "solid", structureBand: "solid", actionItem: "Do better." })).toBeNull();
+    expect(parseLLMGrade({ contentBand: { band: "solid" }, structureBand: "solid", actionItem: ACTION })).toBeNull();
+  });
+});
+
+describe("tidyActionItem", () => {
+  it("cuts an over-long item at a sentence end, or at a word with a full stop", () => {
+    const long = `Next rep, open with your name and degree. ${"Then explain one project in detail with numbers. ".repeat(8)}`;
+    const cut = tidyActionItem(long)!;
+    expect(cut.length).toBeLessThanOrEqual(280);
+    expect(cut.endsWith(".")).toBe(true);
+    const words = tidyActionItem(`Next rep ${"say more about the result ".repeat(20)}`)!;
+    expect(words.length).toBeLessThanOrEqual(280);
+    expect(words.endsWith(".")).toBe(true);
+  });
+
+  it("keeps a CGPA like 8.4/10 but drops a grade like 7/10", () => {
+    expect(tidyActionItem("Say your CGPA, 8.4/10, in the first sentence.")).toBeTruthy();
+    expect(tidyActionItem("I would give this 7 out of 10. Add a number next time.")).toBeNull();
+  });
+});
+
+describe("mergeBands and heldActionItem", () => {
+  it("merges a late content grade with the stored delivery band and instruction", () => {
+    const merged = mergeBands({ contentBand: "solid", structureBand: "strong", actionItem: ACTION }, "needs_work", "Slow down.");
+    expect(merged).toEqual({ contentBand: "solid", structureBand: "strong", deliveryBand: "needs_work", actionItem: "Slow down." });
+  });
+
+  it("gives a held take an instruction that fits its delivery", () => {
+    expect(heldActionItem(stats())).toMatch(/feedback on what you said is on its way/);
+    expect(heldActionItem(stats({ wpm: 60 }))).toMatch(/60 words a minute/);
+  });
+});
+
 describe("extractJson", () => {
   it("pulls JSON out of fenced or chatty model output", () => {
     expect(extractJson('```json\n{"a": 1}\n```')).toEqual({ a: 1 });
     expect(extractJson('Here you go: {"a": 1} thanks')).toEqual({ a: 1 });
     expect(extractJson("no json here")).toBeNull();
     expect(extractJson("{broken")).toBeNull();
+  });
+
+  it("ignores reasoning blocks and picks the last object that passes the check", () => {
+    const reply = '<think>Maybe {"contentBand": "strong"}? No.</think>Draft: {"x": 1} Final: {"contentBand": "solid", "note": "a } in text"}';
+    expect(extractJson(reply)).toEqual({ contentBand: "solid", note: "a } in text" });
+    const twice = '{"contentBand": "solid", "ok": true} and then {"other": 1}';
+    expect(extractJson(twice, (j) => (j as { ok?: boolean }).ok === true)).toEqual({ contentBand: "solid", ok: true });
+  });
+
+  it("finds an object nested in text that is not JSON as a whole", () => {
+    expect(extractJson('{example: {"a": 2}}')).toEqual({ a: 2 });
   });
 });

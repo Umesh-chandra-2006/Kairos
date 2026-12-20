@@ -57,11 +57,21 @@ export interface ProgressView {
   freezesRemaining: number;
 }
 
+/** A rep that was held because no AI grader was free; "graded" once its content grade arrived. */
+export interface HeldTake {
+  takeId: number;
+  lessonId: number;
+  date: string;
+  status: "pending" | "graded";
+}
+
 export interface PathView {
   course: { id: number; title: string };
   units: PathUnit[];
   progress: ProgressView;
   today: { date: string; lessonId: number | null; repDone: boolean; courseComplete: boolean };
+  /** Held reps from the last 3 days, newest first. */
+  heldTakes: HeldTake[];
 }
 
 export interface TakeView {
@@ -70,12 +80,14 @@ export interface TakeView {
   unitId: number;
   date: string;
   createdAt: string;
+  /** "pending": the rep counted and delivery is in; content and structure are still being graded. */
+  status: "graded" | "pending";
   durationSec: number;
   wpm: number;
   fillers: number;
   pauses: number;
-  contentBand: Band;
-  structureBand: Band;
+  contentBand: Band | null;
+  structureBand: Band | null;
   deliveryBand: Band;
   actionItem: string;
   transcript: string;
@@ -85,8 +97,18 @@ export interface TakeView {
 export type RetryReason = "silent" | "too_short" | "noisy" | "non_english" | "no_timestamps";
 
 export type SubmitTakeResult =
-  | { status: "graded"; take: TakeView; xpAwarded: number; progress: ProgressView; askSurvey: boolean }
+  /** graded: all three bands are in. held: the rep counted; content and structure follow later. */
+  | { status: "graded" | "held"; take: TakeView; xpAwarded: number; progress: ProgressView; askSurvey: boolean }
   | { status: "retry"; reason: RetryReason; message: string };
+
+/** Public settings, readable before sign-in. */
+export interface AppConfig {
+  registrationMode: "invite" | "open";
+  /** Who to contact for a password reset or a question; null when not set. */
+  supportContact: string | null;
+  audioRetentionDays: number;
+  maxTakesPerDay: number;
+}
 
 export interface ReplayView {
   first: TakeView | null;
@@ -94,6 +116,14 @@ export interface ReplayView {
 }
 
 export type SurveyAnswer = "agree" | "neutral" | "disagree";
+
+/** What the apps tell people about where their data goes (consent screen, settings, privacy page). */
+export const PRIVACY_SUMMARY = [
+  "Your recordings are private to you. Only you can play them, and the raw audio is deleted after 30 days.",
+  "Speech-to-text runs on the Kairos server. The audio is not sent to any other company.",
+  "To grade content and structure, the text of your answer (not the audio) is sent to an AI model run by OpenRouter or Groq. Their free services may keep that text and use it to improve their models, so do not say anything private in a rep.",
+  "We keep your transcripts, delivery stats and grades so you can see your progress. You can delete your account and all of this at any time in Settings.",
+] as const;
 
 export interface OnboardingInput {
   consent?: true;

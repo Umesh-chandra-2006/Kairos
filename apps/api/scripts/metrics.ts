@@ -4,7 +4,6 @@ import "@kairos/config";
 import { eq } from "drizzle-orm";
 import { closeDb, getDb } from "@kairos/db/client";
 import { events, takes, users } from "@kairos/db/schema";
-import { dateStr } from "../src/lib/dates";
 import { computeMetrics, metricsToCsv } from "../src/services/metrics";
 
 const db = getDb();
@@ -18,4 +17,4 @@ const takeRows = await db
 const eventRows = await db.select({ userId: events.userId, type: events.type, meta: events.meta }).from(events);
 await closeDb();
 
-process.stdout.write(metricsToCsv(computeMetrics(userRows, takeRows, eventRows, dateStr())));
+process.stdout.write(metricsToCsv(computeMetrics(userRows, takeRows, eventRows, new Date())));

@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import type { DB } from "../client";
 import { courses, lessons, units } from "../schema";
 
@@ -96,23 +96,67 @@ export const COURSE_1_UNITS: SeedUnit[] = [
   },
 ];
 
-/** Inserts Course 1 if it is not there yet. Safe to run more than once. */
-export async function seedCourse1(db: DB): Promise<{ courseId: number; created: boolean }> {
-  const [existing] = await db.select().from(courses).where(eq(courses.order, 1));
-  if (existing) return { courseId: existing.id, created: false };
+export interface SeedResult {
+  courseId: number;
+  /** True when Course 1 did not exist and was inserted. */
+  created: boolean;
+  /** Units or lessons whose text changed and was updated in place. */
+  updated: number;
+  /** Units or lessons that were missing and were inserted. */
+  added: number;
+}
 
+/**
+ * Makes Course 1 in the database match COURSE_1_UNITS. Safe to run on every
+ * start: a fresh database gets the whole course; an existing one gets edited
+ * tips, rubrics and prompts updated in place (matched by unit and lesson
+ * order) and new ones added. Nothing is deleted, because takes point at lessons.
+ */
+export async function seedCourse1(db: DB): Promise<SeedResult> {
   return db.transaction(async (tx) => {
-    const [course] = await tx.insert(courses).values({ title: COURSE_1_TITLE, order: 1 }).$returningId();
-    const courseId = course!.id;
-    for (const [u, unit] of COURSE_1_UNITS.entries()) {
-      const [row] = await tx
-        .insert(units)
-        .values({ courseId, order: u + 1, skill: unit.skill, tip: unit.tip, rubric: unit.rubric })
-        .$returningId();
-      await tx
-        .insert(lessons)
-        .values(unit.prompts.map((promptTemplate, l) => ({ unitId: row!.id, order: l + 1, promptTemplate })));
+    let created = false;
+    let updated = 0;
+    let added = 0;
+
+    let [course] = await tx.select().from(courses).where(eq(courses.order, 1));
+    if (!course) {
+      const [row] = await tx.insert(courses).values({ title: COURSE_1_TITLE, order: 1 }).$returningId();
+      course = { id: row!.id, title: COURSE_1_TITLE, order: 1 };
+      created = true;
+    } else if (course.title !== COURSE_1_TITLE) {
+      await tx.update(courses).set({ title: COURSE_1_TITLE }).where(eq(courses.id, course.id));
+      updated++;
     }
-    return { courseId, created: true };
+    const courseId = course.id;
+
+    for (const [u, unit] of COURSE_1_UNITS.entries()) {
+      const order = u + 1;
+      let [unitRow] = await tx.select().from(units).where(and(eq(units.courseId, courseId), eq(units.order, order)));
+      if (!unitRow) {
+        const [row] = await tx
+          .insert(units)
+          .values({ courseId, order, skill: unit.skill, tip: unit.tip, rubric: unit.rubric })
+          .$returningId();
+        unitRow = { id: row!.id, courseId, order, skill: unit.skill, tip: unit.tip, rubric: unit.rubric };
+        if (!created) added++;
+      } else if (unitRow.skill !== unit.skill || unitRow.tip !== unit.tip || unitRow.rubric !== unit.rubric) {
+        await tx.update(units).set({ skill: unit.skill, tip: unit.tip, rubric: unit.rubric }).where(eq(units.id, unitRow.id));
+        updated++;
+      }
+
+      const existing = await tx.select().from(lessons).where(eq(lessons.unitId, unitRow.id));
+      const byOrder = new Map(existing.map((l) => [l.order, l]));
+      for (const [l, promptTemplate] of unit.prompts.entries()) {
+        const lesson = byOrder.get(l + 1);
+        if (!lesson) {
+          await tx.insert(lessons).values({ unitId: unitRow.id, order: l + 1, promptTemplate });
+          if (!created) added++;
+        } else if (lesson.promptTemplate !== promptTemplate) {
+          await tx.update(lessons).set({ promptTemplate }).where(eq(lessons.id, lesson.id));
+          updated++;
+        }
+      }
+    }
+    return { courseId, created, updated, added };
   });
 }

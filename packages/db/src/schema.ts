@@ -1,4 +1,5 @@
 import {
+  boolean,
   index,
   int,
   json,
@@ -18,11 +19,24 @@ export type Band = (typeof BANDS)[number];
 export const COHORT_GROUPS = ["A", "B"] as const;
 export type CohortGroup = (typeof COHORT_GROUPS)[number];
 
-/** `graded` takes carry bands; `retry` takes failed the quality gate and carry none. */
-export const TAKE_STATUSES = ["graded", "retry"] as const;
+/**
+ * `graded` takes carry all three bands. `pending` takes were held because no
+ * AI grader had capacity: delivery is measured and the rep counts, and content
+ * and structure are graded later. `retry` takes failed the quality gate.
+ */
+export const TAKE_STATUSES = ["graded", "pending", "retry"] as const;
 export type TakeStatus = (typeof TAKE_STATUSES)[number];
 
-export const EVENT_TYPES = ["app_open", "record", "grade", "retry", "replay", "survey_answer"] as const;
+export const EVENT_TYPES = [
+  "app_open",
+  "record",
+  "grade",
+  "retry",
+  "replay",
+  "survey_answer",
+  "grade_held",
+  "stt_failed",
+] as const;
 export type EventType = (typeof EVENT_TYPES)[number];
 
 // ---------------------------------------------------------------------------
@@ -42,6 +56,8 @@ export const users = mysqlTable(
     timezone: varchar("timezone", { length: 64 }).default("Asia/Kolkata").notNull(),
     /** When the user accepted audio recording and 30-day storage. */
     consentAt: timestamp("consentAt"),
+    /** Test and team accounts are left out of the kill-gate metrics. */
+    excludeFromMetrics: boolean("excludeFromMetrics").default(false).notNull(),
     createdAt: timestamp("createdAt").defaultNow().notNull(),
   },
   (t) => [uniqueIndex("users_email_idx").on(t.email)],
@@ -62,6 +78,8 @@ export const refreshTokens = mysqlTable(
     tokenHash: varchar("tokenHash", { length: 128 }).notNull(),
     expiresAt: timestamp("expiresAt").notNull(),
     revokedAt: timestamp("revokedAt"),
+    /** Set on first use. The token stays usable for a short grace period after, so two tabs or a lost response do not sign the user out. */
+    rotatedAt: timestamp("rotatedAt"),
     createdAt: timestamp("createdAt").defaultNow().notNull(),
   },
   (t) => [index("refresh_tokens_user_idx").on(t.userId), uniqueIndex("refresh_tokens_hash_idx").on(t.tokenHash)],
@@ -152,12 +170,22 @@ export const takes = mysqlTable(
     llmCostUsd: real("llmCostUsd"),
     /** Wall-clock grading latency, for per-rep cost and latency tracking. */
     gradeMs: int("gradeMs"),
+    /** The client's id for this recording, so a resent upload never makes a second take. */
+    clientKey: varchar("clientKey", { length: 64 }),
+    /** Held-grade attempts so far (pending takes only). */
+    gradeAttempts: int("gradeAttempts").default(0).notNull(),
+    /** When content and structure were graded; later than createdAt for a held take. */
+    gradedAt: timestamp("gradedAt"),
+    /** Set when the take was held because no AI grader had capacity; kept after it is graded. */
+    heldAt: timestamp("heldAt"),
     createdAt: timestamp("createdAt").defaultNow().notNull(),
   },
   (t) => [
     index("takes_user_date_idx").on(t.userId, t.date),
     index("takes_user_unit_idx").on(t.userId, t.unitId, t.createdAt),
     index("takes_created_idx").on(t.createdAt),
+    index("takes_status_idx").on(t.status, t.createdAt),
+    uniqueIndex("takes_user_client_key_idx").on(t.userId, t.clientKey),
   ],
 );
 
@@ -206,4 +234,35 @@ export const events = mysqlTable(
     createdAt: timestamp("createdAt").defaultNow().notNull(),
   },
   (t) => [index("events_user_type_idx").on(t.userId, t.type, t.date), index("events_type_date_idx").on(t.type, t.date)],
+);
+
+// ---------------------------------------------------------------------------
+// deleted_accounts: what the kill-gate metrics need after an account is
+// deleted, with nothing that identifies the person (no name, email or text).
+// ---------------------------------------------------------------------------
+export const deletedAccounts = mysqlTable("deleted_accounts", {
+  id: int("id").autoincrement().primaryKey(),
+  cohortGroup: mysqlEnum("cohortGroup", COHORT_GROUPS),
+  timezone: varchar("timezone", { length: 64 }).notNull(),
+  signupAt: timestamp("signupAt").notNull(),
+  deletedAt: timestamp("deletedAt").defaultNow().notNull(),
+  /** Local dates (YYYY-MM-DD) on which the account did a rep. */
+  repDates: json("repDates").$type<string[]>().notNull(),
+  excludeFromMetrics: boolean("excludeFromMetrics").default(false).notNull(),
+});
+
+// ---------------------------------------------------------------------------
+// llm_usage: requests per AI grader per UTC day, for the free-plan daily limits
+// ---------------------------------------------------------------------------
+export const llmUsage = mysqlTable(
+  "llm_usage",
+  {
+    /** UTC date, YYYY-MM-DD. */
+    day: varchar("day", { length: 10 }).notNull(),
+    /** What the daily limit applies to: "openrouter" (account-wide) or "groq:<model>". */
+    quotaKey: varchar("quotaKey", { length: 191 }).notNull(),
+    requests: int("requests").default(0).notNull(),
+    failures: int("failures").default(0).notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.day, t.quotaKey] })],
 );
