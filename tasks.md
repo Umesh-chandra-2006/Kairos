@@ -1,5 +1,7 @@
 ## Now
-- [ ] First live run: kairos_v3 migrated and seeded; tests 97 of 97 against kairos_test; dev:api and dev:web both started once and responded, then were stopped at session close (2026-11-01). 2026-11-03: both restarted and responding; user's first real rep failed with "Grading is not available" and saved no take. Cause: PyAV 19.0.2 removed the metadata_errors argument that faster-whisper 1.2.1 passes. av 15.1.0 decodes in a throwaway venv. User approved; av 15.1.0 installed globally. Second real rep got through speech-to-text and the quality gate, then failed at the LLM: OpenRouter returned 404 because the configured free model is no longer free. No take saved. Still to do: user picks a model, set OPENROUTER_MODEL in .env, user records again, then confirm asrModel and llmModel on the saved take
+- [ ] Copy take 1's audio (.data/audio/u1/mvzopxtl-65e2b7e9) out of the repo before the next `pnpm dev:api`: the 30-day deletion runs at API start (apps/api/src/index.ts:17) and the file passed 30 days on 2026-12-03. Waiting on the user's OK and a folder (found 2026-12-20)
+- [ ] Replace faster-whisper small: user checked take 1 and found wrong names, missing words and words never said. Researched options (2026-11-03). Waiting on the user's OK to compare Whisper medium, Parakeet TDT 0.6B v3 and Qwen3-ASR 1.7B with aligner on the user's own recordings
+- [ ] Web fallback, rest of the flow: replay, settings and survey not yet seen working
 
 ## Next
 Build from scratch in D:\Kairos. "D:\Kairos-archive\kairos (3)" (v0.2) is read-only reference: copy useful pieces, never edit it.
@@ -9,10 +11,7 @@ Stack (keep v0.2 choices): pnpm 10 workspaces, Node 22, TypeScript, Express 4, z
 - [ ] (deferred by user 2026-10-11) STT benchmark script (scripts/stt-benchmark/): runs faster-whisper small / medium / large-v3-turbo, distil-large-v3 over every audio file in a folder that has a matching .txt reference; outputs CSV of WER, filler recall, word-timestamp sanity, CPU seconds per clip. Start from v0.2 apps/api/scripts/transcribe.py; fix confidence (use w.probability directly, not 1 + probability).
 - [ ] (deferred by user 2026-10-11) Run benchmark; pick model; record choice in progress.md
 - [ ] Onboarding screens (web + mobile): API tested; screens typecheck and build but have not been clicked through in a browser or on a phone
-- [ ] Local faster-whisper provider: interface + mock done and tested; real provider written but never run (needs pip install faster-whisper)
-- [ ] LLM grader live run: grader + strict JSON validation done and tested with mock/fake LLM; never run against OpenRouter (needs OPENROUTER_API_KEY)
 - [ ] Mobile app on a real phone: all screens written (auth, onboarding, path, recorder with prep/noise check/timer/90s cap, result, replay, settings); typecheck clean and Android JS bundle exports; never run on a device
-- [ ] Web fallback app in a browser: all screens written; typecheck and production build pass; server serves it; never clicked through (browser tool was unavailable), microphone flow untested
 - [ ] Daily reminder on a real phone: local notifications scheduled 7 days ahead in the mobile app (no push server); scheduling logic unit tested; never seen firing on a device
 - [ ] Replay playback on a real phone/browser: API tested; players written, untested
 - [ ] Deployment: Dockerfile, deploy/docker-compose.prod.yml, Caddyfile, backup.sh, deploy/README.md written; never built or run (user said do not run Docker; needs host + domain)
@@ -55,6 +54,7 @@ Stack (keep v0.2 choices): pnpm 10 workspaces, Node 22, TypeScript, Express 4, z
 - [ ] Cohort recruitment: user-run (college, batch groups, working freshers)
 
 ## Done
+- [x] First live run: one real web rep graded and saved; asrModel faster-whisper:small, llmModel openrouter:nvidia/nemotron-3-ultra-550b-a55b:free; 74s to grade; accuracy not yet checked (2026-11-03)
 - [x] First git commit of D:\Kairos, user approved; commit further only when asked (2026-11-03)
 - [x] Dropped the 7 empty leftover tables from the old kairos database, user approved; its older data is unchanged (2026-11-03)
 - [x] Moved "kairos (3)" and Kairos-phase1 to D:\Kairos-archive, user approved (2026-11-03)

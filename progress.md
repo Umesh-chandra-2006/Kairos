@@ -181,3 +181,33 @@ Done: Second real rep (155 KB) passed speech-to-text and the quality gate about 
 Decisions: Did not change OPENROUTER_MODEL; paid or free is the user's choice. Scanned staged files against real .env secrets before committing; the only match was a stale duplicate TEST_DATABASE_URL line whose password is a common word in the project. The real database password and API keys had no match.
 Broken/blocked: Real LLM has never returned a grade. .env has two TEST_DATABASE_URL lines; one is stale. Dockerfile:22 is unpinned for av.
 Next: After the user picks a model, set OPENROUTER_MODEL in .env, restart dev:api, have the user record one rep at http://localhost:5173, then read the latest take in kairos_v3, check asrModel and llmModel, and read the API log. Ask before any code change.
+
+## 2026-11-03 01:30
+Done: User chose nvidia/nemotron-3-ultra-550b-a55b:free. Set OPENROUTER_MODEL in .env and restarted dev:api. One small test call outside the app returned HTTP 200 with valid JSON in 879 ms at zero cost. No app code changed. Files: .env, tasks.md, status.md, progress.md. These edits are not committed.
+Decisions: Used the user's model as given. OpenRouter's list does not show response_format for it, but openrouter.ts does not send that option and extracts JSON from the reply text.
+Broken/blocked: Real grading through the app is still unproven. As a free model it can be withdrawn or rate limited.
+Next: User records one rep at http://localhost:5173. Then read the latest take in kairos_v3, check asrModel and llmModel, and read the API log. Ask before any code change.
+
+## 2026-11-03 01:34
+Done: First real rep completed on web and verified in kairos_v3: take 1, status graded, 53.6s, Solid on all three bands, 109.7 wpm, 0 fillers, 0 long pauses, 10 XP, streak 1. asrModel faster-whisper:small; llmModel openrouter:nvidia/nemotron-3-ultra-550b-a55b:free; 705 prompt and 1,990 completion tokens, $0; gradeMs 73,818. No errors in the API log for this rep. No app code changed. Files: tasks.md, status.md, progress.md. Not committed.
+Decisions: Marked the first live run done, because it proved the real pipeline runs. Tracked accuracy as a separate open task.
+Broken/blocked: Transcript has the user's name wrong and phrases that look garbled, yet content graded Solid. 0 fillers is unconfirmed. Failed uploads log a record event but no take, so record counts exceed takes (3 records, 1 take). Replay, settings, survey and mobile are untested.
+Next: User checks the transcript (wrong words, any fillers said). Then click through replay, settings and the survey on web, then run the mobile app on an Android phone. Ask before any code change.
+
+## 2026-11-03 01:40
+Done: User checked take 1 and rejected faster-whisper:small (wrong names including Anurag University, Algo University, Slayerrs and IISPPR; missing words; words never said). Researched open-source options and HackerRank Chakra. Found no public source naming Chakra's speech-to-text vendor or calling it open source. Checked this machine: Ryzen 5 4600H, 7 GB RAM, GTX 1650 Ti. No app code changed and nothing installed. Files: tasks.md, status.md, progress.md. Not committed.
+Decisions: Recommended a head-to-head on the user's own recordings over choosing from published numbers, because sources disagree and CPU speed is unpublished for the top candidates.
+Broken/blocked: Speech-to-text quality is not good enough to trust grades. Waiting on the user's OK and on reference transcripts. Top candidates may need a GPU on the server, which changes hosting cost.
+Next: After the user's OK and exact words for take 1, compare Whisper medium, Parakeet TDT 0.6B v3 and Qwen3-ASR 1.7B with aligner in a scratchpad environment, with model downloads on D:. Report accuracy, fillers, timestamps, speed and memory. Ask before any code change.
+
+## 2026-11-03 01:45
+Done: Session closed by the user. Stopped dev:api and dev:web; both confirmed down. Updated tasks.md, status.md, progress.md. No app code changed and no speech-to-text candidate installed. Uncommitted: tracking-file edits since b438514; .env is ignored by git and holds the new OPENROUTER_MODEL.
+Decisions: Stopped the servers so ports 4000 and 5173 are free for the next session.
+Broken/blocked: faster-whisper:small is still the live model and the user rejected it. Comparison waits on the user's OK and the exact words of take 1. .env has a stale duplicate TEST_DATABASE_URL line. Dockerfile:22 does not pin av. Retention definition and prompt review still wait on the user.
+Next: Get the user's OK and the exact words of take 1, then compare Whisper medium, Parakeet TDT 0.6B v3 and Qwen3-ASR 1.7B with aligner outside the project, with model downloads on D:. Report wrong words, names, fillers, timestamps, speed and memory. Ask before any code change.
+
+## 2026-12-20 11:44
+Done: Read-only status review for the user. No file had changed since 2026-11-03 01:45, and the code matches commit b438514. pnpm -r typecheck clean; pnpm -r test 83 passed, 14 skipped (the MySQL97 service is stopped and set to start manually; not started, per the user's rule); pnpm build passes, and the web bundle hashes match the 2026-10-11 build. Tools: Node 22.24.0, Python 3.13.3, faster-whisper 1.2.1, av 15.1.0, ffmpeg 8.0.1. OpenRouter's public model list (fetched without a key) still shows the configured free model at $0. The Phase 1 copy at D:\Kairos-archive\Kairos-phase1 has not changed since 2026-10-11. No app code changed. Files: status.md, tasks.md, progress.md. Not committed.
+Decisions: Did not start MySQL or the API. Starting the API would delete take 1's audio (see below).
+Broken/blocked: apps/api/src/index.ts:17 runs the 30-day audio deletion at API start. Take 1's audio (.data/audio/u1/mvzopxtl-65e2b7e9, recorded 2026-11-03) is past 30 days, so the next pnpm dev:api deletes the only real recording, which the speech-to-text comparison needs. The earlier open items are unchanged: faster-whisper small rejected, mobile never run, Dockerfile:22 unpinned, stale duplicate TEST_DATABASE_URL in .env, retention definition and prompt review waiting on the user.
+Next: Get the user's OK and a folder outside the repo, copy take 1's audio there, then get the exact words of take 1 and compare Whisper medium, Parakeet TDT 0.6B v3 and Qwen3-ASR 1.7B with aligner outside the project. Ask before any code change.
