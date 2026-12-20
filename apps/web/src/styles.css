@@ -351,6 +351,17 @@ input:focus-visible {
   background: var(--strong-bg);
 }
 
+/* Held grade: content or structure feedback still on its way. */
+.band-pending {
+  color: var(--muted);
+  background: transparent;
+  border: 1px dashed var(--line);
+}
+
+.notice-card {
+  border-color: var(--strong);
+}
+
 .action {
   border-left: 3px solid var(--primary);
   padding-left: 12px;
@@ -389,4 +400,11 @@ progress {
 
 audio {
   width: 100%;
+}
+
+.privacy {
+  margin: 0;
+  padding-left: 1.2em;
+  display: grid;
+  gap: 6px;
 }

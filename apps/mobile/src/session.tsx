@@ -1,8 +1,9 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { AppState } from "react-native";
 import type { PathView, PublicUser } from "@kairos/shared";
-import { api, errorMessage, onSignedOut } from "./api";
+import { api, clearAudioCache, errorMessage, onSignedOut } from "./api";
 import { cancelReminders, scheduleDailyReminders } from "./reminders";
+import { clearUnsent } from "./unsent";
 
 interface Session {
   /** True until the stored session has been checked. */
@@ -40,11 +41,15 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   const signOut = useCallback(async () => {
     await api.logout();
+    // A shared phone must not keep the last user's unsent recording.
+    await clearUnsent();
     clear();
   }, [clear]);
 
   // Restore the stored session once.
   useEffect(() => {
+    // Replay downloads left behind if the app was closed on that screen.
+    void clearAudioCache();
     const unsubscribe = onSignedOut(clear);
     void (async () => {
       try {

@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import {
-  deliveryFacts,
+  ApiError,
   findLesson,
   formatClock,
   MAX_TAKE_SECONDS,
+  newClientKey,
   PREP_SECONDS,
   type PathView,
   type SubmitTakeResult,
@@ -11,7 +12,8 @@ import {
 } from "@kairos/shared";
 import { api, errorMessage } from "../api";
 import { measureNoiseDb, NOISE_LIMIT_DB, openMicrophone, recordingSupported, startRecording, type ActiveRecording } from "../recorder";
-import { BandChip } from "./Home";
+import { clearUnsent, saveUnsent } from "../unsent";
+import { TakeResult } from "./TakeResult";
 
 type Phase =
   | { name: "prep" }
@@ -19,11 +21,25 @@ type Phase =
   | { name: "noisy" }
   | { name: "recording" }
   | { name: "grading" }
-  | { name: "result"; result: Extract<SubmitTakeResult, { status: "graded" }> }
+  | { name: "result"; result: Exclude<SubmitTakeResult, { status: "retry" }> }
   | { name: "retry"; message: string }
   | { name: "error"; message: string; canResubmit: boolean };
 
-export function RepScreen({ path, lessonId, onExit }: { path: PathView; lessonId: number; onExit: () => void }) {
+/** A finished recording and the id it is sent with, so sending it again never counts twice. */
+interface Recording {
+  audio: Blob;
+  clientKey: string;
+}
+
+/**
+ * No connection, a busy server or a short rate limit: the same recording can be sent again later.
+ * The daily maximum and a deleted lesson are final, so those recordings are not kept.
+ */
+function canSendLater(err: unknown): boolean {
+  return err instanceof ApiError && err.retryable;
+}
+
+export function RepScreen({ userId, path, lessonId, onExit }: { userId: number; path: PathView; lessonId: number; onExit: () => void }) {
   const found = findLesson(path, lessonId);
   const [phase, setPhase] = useState<Phase>({ name: "prep" });
   const [prepLeft, setPrepLeft] = useState(PREP_SECONDS);
@@ -31,7 +47,7 @@ export function RepScreen({ path, lessonId, onExit }: { path: PathView; lessonId
   const [surveyDone, setSurveyDone] = useState(false);
   const streamRef = useRef<MediaStream | null>(null);
   const recordingRef = useRef<ActiveRecording | null>(null);
-  const lastAudioRef = useRef<Blob | null>(null);
+  const lastRecordingRef = useRef<Recording | null>(null);
 
   // Prep countdown: recording starts by itself when it reaches zero.
   useEffect(() => {
@@ -72,12 +88,15 @@ export function RepScreen({ path, lessonId, onExit }: { path: PathView; lessonId
       setPhase({ name: "error", message: "This browser cannot record audio. Try Chrome, or use the mobile app.", canResubmit: false });
       return;
     }
+    // "Check again" must not leave the first microphone stream running.
+    releaseStream();
     setPhase({ name: "checking" });
     try {
       const stream = await openMicrophone();
       streamRef.current = stream;
       const level = await measureNoiseDb(stream);
-      if (level > NOISE_LIMIT_DB) {
+      // NaN: the browser would not let the page listen; skip the check (the server still checks the audio).
+      if (!Number.isNaN(level) && level > NOISE_LIMIT_DB) {
         setPhase({ name: "noisy" });
         return;
       }
@@ -96,33 +115,43 @@ export function RepScreen({ path, lessonId, onExit }: { path: PathView; lessonId
     const stream = streamRef.current;
     if (!stream) return;
     setElapsed(0);
-    recordingRef.current = startRecording(stream, (audio) => void submit(audio));
+    recordingRef.current = startRecording(stream, (audio) => void submit({ audio, clientKey: newClientKey() }));
     setPhase({ name: "recording" });
   }
 
   async function stopAndSubmit() {
     const recording = recordingRef.current;
     if (!recording) return;
-    await submit(await recording.stop());
+    await submit({ audio: await recording.stop(), clientKey: newClientKey() });
   }
 
-  async function submit(audio: Blob) {
+  async function submit(recording: Recording) {
     recordingRef.current = null;
     streamRef.current = null;
-    lastAudioRef.current = audio;
+    lastRecordingRef.current = recording;
     setPhase({ name: "grading" });
     try {
-      const result = await api.submitTake(lessonId, audio);
+      const result = await api.submitTake(lessonId, recording.audio, recording.clientKey);
+      lastRecordingRef.current = null;
+      void clearUnsent();
       if (result.status === "retry") {
-        lastAudioRef.current = null;
         setPhase({ name: "retry", message: result.message });
       } else {
-        lastAudioRef.current = null;
         setSurveyDone(false);
         setPhase({ name: "result", result });
       }
     } catch (err) {
-      setPhase({ name: "error", message: errorMessage(err), canResubmit: true });
+      const later = canSendLater(err);
+      if (later) {
+        await saveUnsent({ userId, lessonId, clientKey: recording.clientKey, audio: recording.audio, savedAt: Date.now() });
+      }
+      setPhase({
+        name: "error",
+        message: later
+          ? `${errorMessage(err)} Your recording is saved on this device: send it again now, or later from the home screen.`
+          : errorMessage(err),
+        canResubmit: later,
+      });
     }
   }
 
@@ -130,7 +159,7 @@ export function RepScreen({ path, lessonId, onExit }: { path: PathView; lessonId
     recordingRef.current?.cancel();
     recordingRef.current = null;
     releaseStream();
-    lastAudioRef.current = null;
+    lastRecordingRef.current = null;
     setPrepLeft(PREP_SECONDS);
     setPhase({ name: "prep" });
   }
@@ -224,7 +253,7 @@ export function RepScreen({ path, lessonId, onExit }: { path: PathView; lessonId
       {phase.name === "grading" && (
         <section className="card stack center">
           <p className="timer small">Grading…</p>
-          <p className="muted">This can take up to a minute.</p>
+          <p className="muted">This can take a minute or two. Keep this page open.</p>
         </section>
       )}
 
@@ -242,8 +271,8 @@ export function RepScreen({ path, lessonId, onExit }: { path: PathView; lessonId
       {phase.name === "error" && (
         <section className="card stack center">
           <p className="error">{phase.message}</p>
-          {phase.canResubmit && lastAudioRef.current && (
-            <button className="btn primary" onClick={() => void submit(lastAudioRef.current!)}>
+          {phase.canResubmit && lastRecordingRef.current && (
+            <button className="btn primary" onClick={() => void submit(lastRecordingRef.current!)}>
               Send my recording again
             </button>
           )}
@@ -255,22 +284,14 @@ export function RepScreen({ path, lessonId, onExit }: { path: PathView; lessonId
 
       {phase.name === "result" && (
         <>
-          <section className="card stack">
-            <h2>Your result</h2>
-            <div className="bands">
-              <BandChip label="Content" band={phase.result.take.contentBand} />
-              <BandChip label="Structure" band={phase.result.take.structureBand} />
-              <BandChip label="Delivery" band={phase.result.take.deliveryBand} />
-            </div>
-            <p className="hint">{deliveryFacts(phase.result.take).join(" · ")}</p>
-            <div className="action">
-              <p className="eyebrow">Do this next</p>
-              <p>{phase.result.take.actionItem}</p>
-            </div>
-            <p className="xp">
-              +{phase.result.xpAwarded} XP · {phase.result.progress.streak} day streak
-            </p>
-          </section>
+          <TakeResult
+            take={phase.result.take}
+            footer={
+              <p className="xp">
+                +{phase.result.xpAwarded} XP · {phase.result.progress.streak} day streak
+              </p>
+            }
+          />
 
           {phase.result.askSurvey && !surveyDone && (
             <section className="card stack">

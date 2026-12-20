@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import type { PublicUser } from "@kairos/shared";
+import { PRIVACY_SUMMARY, type PublicUser } from "@kairos/shared";
 import { api, errorMessage } from "../api";
 
 interface Props {
@@ -14,6 +14,10 @@ export function SettingsScreen({ user, onUser, onBack, onSignedOut }: Props) {
   const [saved, setSaved] = useState(false);
   const [password, setPassword] = useState("");
   const [confirming, setConfirming] = useState(false);
+  const [current, setCurrent] = useState("");
+  const [next, setNext] = useState("");
+  const [repeat, setRepeat] = useState("");
+  const [passwordMessage, setPasswordMessage] = useState<{ ok: boolean; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -25,6 +29,27 @@ export function SettingsScreen({ user, onUser, onBack, onSignedOut }: Props) {
       setSaved(true);
     } catch (err) {
       setError(errorMessage(err));
+    }
+  }
+
+  async function changePassword(event: FormEvent) {
+    event.preventDefault();
+    if (next !== repeat) {
+      setPasswordMessage({ ok: false, text: "The two new passwords are different. Type the same one twice." });
+      return;
+    }
+    setBusy(true);
+    setPasswordMessage(null);
+    try {
+      await api.changePassword(current, next);
+      setCurrent("");
+      setNext("");
+      setRepeat("");
+      setPasswordMessage({ ok: true, text: "Password changed. You are signed out on your other devices." });
+    } catch (err) {
+      setPasswordMessage({ ok: false, text: errorMessage(err) });
+    } finally {
+      setBusy(false);
     }
   }
 
@@ -83,9 +108,36 @@ export function SettingsScreen({ user, onUser, onBack, onSignedOut }: Props) {
         <button className="btn">{saved ? "Saved" : "Save"}</button>
       </form>
 
+      <form className="card stack" onSubmit={changePassword}>
+        <h2>Change password</h2>
+        {/* Lets password managers know which account this password belongs to. */}
+        <input type="email" value={user.email} autoComplete="username" readOnly hidden />
+        <label>
+          Current password
+          <input type="password" value={current} onChange={(e) => setCurrent(e.target.value)} autoComplete="current-password" required />
+        </label>
+        <label>
+          New password
+          <input type="password" value={next} onChange={(e) => setNext(e.target.value)} autoComplete="new-password" minLength={8} required />
+          <span className="hint">At least 8 characters</span>
+        </label>
+        <label>
+          New password again
+          <input type="password" value={repeat} onChange={(e) => setRepeat(e.target.value)} autoComplete="new-password" minLength={8} required />
+        </label>
+        {passwordMessage && <p className={passwordMessage.ok ? "hint" : "error"}>{passwordMessage.text}</p>}
+        <button className="btn" disabled={busy}>
+          Change password
+        </button>
+      </form>
+
       <section className="card stack">
         <h2>Your data</h2>
-        <p>Recordings are private to you. Audio is deleted after 30 days; transcripts and results are kept.</p>
+        <ul className="privacy">
+          {PRIVACY_SUMMARY.map((line) => (
+            <li key={line}>{line}</li>
+          ))}
+        </ul>
         {!confirming ? (
           <button className="btn danger" onClick={() => setConfirming(true)}>
             Delete my account
@@ -93,7 +145,8 @@ export function SettingsScreen({ user, onUser, onBack, onSignedOut }: Props) {
         ) : (
           <form className="stack" onSubmit={deleteAccount}>
             <p>
-              This permanently deletes your account, recordings, results, streak and XP. It cannot be undone.
+              This permanently deletes your account, recordings, transcripts, results, streak and XP. It cannot be undone. For
+              its study, Kairos keeps only an anonymous note of which days you practised, with no name, email or answers.
             </p>
             <label>
               Enter your password to confirm

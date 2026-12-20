@@ -1,4 +1,7 @@
+import { useEffect, useState } from "react";
 import { BAND_LABELS, findLesson, type Band, type PathLesson, type PathView, type PublicUser } from "@kairos/shared";
+import { api, errorMessage } from "../api";
+import { clearUnsent, loadUnsent, seenHeldTakes, type UnsentRecording } from "../unsent";
 
 interface Props {
   user: PublicUser;
@@ -6,13 +9,69 @@ interface Props {
   onStartRep: (lessonId: number) => void;
   onReplay: (unitId: number) => void;
   onSettings: () => void;
+  onOpenTake: (takeId: number) => void;
+  onReload: () => Promise<void>;
 }
 
-export function BandChip({ label, band }: { label: string; band: Band }) {
+/** A band, or "on its way" while a held grade waits for the AI graders. */
+export function BandChip({ label, band }: { label: string; band: Band | null }) {
   return (
-    <span className={`chip band-${band}`}>
-      {label}: {BAND_LABELS[band]}
+    <span className={`chip band-${band ?? "pending"}`}>
+      {label}: {band ? BAND_LABELS[band] : "on its way"}
     </span>
+  );
+}
+
+function shortDate(date: string): string {
+  return new Date(`${date}T12:00:00`).toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" });
+}
+
+/** A recording that could not be sent earlier (kept on this device), with a button to send it. */
+function UnsentCard({ userId, onSent }: { userId: number; onSent: (takeId: number | null, message?: string) => void }) {
+  const [unsent, setUnsent] = useState<UnsentRecording | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    void loadUnsent(userId).then(setUnsent);
+  }, [userId]);
+
+  if (!unsent) return null;
+
+  async function send(recording: UnsentRecording) {
+    setBusy(true);
+    setError(null);
+    try {
+      const result = await api.submitTake(recording.lessonId, recording.audio, recording.clientKey);
+      await clearUnsent();
+      setUnsent(null);
+      onSent(result.status === "retry" ? null : result.take.id, result.status === "retry" ? result.message : undefined);
+    } catch (err) {
+      setError(errorMessage(err));
+      setBusy(false);
+    }
+  }
+
+  async function discard() {
+    await clearUnsent();
+    setUnsent(null);
+  }
+
+  return (
+    <section className="card stack today-card">
+      <p className="eyebrow">Not sent yet</p>
+      <p>
+        Your recording from {new Date(unsent.savedAt).toLocaleString(undefined, { weekday: "short", hour: "numeric", minute: "2-digit" })}{" "}
+        did not reach Kairos. It is saved on this device.
+      </p>
+      {error && <p className="error">{error}</p>}
+      <button className="btn primary" disabled={busy} onClick={() => void send(unsent)}>
+        {busy ? "Sending… this can take a minute" : "Send it now"}
+      </button>
+      <button className="link" disabled={busy} onClick={() => void discard()}>
+        Delete it
+      </button>
+    </section>
   );
 }
 
@@ -42,8 +101,12 @@ function LessonRow({ lesson, isToday, onStart }: { lesson: PathLesson; isToday: 
   );
 }
 
-export function HomeScreen({ user, path, onStartRep, onReplay, onSettings }: Props) {
+export function HomeScreen({ user, path, onStartRep, onReplay, onSettings, onOpenTake, onReload }: Props) {
   const today = path.today.lessonId ? findLesson(path, path.today.lessonId) : null;
+  const [notice, setNotice] = useState<string | null>(null);
+  const seen = seenHeldTakes();
+  const ready = path.heldTakes.filter((t) => t.status === "graded" && !seen.has(t.takeId));
+  const waiting = path.heldTakes.filter((t) => t.status === "pending");
 
   return (
     <main className="page">
@@ -68,6 +131,37 @@ export function HomeScreen({ user, path, onStartRep, onReplay, onSettings }: Pro
           <span>streak freeze</span>
         </div>
       </section>
+
+      <UnsentCard
+        userId={user.id}
+        onSent={(takeId, message) => {
+          void onReload();
+          if (takeId !== null) onOpenTake(takeId);
+          else setNotice(message ?? null);
+        }}
+      />
+      {notice && (
+        <section className="card stack">
+          <p>{notice}</p>
+          <p className="hint">That recording was not graded and does not count against you.</p>
+        </section>
+      )}
+
+      {ready.map((held) => (
+        <section className="card stack notice-card" key={held.takeId}>
+          <p className="eyebrow">Feedback ready</p>
+          <p>Your full feedback for the rep on {shortDate(held.date)} is ready.</p>
+          <button className="btn primary" onClick={() => onOpenTake(held.takeId)}>
+            See it
+          </button>
+        </section>
+      ))}
+      {waiting.length > 0 && (
+        <p className="hint">
+          Feedback on what you said in {waiting.length === 1 ? "your last rep" : `${waiting.length} reps`} is on its way. Your streak
+          already counts.
+        </p>
+      )}
 
       {today && (
         <section className="card stack today-card">

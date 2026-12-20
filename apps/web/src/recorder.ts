@@ -24,11 +24,19 @@ export function openMicrophone(): Promise<MediaStream> {
 
 /**
  * Listens to the room for 1.5 seconds before recording and returns the
- * average level in dBFS. The user stays quiet during this check.
+ * average level in dBFS, or NaN when the browser would not let it listen (the
+ * check is then skipped; the server's quality gate still catches bad audio).
+ * It measures the same processed stream that gets recorded. The user stays
+ * quiet during this check.
  */
 export async function measureNoiseDb(stream: MediaStream): Promise<number> {
   const context = new AudioContext();
   try {
+    // A context made outside a click starts suspended and hears only silence,
+    // which would pass every room as quiet. The check starts from a click or
+    // right after the prep countdown, so resuming is allowed.
+    if (context.state === "suspended") await context.resume().catch(() => undefined);
+    if (context.state !== "running") return Number.NaN;
     const analyser = context.createAnalyser();
     analyser.fftSize = 2048;
     context.createMediaStreamSource(stream).connect(analyser);

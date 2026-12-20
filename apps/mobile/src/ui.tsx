@@ -139,14 +139,24 @@ export function Field({ label, hint, ...props }: TextInputProps & { label: strin
   );
 }
 
-/** A band is always shown as its label. There is no numeric score anywhere. */
-export function BandChip({ label, band, large }: { label: string; band: Band; large?: boolean }) {
+/**
+ * A band is always shown as its label. There is no numeric score anywhere.
+ * `null`: a held grade whose content or structure feedback is still on its way.
+ */
+export function BandChip({ label, band, large }: { label: string; band: Band | null; large?: boolean }) {
   const t = useTheme();
-  const colors = t.bands[band];
+  const colors = band ? t.bands[band] : { fg: t.muted, bg: "transparent" };
   return (
-    <View style={[styles.chip, large && styles.chipLarge, { backgroundColor: colors.bg }]}>
+    <View
+      style={[
+        styles.chip,
+        large && styles.chipLarge,
+        { backgroundColor: colors.bg },
+        !band && { borderWidth: 1, borderStyle: "dashed", borderColor: t.line },
+      ]}
+    >
       <Text style={[large ? styles.chipTextLarge : styles.chipText, { color: colors.fg }]}>
-        {label}: {BAND_LABELS[band]}
+        {label}: {band ? BAND_LABELS[band] : "on its way"}
       </Text>
     </View>
   );

@@ -7,8 +7,14 @@ import { OnboardingScreen } from "./screens/Onboarding";
 import { RepScreen } from "./screens/Rep";
 import { ReplayScreen } from "./screens/Replay";
 import { SettingsScreen } from "./screens/Settings";
+import { TakeScreen } from "./screens/Take";
 
-type Screen = { name: "home" } | { name: "rep"; lessonId: number } | { name: "replay"; unitId: number } | { name: "settings" };
+type Screen =
+  | { name: "home" }
+  | { name: "rep"; lessonId: number }
+  | { name: "replay"; unitId: number }
+  | { name: "take"; takeId: number }
+  | { name: "settings" };
 
 export function App() {
   const [user, setUser] = useState<PublicUser | null>(null);
@@ -89,6 +95,7 @@ export function App() {
   if (screen.name === "rep") {
     return (
       <RepScreen
+        userId={user.id}
         path={path}
         lessonId={screen.lessonId}
         onExit={() => {
@@ -103,6 +110,18 @@ export function App() {
     return <ReplayScreen path={path} unitId={screen.unitId} onBack={() => setScreen({ name: "home" })} />;
   }
 
+  if (screen.name === "take") {
+    return (
+      <TakeScreen
+        takeId={screen.takeId}
+        onBack={() => {
+          setScreen({ name: "home" });
+          void loadPath();
+        }}
+      />
+    );
+  }
+
   return (
     <HomeScreen
       user={user}
@@ -110,6 +129,8 @@ export function App() {
       onStartRep={(lessonId) => setScreen({ name: "rep", lessonId })}
       onReplay={(unitId) => setScreen({ name: "replay", unitId })}
       onSettings={() => setScreen({ name: "settings" })}
+      onOpenTake={(takeId) => setScreen({ name: "take", takeId })}
+      onReload={loadPath}
     />
   );
 }

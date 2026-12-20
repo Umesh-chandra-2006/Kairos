@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Pressable, View } from "react-native";
-import type { CohortGroup } from "@kairos/shared";
+import { PRIVACY_SUMMARY, type CohortGroup } from "@kairos/shared";
 import { api, errorMessage } from "../api";
 import { ensureReminderPermission } from "../reminders";
 import { useSession } from "../session";
@@ -24,7 +24,9 @@ export function OnboardingView() {
   const [error, setError] = useState<string | null>(null);
 
   const hasCode = inviteCode.trim() !== "";
-  const ready = consent && (hasCode || group !== null) && TIME_PATTERN.test(reminderTime);
+  // A code given at sign-up already set the group: the question is skipped.
+  const groupSet = Boolean(user?.cohortGroup);
+  const ready = consent && (groupSet || hasCode || group !== null) && TIME_PATTERN.test(reminderTime);
 
   async function submit() {
     setBusy(true);
@@ -33,7 +35,7 @@ export function OnboardingView() {
       await ensureReminderPermission();
       const updated = await api.updateMe({
         consent: true,
-        ...(hasCode ? { inviteCode: inviteCode.trim() } : group ? { cohortGroup: group } : {}),
+        ...(groupSet ? {} : hasCode ? { inviteCode: inviteCode.trim() } : group ? { cohortGroup: group } : {}),
         reminderTime,
         timezone: deviceTimezone(),
       });
@@ -48,15 +50,16 @@ export function OnboardingView() {
   return (
     <Screen>
       <T variant="title">Welcome, {user?.name}</T>
-      <T variant="muted">Three quick things before your first rep.</T>
+      <T variant="muted">{groupSet ? "Two" : "Three"} quick things before your first rep.</T>
 
       <Card>
-        <T variant="heading">1. Recording</T>
-        <T>
-          Kairos records your spoken answer so it can be graded. Recordings are private to you. The audio is deleted after 30
-          days; the transcript and your results are kept so you can see your progress. You can delete your account and all your
-          data at any time in Settings.
-        </T>
+        <T variant="heading">1. Recording and privacy</T>
+        <T>Kairos records your spoken answer so it can be graded.</T>
+        {PRIVACY_SUMMARY.map((line) => (
+          <T key={line} variant="hint">
+            • {line}
+          </T>
+        ))}
         <Pressable
           accessibilityRole="checkbox"
           accessibilityState={{ checked: consent }}
@@ -77,10 +80,11 @@ export function OnboardingView() {
           >
             {consent && <T style={{ color: t.primaryText, fontSize: 15, lineHeight: 18 }}>✓</T>}
           </View>
-          <T style={{ flex: 1 }}>I agree to my answers being recorded and stored this way.</T>
+          <T style={{ flex: 1 }}>I agree to my answers being recorded, transcribed and graded this way.</T>
         </Pressable>
       </Card>
 
+      {!groupSet && (
       <Card>
         <T variant="heading">2. About you</T>
         <T>Do you have placement or job interviews in the next 3 months?</T>
@@ -94,9 +98,10 @@ export function OnboardingView() {
         </Row>
         <Field label="Have an invite code? (optional)" value={inviteCode} onChangeText={setInviteCode} autoCapitalize="none" maxLength={64} />
       </Card>
+      )}
 
       <Card>
-        <T variant="heading">3. Daily reminder</T>
+        <T variant="heading">{groupSet ? "2" : "3"}. Daily reminder</T>
         <T>When should we remind you to do your rep?</T>
         <Row>
           {TIME_PRESETS.map((time) => (

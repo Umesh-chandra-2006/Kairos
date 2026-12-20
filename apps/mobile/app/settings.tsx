@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { View } from "react-native";
 import { useRouter } from "expo-router";
+import { PRIVACY_SUMMARY } from "@kairos/shared";
 import { api, errorMessage } from "../src/api";
 import { ensureReminderPermission } from "../src/reminders";
 import { deviceTimezone, TIME_PATTERN, TIME_PRESETS } from "../src/screens/OnboardingView";
@@ -17,6 +18,31 @@ export default function SettingsScreen() {
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [current, setCurrent] = useState("");
+  const [next, setNext] = useState("");
+  const [repeat, setRepeat] = useState("");
+  const [passwordBusy, setPasswordBusy] = useState(false);
+  const [passwordMessage, setPasswordMessage] = useState<{ ok: boolean; text: string } | null>(null);
+
+  async function changePassword() {
+    if (next !== repeat) {
+      setPasswordMessage({ ok: false, text: "The two new passwords are different. Type the same one twice." });
+      return;
+    }
+    setPasswordBusy(true);
+    setPasswordMessage(null);
+    try {
+      await api.changePassword(current, next);
+      setCurrent("");
+      setNext("");
+      setRepeat("");
+      setPasswordMessage({ ok: true, text: "Password changed. You are signed out on your other devices." });
+    } catch (err) {
+      setPasswordMessage({ ok: false, text: errorMessage(err) });
+    } finally {
+      setPasswordBusy(false);
+    }
+  }
 
   async function saveReminder() {
     setError(null);
@@ -87,13 +113,34 @@ export default function SettingsScreen() {
       </Card>
 
       <Card>
+        <T variant="heading">Change password</T>
+        <Field label="Current password" value={current} onChangeText={setCurrent} secureTextEntry autoComplete="current-password" />
+        <Field label="New password" value={next} onChangeText={setNext} secureTextEntry autoComplete="new-password" hint="At least 8 characters" />
+        <Field label="New password again" value={repeat} onChangeText={setRepeat} secureTextEntry autoComplete="new-password" />
+        {passwordMessage && <T variant={passwordMessage.ok ? "hint" : "error"}>{passwordMessage.text}</T>}
+        <Button
+          label="Change password"
+          busy={passwordBusy}
+          disabled={current.length === 0 || next.length < 8 || repeat.length === 0}
+          onPress={() => void changePassword()}
+        />
+      </Card>
+
+      <Card>
         <T variant="heading">Your data</T>
-        <T>Recordings are private to you. Audio is deleted after 30 days; transcripts and results are kept.</T>
+        {PRIVACY_SUMMARY.map((line) => (
+          <T key={line} variant="hint">
+            • {line}
+          </T>
+        ))}
         {!confirming ? (
           <Button kind="danger" label="Delete my account" onPress={() => setConfirming(true)} />
         ) : (
           <>
-            <T>This permanently deletes your account, recordings, results, streak and XP. It cannot be undone.</T>
+            <T>
+              This permanently deletes your account, recordings, transcripts, results, streak and XP. It cannot be undone. For its
+              study, Kairos keeps only an anonymous note of which days you practised, with no name, email or answers.
+            </T>
             <Field label="Enter your password to confirm" value={password} onChangeText={setPassword} secureTextEntry autoComplete="current-password" />
             <Button
               kind="danger"

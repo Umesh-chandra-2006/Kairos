@@ -1,8 +1,65 @@
+import { useCallback, useEffect, useState } from "react";
 import { ActivityIndicator, View } from "react-native";
-import { useRouter } from "expo-router";
+import { useFocusEffect, useRouter } from "expo-router";
 import { findLesson, type PathLesson } from "@kairos/shared";
+import { deleteFile, errorMessage, submitTake } from "../api";
 import { useSession } from "../session";
+import { clearUnsent, loadUnsent, seenHeldTakes, type UnsentRecording } from "../unsent";
 import { BandChip, Button, Card, Row, Screen, T, useTheme } from "../ui";
+
+function shortDate(date: string): string {
+  return new Date(`${date}T12:00:00`).toDateString().slice(0, 10);
+}
+
+/** A recording that could not be sent earlier (kept on this phone), with a button to send it. */
+function UnsentCard({ userId, onSent }: { userId: number; onSent: (takeId: number | null, message?: string) => void }) {
+  const t = useTheme();
+  const [unsent, setUnsent] = useState<UnsentRecording | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useFocusEffect(
+    useCallback(() => {
+      void loadUnsent(userId).then(setUnsent);
+    }, [userId]),
+  );
+
+  if (!unsent) return null;
+  const recording = unsent;
+
+  async function send() {
+    setBusy(true);
+    setError(null);
+    try {
+      const result = await submitTake(recording.lessonId, recording.uri, recording.clientKey);
+      await clearUnsent();
+      setUnsent(null);
+      onSent(result.status === "retry" ? null : result.take.id, result.status === "retry" ? result.message : undefined);
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function discard() {
+    await clearUnsent();
+    await deleteFile(recording.uri);
+    setUnsent(null);
+  }
+
+  return (
+    <Card style={{ borderColor: t.primary }}>
+      <T variant="eyebrow">Not sent yet</T>
+      <T>
+        Your recording from {new Date(recording.savedAt).toLocaleString()} did not reach Kairos. It is saved on this phone.
+      </T>
+      {error && <T variant="error">{error}</T>}
+      <Button kind="primary" label={busy ? "Sending…" : "Send it now"} busy={busy} onPress={() => void send()} />
+      <Button kind="link" label="Delete it" disabled={busy} onPress={() => void discard()} />
+    </Card>
+  );
+}
 
 function Stat({ value, label }: { value: number; label: string }) {
   return (
@@ -40,6 +97,20 @@ export function HomeView() {
   const router = useRouter();
   const t = useTheme();
   const { user, path, pathError, reloadPath } = useSession();
+  const [notice, setNotice] = useState<string | null>(null);
+  const [seen, setSeen] = useState<Set<number> | null>(null);
+
+  // Re-read on every return to this screen: opening a "Feedback ready" rep marks it seen.
+  useFocusEffect(
+    useCallback(() => {
+      void seenHeldTakes().then(setSeen);
+    }, []),
+  );
+  useEffect(() => {
+    if (!notice) return;
+    const timer = setTimeout(() => setNotice(null), 15_000);
+    return () => clearTimeout(timer);
+  }, [notice]);
 
   if (!path) {
     return (
@@ -62,6 +133,9 @@ export function HomeView() {
 
   const today = path.today.lessonId ? findLesson(path, path.today.lessonId) : null;
   const startRep = (lessonId: number) => router.push({ pathname: "/rep/[lessonId]", params: { lessonId: String(lessonId) } });
+  const openTake = (takeId: number) => router.push({ pathname: "/take/[takeId]", params: { takeId: String(takeId) } });
+  const ready = seen ? path.heldTakes.filter((h) => h.status === "graded" && !seen.has(h.takeId)) : [];
+  const waiting = path.heldTakes.filter((h) => h.status === "pending");
 
   return (
     <Screen>
@@ -77,6 +151,37 @@ export function HomeView() {
         <Stat value={path.progress.xp} label="XP" />
         <Stat value={path.progress.freezesRemaining} label="streak freeze" />
       </View>
+
+      {user && (
+        <UnsentCard
+          userId={user.id}
+          onSent={(takeId, message) => {
+            void reloadPath();
+            if (takeId !== null) openTake(takeId);
+            else setNotice(message ?? null);
+          }}
+        />
+      )}
+      {notice && (
+        <Card>
+          <T>{notice}</T>
+          <T variant="hint">That recording was not graded and does not count against you.</T>
+        </Card>
+      )}
+
+      {ready.map((held) => (
+        <Card key={held.takeId} style={{ borderColor: t.bands.strong.fg }}>
+          <T variant="eyebrow">Feedback ready</T>
+          <T>Your full feedback for the rep on {shortDate(held.date)} is ready.</T>
+          <Button kind="primary" label="See it" onPress={() => openTake(held.takeId)} />
+        </Card>
+      ))}
+      {waiting.length > 0 && (
+        <T variant="hint">
+          Feedback on what you said in {waiting.length === 1 ? "your last rep" : `${waiting.length} reps`} is on its way. Your streak
+          already counts.
+        </T>
+      )}
 
       {today && (
         <Card style={{ borderColor: t.primary }}>

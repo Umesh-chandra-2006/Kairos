@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import type { CohortGroup, PublicUser } from "@kairos/shared";
+import { PRIVACY_SUMMARY, type CohortGroup, type PublicUser } from "@kairos/shared";
 import { api, errorMessage } from "../api";
 
 export function OnboardingScreen({ user, onDone }: { user: PublicUser; onDone: (user: PublicUser) => void }) {
@@ -11,7 +11,9 @@ export function OnboardingScreen({ user, onDone }: { user: PublicUser; onDone: (
   const [error, setError] = useState<string | null>(null);
 
   const hasCode = inviteCode.trim() !== "";
-  const ready = consent && (hasCode || group !== null) && reminderTime !== "";
+  // A code given at sign-up already set the group: the question is skipped.
+  const groupSet = user.cohortGroup !== null;
+  const ready = consent && (groupSet || hasCode || group !== null) && reminderTime !== "";
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -21,7 +23,7 @@ export function OnboardingScreen({ user, onDone }: { user: PublicUser; onDone: (
     try {
       const updated = await api.updateMe({
         consent: true,
-        ...(hasCode ? { inviteCode: inviteCode.trim() } : group ? { cohortGroup: group } : {}),
+        ...(groupSet ? {} : hasCode ? { inviteCode: inviteCode.trim() } : group ? { cohortGroup: group } : {}),
         reminderTime,
         timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
       });
@@ -36,22 +38,24 @@ export function OnboardingScreen({ user, onDone }: { user: PublicUser; onDone: (
   return (
     <main className="page">
       <h1>Welcome, {user.name}</h1>
-      <p className="lead">Three quick things before your first rep.</p>
+      <p className="lead">{groupSet ? "Two" : "Three"} quick things before your first rep.</p>
 
       <form className="stack" onSubmit={submit}>
         <section className="card stack">
-          <h2>1. Recording</h2>
-          <p>
-            Kairos records your spoken answer so it can be graded. Recordings are private to you. The audio is deleted after 30
-            days; the transcript and your results are kept so you can see your progress. You can delete your account and all
-            your data at any time in Settings.
-          </p>
+          <h2>1. Recording and privacy</h2>
+          <p>Kairos records your spoken answer so it can be graded.</p>
+          <ul className="privacy">
+            {PRIVACY_SUMMARY.map((line) => (
+              <li key={line}>{line}</li>
+            ))}
+          </ul>
           <label className="check">
             <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} />
-            <span>I agree to my answers being recorded and stored this way.</span>
+            <span>I agree to my answers being recorded, transcribed and graded this way.</span>
           </label>
         </section>
 
+        {!groupSet && (
         <section className="card stack">
           <h2>2. About you</h2>
           <p>Do you have placement or job interviews in the next 3 months?</p>
@@ -68,9 +72,10 @@ export function OnboardingScreen({ user, onDone }: { user: PublicUser; onDone: (
             <input value={inviteCode} onChange={(e) => setInviteCode(e.target.value)} maxLength={64} autoCapitalize="none" />
           </label>
         </section>
+        )}
 
         <section className="card stack">
-          <h2>3. Daily reminder</h2>
+          <h2>{groupSet ? "2" : "3"}. Daily reminder</h2>
           <label>
             When should we remind you to do your rep?
             <input type="time" value={reminderTime} onChange={(e) => setReminderTime(e.target.value)} required />

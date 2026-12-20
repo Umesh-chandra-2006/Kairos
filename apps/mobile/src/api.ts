@@ -58,15 +58,18 @@ function errorFromBody(status: number, body: string): ApiError {
   }
 }
 
-/** Uploads the recorded file as the raw request body, straight from disk. */
-export async function submitTake(lessonId: number, fileUri: string): Promise<SubmitTakeResult> {
+/**
+ * Uploads the recorded file as the raw request body, straight from disk.
+ * `clientKey` identifies the recording: sending it again returns the first result, never a second rep.
+ */
+export async function submitTake(lessonId: number, fileUri: string, clientKey: string): Promise<SubmitTakeResult> {
   const res = await api
     .withAuth(
       (authorization) =>
         FileSystem.uploadAsync(`${baseUrl}/api/takes?lessonId=${lessonId}`, fileUri, {
           httpMethod: "POST",
           uploadType: FileSystem.FileSystemUploadType.BINARY_CONTENT,
-          headers: { Authorization: authorization, "Content-Type": "audio/mp4" },
+          headers: { Authorization: authorization, "Content-Type": "audio/mp4", "Idempotency-Key": clientKey },
         }),
       (r) => r.status === 401,
     )
@@ -91,4 +94,17 @@ export async function downloadTakeAudio(takeId: number): Promise<string> {
     throw new ApiError(res.status, "not_found", "This recording is not available");
   }
   return res.uri;
+}
+
+/** Deletes a recording file that is no longer needed. Never throws. */
+export async function deleteFile(uri: string | null | undefined): Promise<void> {
+  if (uri) await FileSystem.deleteAsync(uri, { idempotent: true }).catch(() => undefined);
+}
+
+/** Replay downloads are only needed while the replay screen is open: remove them all. */
+export async function clearAudioCache(): Promise<void> {
+  const dir = FileSystem.cacheDirectory;
+  if (!dir) return;
+  const names = await FileSystem.readDirectoryAsync(dir).catch(() => [] as string[]);
+  await Promise.all(names.filter((name) => /^take-\d+\.m4a$/.test(name)).map((name) => deleteFile(`${dir}${name}`)));
 }

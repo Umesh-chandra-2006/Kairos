@@ -3,7 +3,7 @@ import { ActivityIndicator, View } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { setAudioModeAsync, useAudioPlayer, useAudioPlayerStatus } from "expo-audio";
 import { deliveryFacts, formatClock, type ReplayView, type TakeView } from "@kairos/shared";
-import { api, downloadTakeAudio, errorMessage } from "../../src/api";
+import { api, clearAudioCache, downloadTakeAudio, errorMessage } from "../../src/api";
 import { useSession } from "../../src/session";
 import { BandChip, Button, Card, Row, Screen, T } from "../../src/ui";
 
@@ -91,6 +91,10 @@ export default function ReplayScreen() {
   useEffect(() => {
     void setAudioModeAsync({ allowsRecording: false, playsInSilentMode: true });
     api.replay(unitId).then(setReplay, (err) => setError(errorMessage(err)));
+    // The downloaded recordings are only for this screen.
+    return () => {
+      void clearAudioCache();
+    };
   }, [unitId]);
 
   return (
