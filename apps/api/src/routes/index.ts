@@ -22,6 +22,7 @@ const registerSchema = z.object({
   password: z.string().min(8, "Password must be at least 8 characters").max(200),
   name: z.string().trim().min(1).max(120),
   inviteCode: z.string().trim().max(64).optional(),
+  adult: z.literal(true, { message: "Kairos is only for people aged 18 and over. Tick the box to confirm." }),
 });
 const changePasswordSchema = z.object({
   currentPassword: z.string().min(1).max(200),
@@ -34,6 +35,7 @@ const refreshSchema = z.object({ refreshToken: z.string().min(10).max(400) });
 
 const onboardingSchema = z.object({
   consent: z.literal(true).optional(),
+  graderReview: z.boolean().optional(),
   inviteCode: z.string().trim().max(64).optional(),
   cohortGroup: z.enum(COHORT_GROUPS).optional(),
   reminderTime: z

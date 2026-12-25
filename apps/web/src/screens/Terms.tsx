@@ -17,14 +17,15 @@ export function TermsScreen() {
       </header>
       <h1>Terms of Service</h1>
       <p className="hint">
-        Last updated: <Decide>date you publish this</Decide>
+        Last updated: <Decide>the day the first invite goes out</Decide>
       </p>
       <p className="lead">Kairos is a small, free pilot. By creating an account you agree to these terms.</p>
 
       <section className="card stack">
         <h2>Who runs Kairos</h2>
         <p>
-          Kairos is run by <Decide>your full legal name or company, and city</Decide>. In these terms, &quot;we&quot; means them.
+          Kairos is run by Umesh Chandra Tirumani, an individual in Hyderabad, India. There is no company behind it. In these terms,
+          &quot;we&quot; means them.
         </p>
       </section>
 
@@ -41,7 +42,7 @@ export function TermsScreen() {
         <h2>Who can use it</h2>
         <ul className="privacy">
           <li>
-            You must be 18 or over <Decide>keep 18, or allow younger students with a parent&apos;s consent</Decide>.
+            You must be 18 or over, and confirm it when you sign up.
           </li>
           <li>You need an invite. Please do not pass your code on without asking us.</li>
           <li>Keep your password to yourself, and give an email address that is really yours.</li>
@@ -85,7 +86,7 @@ export function TermsScreen() {
           liable for losses from using it. Nothing here takes away rights the law gives you.
         </p>
         <p>
-          The law of <Decide>India, and which city&apos;s courts</Decide> applies.
+          The law of India applies, and disputes go to the courts of Hyderabad.
         </p>
       </section>
 

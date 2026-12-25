@@ -47,6 +47,8 @@ export interface PublicUser {
   reminderTime: string | null;
   timezone: string;
   consentAt: string | null;
+  /** The user lets the pilot team read their answers to check the grader. */
+  graderReview: boolean;
   /** True once consent, cohort group and reminder time are all set. */
   onboarded: boolean;
 }
@@ -67,6 +69,7 @@ export function toPublicUser(user: User): PublicUser {
     reminderTime: user.reminderTime,
     timezone: user.timezone,
     consentAt: user.consentAt ? user.consentAt.toISOString() : null,
+    graderReview: user.graderReviewAt !== null,
     onboarded: Boolean(user.consentAt && user.cohortGroup && user.reminderTime),
   };
 }
@@ -93,7 +96,7 @@ export const authService = {
    */
   async register(
     db: DB,
-    input: { email: string; password: string; name: string; inviteCode?: string },
+    input: { email: string; password: string; name: string; inviteCode?: string; adult: true },
   ): Promise<AuthResult> {
     const email = normalizeEmail(input.email);
     let cohortGroup: CohortGroup | null = null;
@@ -110,7 +113,7 @@ export const authService = {
     const passwordHash = await hashPassword(input.password);
     const [inserted] = await db
       .insert(users)
-      .values({ email, passwordHash, name: input.name.trim(), cohortGroup })
+      .values({ email, passwordHash, name: input.name.trim(), cohortGroup, adultConfirmedAt: new Date() })
       .$returningId();
     const [user] = await db.select().from(users).where(eq(users.id, inserted!.id));
     return issueTokens(db, user!);

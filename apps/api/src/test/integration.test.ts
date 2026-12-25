@@ -59,7 +59,7 @@ describe.skipIf(!ready)("API with database", () => {
   let unitIds: number[] = [];
 
   async function register(email = "asha@example.com") {
-    const res = await request(app).post("/api/auth/register").send({ email, password: "correct-horse", name: "Asha" });
+    const res = await request(app).post("/api/auth/register").send({ email, password: "correct-horse", name: "Asha", adult: true });
     expect(res.status).toBe(201);
     return { token: res.body.accessToken as string, refreshToken: res.body.refreshToken as string, id: res.body.user.id as number };
   }
@@ -118,7 +118,7 @@ describe.skipIf(!ready)("API with database", () => {
 
   it("registers, logs in, rotates refresh tokens and logs out", async () => {
     const first = await register();
-    const dup = await request(app).post("/api/auth/register").send({ email: "ASHA@example.com", password: "correct-horse", name: "A" });
+    const dup = await request(app).post("/api/auth/register").send({ email: "ASHA@example.com", password: "correct-horse", name: "A", adult: true });
     expect(dup.status).toBe(409);
 
     const badLogin = await request(app).post("/api/auth/login").send({ email: "asha@example.com", password: "wrong-password" });
@@ -176,6 +176,26 @@ describe.skipIf(!ready)("API with database", () => {
     expect(all[0].status).toBe("available");
     expect(res.body.today).toMatchObject({ lessonId: lessonIds[0], repDone: false });
     expect(res.body.progress).toEqual({ xp: 0, streak: 0, longestStreak: 0, freezesRemaining: 1 });
+  });
+
+  it("needs the 18-or-over confirmation, and keeps reading answers a separate, optional choice", async () => {
+    const refused = await request(app)
+      .post("/api/auth/register")
+      .send({ email: "young@example.com", password: "correct-horse", name: "Y" });
+    expect(refused.status).toBe(400);
+    expect(JSON.stringify(refused.body)).toContain("18 and over");
+
+    const { token, id } = await register();
+    const row = async () => (await getDb().select().from(users).where(eq(users.id, id)))[0]!;
+    expect((await row()).adultConfirmedAt).not.toBeNull();
+    // Agreeing to be recorded does not agree to being read.
+    expect(await onboard(token)).toMatchObject({ onboarded: true, graderReview: false });
+
+    const set = (graderReview: boolean) => request(app).patch("/api/me").set("Authorization", `Bearer ${token}`).send({ graderReview });
+    expect((await set(true)).body.user.graderReview).toBe(true);
+    expect((await row()).graderReviewAt).not.toBeNull();
+    expect((await set(false)).body.user.graderReview).toBe(false);
+    expect((await row()).graderReviewAt).toBeNull();
   });
 
   it("refuses to record before consent", async () => {
@@ -413,7 +433,7 @@ describe.skipIf(!ready)("API with database", () => {
   it("rejects an unknown invite code at sign-up", async () => {
     const res = await request(app)
       .post("/api/auth/register")
-      .send({ email: "x@example.com", password: "correct-horse", name: "X", inviteCode: "NOPE" });
+      .send({ email: "x@example.com", password: "correct-horse", name: "X", inviteCode: "NOPE", adult: true });
     expect(res.status).toBe(400);
   });
 

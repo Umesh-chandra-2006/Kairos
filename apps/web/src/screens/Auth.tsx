@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
-import type { AppConfig, PublicUser } from "@kairos/shared";
+import { ADULT_LABEL, type AppConfig, type PublicUser } from "@kairos/shared";
 import { api, errorMessage } from "../api";
 
 export function AuthScreen({ onSignedIn }: { onSignedIn: (user: PublicUser) => void }) {
@@ -9,6 +9,7 @@ export function AuthScreen({ onSignedIn }: { onSignedIn: (user: PublicUser) => v
   const [password, setPassword] = useState("");
   const [inviteCode, setInviteCode] = useState(() => new URLSearchParams(window.location.search).get("invite") ?? "");
   const [config, setConfig] = useState<AppConfig | null>(null);
+  const [adult, setAdult] = useState(false);
   const [forgot, setForgot] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -26,7 +27,7 @@ export function AuthScreen({ onSignedIn }: { onSignedIn: (user: PublicUser) => v
       const code = inviteCode.trim();
       const result =
         mode === "register"
-          ? await api.register({ name, email, password, ...(code ? { inviteCode: code } : {}) })
+          ? await api.register({ name, email, password, adult: true, ...(code ? { inviteCode: code } : {}) })
           : await api.login({ email, password });
       onSignedIn(result.user);
     } catch (err) {
@@ -80,9 +81,17 @@ export function AuthScreen({ onSignedIn }: { onSignedIn: (user: PublicUser) => v
           </label>
         )}
         {mode === "register" && (
-          <p className="hint">
-            By creating an account you confirm you are 18 or over and agree to the <a href="/terms" target="_blank" rel="noreferrer">terms of service</a>.
-          </p>
+          <>
+            <label className="check">
+              <input type="checkbox" checked={adult} onChange={(e) => setAdult(e.target.checked)} required />
+              <span>{ADULT_LABEL}</span>
+            </label>
+            <p className="hint">
+              <a href="/terms" target="_blank" rel="noreferrer">
+                Read the terms of service
+              </a>
+            </p>
+          </>
         )}
         {error && <p className="error">{error}</p>}
         <button className="btn primary" disabled={busy}>

@@ -1,9 +1,10 @@
 import { useState, type FormEvent } from "react";
-import { PRIVACY_SUMMARY, type CohortGroup, type PublicUser } from "@kairos/shared";
+import { GRADER_REVIEW_LABEL, PRIVACY_SUMMARY, type CohortGroup, type PublicUser } from "@kairos/shared";
 import { api, errorMessage } from "../api";
 
 export function OnboardingScreen({ user, onDone }: { user: PublicUser; onDone: (user: PublicUser) => void }) {
   const [consent, setConsent] = useState(Boolean(user.consentAt));
+  const [graderReview, setGraderReview] = useState(user.graderReview);
   const [inviteCode, setInviteCode] = useState("");
   const [group, setGroup] = useState<CohortGroup | null>(user.cohortGroup);
   const [reminderTime, setReminderTime] = useState(user.reminderTime ?? "19:00");
@@ -23,6 +24,7 @@ export function OnboardingScreen({ user, onDone }: { user: PublicUser; onDone: (
     try {
       const updated = await api.updateMe({
         consent: true,
+        graderReview,
         ...(groupSet ? {} : hasCode ? { inviteCode: inviteCode.trim() } : group ? { cohortGroup: group } : {}),
         reminderTime,
         timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
@@ -55,6 +57,10 @@ export function OnboardingScreen({ user, onDone }: { user: PublicUser; onDone: (
           <label className="check">
             <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} />
             <span>I agree to my answers being recorded, transcribed and graded this way.</span>
+          </label>
+          <label className="check">
+            <input type="checkbox" checked={graderReview} onChange={(e) => setGraderReview(e.target.checked)} />
+            <span>{GRADER_REVIEW_LABEL}</span>
           </label>
         </section>
 

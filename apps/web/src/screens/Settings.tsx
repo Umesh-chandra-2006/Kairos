@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import { PRIVACY_SUMMARY, type PublicUser } from "@kairos/shared";
+import { GRADER_REVIEW_LABEL, PRIVACY_SUMMARY, type PublicUser } from "@kairos/shared";
 import { api, errorMessage } from "../api";
 
 interface Props {
@@ -48,6 +48,18 @@ export function SettingsScreen({ user, onUser, onBack, onSignedOut }: Props) {
       setPasswordMessage({ ok: true, text: "Password changed. You are signed out on your other devices." });
     } catch (err) {
       setPasswordMessage({ ok: false, text: errorMessage(err) });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function setGraderReview(graderReview: boolean) {
+    setBusy(true);
+    setError(null);
+    try {
+      onUser(await api.updateMe({ graderReview }));
+    } catch (err) {
+      setError(errorMessage(err));
     } finally {
       setBusy(false);
     }
@@ -141,6 +153,10 @@ export function SettingsScreen({ user, onUser, onBack, onSignedOut }: Props) {
         <a className="link" href="/privacy" target="_blank" rel="noreferrer">
           Full privacy notice
         </a>
+        <label className="check">
+          <input type="checkbox" checked={user.graderReview} disabled={busy} onChange={(e) => void setGraderReview(e.target.checked)} />
+          <span>{GRADER_REVIEW_LABEL}</span>
+        </label>
         {!confirming ? (
           <button className="btn danger" onClick={() => setConfirming(true)}>
             Delete my account

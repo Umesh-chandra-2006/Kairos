@@ -56,6 +56,10 @@ export const users = mysqlTable(
     timezone: varchar("timezone", { length: 64 }).default("Asia/Kolkata").notNull(),
     /** When the user accepted audio recording and 30-day storage. */
     consentAt: timestamp("consentAt"),
+    /** When the user confirmed, at sign-up, that they are 18 or over. */
+    adultConfirmedAt: timestamp("adultConfirmedAt"),
+    /** Optional: when the user let the pilot team read the text of their answers to check the grader. Null = no. */
+    graderReviewAt: timestamp("graderReviewAt"),
     /** Test and team accounts are left out of the kill-gate metrics. */
     excludeFromMetrics: boolean("excludeFromMetrics").default(false).notNull(),
     createdAt: timestamp("createdAt").defaultNow().notNull(),

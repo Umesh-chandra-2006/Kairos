@@ -15,6 +15,13 @@
       "when": 1797754847556,
       "tag": "0001_launch_hardening",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "5",
+      "when": 1798222865955,
+      "tag": "0002_pilot_consents",
+      "breakpoints": true
     }
   ]
 }

@@ -1,12 +1,12 @@
 import { useState } from "react";
 import { Linking, View } from "react-native";
 import { useRouter } from "expo-router";
-import { PRIVACY_SUMMARY } from "@kairos/shared";
+import { GRADER_REVIEW_LABEL, PRIVACY_SUMMARY } from "@kairos/shared";
 import { api, errorMessage, PRIVACY_URL } from "../src/api";
 import { ensureReminderPermission } from "../src/reminders";
 import { deviceTimezone, TIME_PATTERN, TIME_PRESETS } from "../src/screens/OnboardingView";
 import { useSession } from "../src/session";
-import { Button, Card, Field, Row, Screen, T } from "../src/ui";
+import { Button, Card, Check, Field, Row, Screen, T } from "../src/ui";
 
 export default function SettingsScreen() {
   const router = useRouter();
@@ -52,6 +52,18 @@ export default function SettingsScreen() {
       setSaved(true);
     } catch (err) {
       setError(errorMessage(err));
+    }
+  }
+
+  async function setGraderReview(graderReview: boolean) {
+    setBusy(true);
+    setError(null);
+    try {
+      setUser(await api.updateMe({ graderReview }));
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setBusy(false);
     }
   }
 
@@ -134,6 +146,7 @@ export default function SettingsScreen() {
           </T>
         ))}
         <Button kind="link" label="Full privacy notice" onPress={() => void Linking.openURL(PRIVACY_URL)} />
+        <Check checked={Boolean(user?.graderReview)} disabled={busy} onChange={(on) => void setGraderReview(on)} label={GRADER_REVIEW_LABEL} />
         {!confirming ? (
           <Button kind="danger" label="Delete my account" onPress={() => setConfirming(true)} />
         ) : (

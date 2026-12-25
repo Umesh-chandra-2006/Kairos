@@ -10,6 +10,8 @@ import { toPublicUser, type PublicUser } from "./auth.service";
 export interface OnboardingInput {
   /** Must be true the first time: consent to record audio and store it for 30 days. */
   consent?: boolean;
+  /** Optional and separate: lets the pilot team read answers to check the grader. False takes it back. */
+  graderReview?: boolean;
   /** Invite code that maps to a cohort group. Wins over `cohortGroup`. */
   inviteCode?: string;
   /** Answer to the one onboarding question, used when there is no invite code. */
@@ -45,6 +47,8 @@ export const userService = {
     const patch: Partial<typeof users.$inferInsert> = {};
 
     if (input.consent === true && !user.consentAt) patch.consentAt = new Date();
+    if (input.graderReview === true && !user.graderReviewAt) patch.graderReviewAt = new Date();
+    if (input.graderReview === false) patch.graderReviewAt = null;
 
     // The cohort group is fixed once set (by invite code or by the onboarding
     // question), so the Phase 0 groups stay clean. A later code is checked but never moves anyone.

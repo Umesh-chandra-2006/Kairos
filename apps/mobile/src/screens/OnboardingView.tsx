@@ -1,10 +1,10 @@
 import { useState } from "react";
-import { Linking, Pressable, View } from "react-native";
-import { PRIVACY_SUMMARY, type CohortGroup } from "@kairos/shared";
+import { Linking, View } from "react-native";
+import { GRADER_REVIEW_LABEL, PRIVACY_SUMMARY, type CohortGroup } from "@kairos/shared";
 import { api, errorMessage, PRIVACY_URL } from "../api";
 import { ensureReminderPermission } from "../reminders";
 import { useSession } from "../session";
-import { Button, Card, Field, Row, Screen, T, useTheme } from "../ui";
+import { Button, Card, Check, Field, Row, Screen, T } from "../ui";
 
 export const TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/;
 export const TIME_PRESETS = ["07:30", "13:00", "19:00", "21:30"];
@@ -15,8 +15,8 @@ export function deviceTimezone(): string {
 
 export function OnboardingView() {
   const { user, setUser } = useSession();
-  const t = useTheme();
   const [consent, setConsent] = useState(Boolean(user?.consentAt));
+  const [graderReview, setGraderReview] = useState(Boolean(user?.graderReview));
   const [inviteCode, setInviteCode] = useState("");
   const [group, setGroup] = useState<CohortGroup | null>(user?.cohortGroup ?? null);
   const [reminderTime, setReminderTime] = useState(user?.reminderTime ?? "19:00");
@@ -35,6 +35,7 @@ export function OnboardingView() {
       await ensureReminderPermission();
       const updated = await api.updateMe({
         consent: true,
+        graderReview,
         ...(groupSet ? {} : hasCode ? { inviteCode: inviteCode.trim() } : group ? { cohortGroup: group } : {}),
         reminderTime,
         timezone: deviceTimezone(),
@@ -61,28 +62,8 @@ export function OnboardingView() {
           </T>
         ))}
         <Button kind="link" label="Read the full privacy notice" onPress={() => void Linking.openURL(PRIVACY_URL)} />
-        <Pressable
-          accessibilityRole="checkbox"
-          accessibilityState={{ checked: consent }}
-          onPress={() => setConsent(!consent)}
-          style={{ flexDirection: "row", gap: 10, alignItems: "flex-start", minHeight: 44 }}
-        >
-          <View
-            style={{
-              width: 24,
-              height: 24,
-              borderRadius: 6,
-              borderWidth: 2,
-              borderColor: consent ? t.primary : t.muted,
-              backgroundColor: consent ? t.primary : "transparent",
-              alignItems: "center",
-              justifyContent: "center",
-            }}
-          >
-            {consent && <T style={{ color: t.primaryText, fontSize: 15, lineHeight: 18 }}>✓</T>}
-          </View>
-          <T style={{ flex: 1 }}>I agree to my answers being recorded, transcribed and graded this way.</T>
-        </Pressable>
+        <Check checked={consent} onChange={setConsent} label="I agree to my answers being recorded, transcribed and graded this way." />
+        <Check checked={graderReview} onChange={setGraderReview} label={GRADER_REVIEW_LABEL} />
       </Card>
 
       {!groupSet && (

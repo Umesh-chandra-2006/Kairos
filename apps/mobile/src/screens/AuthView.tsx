@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react";
 import { Linking } from "react-native";
-import type { AppConfig } from "@kairos/shared";
+import { ADULT_LABEL, type AppConfig } from "@kairos/shared";
 import { api, errorMessage, PRIVACY_URL, serverAddressMissing, TERMS_URL } from "../api";
 import { useSession } from "../session";
-import { Button, Card, Field, Screen, T } from "../ui";
+import { Button, Card, Check, Field, Screen, T } from "../ui";
 
 export function AuthView() {
   const { setUser } = useSession();
@@ -13,6 +13,7 @@ export function AuthView() {
   const [password, setPassword] = useState("");
   const [inviteCode, setInviteCode] = useState("");
   const [config, setConfig] = useState<AppConfig | null>(null);
+  const [adult, setAdult] = useState(false);
   const [forgot, setForgot] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -25,7 +26,7 @@ export function AuthView() {
 
   const valid =
     email.trim().includes("@") &&
-    (mode === "login" ? password.length > 0 : password.length >= 8 && name.trim().length > 0 && (!inviteOnly || code !== ""));
+    (mode === "login" ? password.length > 0 : password.length >= 8 && name.trim().length > 0 && adult && (!inviteOnly || code !== ""));
 
   async function submit() {
     setBusy(true);
@@ -33,7 +34,7 @@ export function AuthView() {
     try {
       const result =
         mode === "register"
-          ? await api.register({ name: name.trim(), email: email.trim(), password, ...(code ? { inviteCode: code } : {}) })
+          ? await api.register({ name: name.trim(), email: email.trim(), password, adult: true, ...(code ? { inviteCode: code } : {}) })
           : await api.login({ email: email.trim(), password });
       setUser(result.user);
     } catch (err) {
@@ -84,7 +85,7 @@ export function AuthView() {
           />
         )}
         {mode === "register" && (
-          <T variant="hint">By creating an account you confirm you are 18 or over and agree to the terms of service (link below).</T>
+          <Check checked={adult} onChange={setAdult} label={ADULT_LABEL} />
         )}
         {error && <T variant="error">{error}</T>}
         <Button

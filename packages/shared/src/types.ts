@@ -21,6 +21,7 @@ export interface PublicUser {
   reminderTime: string | null;
   timezone: string;
   consentAt: string | null;
+  graderReview: boolean;
   onboarded: boolean;
 }
 
@@ -118,6 +119,11 @@ export interface ReplayView {
 export type SurveyAnswer = "agree" | "neutral" | "disagree";
 
 /** What the apps tell people about where their data goes (consent screen, settings, privacy page). */
+/** The two boxes about age and reading answers, worded once for both apps. */
+export const ADULT_LABEL = "I am 18 or over, and I agree to the terms of service.";
+export const GRADER_REVIEW_LABEL =
+  "Optional: the person who runs Kairos may read the text of my answers, only to check that the grading is fair. Kairos works the same if I leave this empty.";
+
 export const PRIVACY_SUMMARY = [
   "Your voice recording is sent to the Kairos server and stored there. In the app, only you can play it. It is deleted after 30 days.",
   "The recording is turned into text on that same server. It is not sent to any AI company.",
@@ -127,6 +133,7 @@ export const PRIVACY_SUMMARY = [
 
 export interface OnboardingInput {
   consent?: true;
+  graderReview?: boolean;
   inviteCode?: string;
   cohortGroup?: CohortGroup;
   reminderTime?: string;

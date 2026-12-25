@@ -16,17 +16,19 @@ Optional but useful before step 4: record the speech-to-text samples described i
 `D:\Kairos-stt-samples\HOW-TO-RECORD.txt` and type out take 1 in `take1.txt` there. They show
 whether a bigger speech-to-text model is worth its slower speed on Indian-accented answers.
 
-## Decide before inviting anyone
+## Before inviting anyone
 
-Each of these shows highlighted as "[To decide: ...]" on `/terms` or `/privacy` until it is settled:
+**No invite goes out while anything on `/terms` or `/privacy` still shows "[To decide: ...]".** Three are left:
 
-1. Who runs Kairos: full legal name or company, and city
-2. Minimum age: 18, or younger with a parent's consent
-3. Hosting company and region
-4. Contact address (also `SUPPORT_CONTACT` in `deploy/.env`)
-5. Whether you will read any answers to check the grader
-6. Deleting one recording: by hand when asked, or build a button
-7. Governing law and courts, and the date of the terms
+1. Hosting company and region (`Privacy.tsx`)
+2. Contact email (`Terms.tsx`, and `SUPPORT_CONTACT` in `deploy/.env`, which fills in `Privacy.tsx`)
+3. Date of the terms: the day of the first invite (`Terms.tsx`)
+
+Decided on 2026-12-25: run by Umesh Chandra Tirumani, an individual, Hyderabad; 18 and over, confirmed at sign-up;
+Hyderabad courts; answers are read only to check the grader, and only for users with `graderReviewAt` set.
+
+One recording is deleted by hand within 7 days of an email, for the first 5 testers. **Build a delete button before
+inviting the 100.**
 
 Both texts were written by Claude from what the code does. They are not legal advice: have someone who knows
 India's data protection law read them.

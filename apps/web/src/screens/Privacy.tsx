@@ -55,7 +55,7 @@ export function PrivacyScreen({ onBack }: { onBack?: () => void }) {
           </li>
           <li>
             <strong>How to delete them sooner:</strong> Settings, Delete my account removes every recording straight away. There is
-            no button yet to delete just one: ask us and we will do it <Decide>agree to do this by hand, or have it built</Decide>.
+            no button yet to delete just one: email us and we will delete it within 7 days.
           </li>
         </ul>
       </section>
@@ -82,8 +82,9 @@ export function PrivacyScreen({ onBack }: { onBack?: () => void }) {
             models, so do not say anything private in a rep.
           </li>
           <li>
-            The people running the pilot look only at counts (for example, how many people practised on day 7), not at your answers,
-            unless you ask them for help <Decide>keep this promise, or say you will read some answers to check the grader</Decide>.
+            Umesh Chandra Tirumani, who runs Kairos, looks at counts (for example, how many people practised on day 7). They read the
+            text of your answers only to check that the grading is fair, and only if you ticked the optional box for it. You can
+            untick it in Settings at any time.
           </li>
         </ul>
       </section>
@@ -115,7 +116,7 @@ export function PrivacyScreen({ onBack }: { onBack?: () => void }) {
           <li>You can stop at any time, change your password in Settings, and delete your account and data there.</li>
           <li>
             For a copy of your data, a correction or any question:{" "}
-            {config?.supportContact ? <strong>{config.supportContact}</strong> : <Decide>set SUPPORT_CONTACT on the server</Decide>}.
+            {config?.supportContact ? <strong>{config.supportContact}</strong> : <Decide>a contact email</Decide>}.
           </li>
         </ul>
       </section>

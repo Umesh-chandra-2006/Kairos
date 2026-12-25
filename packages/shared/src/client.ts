@@ -174,7 +174,7 @@ export function createApiClient(options: ApiClientOptions) {
     config(): Promise<AppConfig> {
       return publicGet<AppConfig>("/api/config");
     },
-    async register(input: { email: string; password: string; name: string; inviteCode?: string }): Promise<AuthResult> {
+    async register(input: { email: string; password: string; name: string; inviteCode?: string; adult: true }): Promise<AuthResult> {
       return saveAuth(await publicJson<AuthResult>("/api/auth/register", input));
     },
     async login(input: { email: string; password: string }): Promise<AuthResult> {

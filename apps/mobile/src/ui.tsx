@@ -193,3 +193,33 @@ export const styles = StyleSheet.create({
   chipText: { fontSize: 13, fontWeight: "600" },
   chipTextLarge: { fontSize: 15, fontWeight: "600" },
 });
+
+/** A checkbox with its label; the whole row can be tapped. */
+export function Check({ checked, onChange, label, disabled }: { checked: boolean; onChange: (checked: boolean) => void; label: string; disabled?: boolean }) {
+  const t = useTheme();
+  return (
+    <Pressable
+      accessibilityRole="checkbox"
+      accessibilityState={{ checked, disabled }}
+      disabled={disabled}
+      onPress={() => onChange(!checked)}
+      style={{ flexDirection: "row", gap: 10, alignItems: "flex-start", minHeight: 44 }}
+    >
+      <View
+        style={{
+          width: 24,
+          height: 24,
+          borderRadius: 6,
+          borderWidth: 2,
+          borderColor: checked ? t.primary : t.muted,
+          backgroundColor: checked ? t.primary : "transparent",
+          alignItems: "center",
+          justifyContent: "center",
+        }}
+      >
+        {checked && <T style={{ color: t.primaryText, fontSize: 15, lineHeight: 18 }}>✓</T>}
+      </View>
+      <T style={{ flex: 1 }}>{label}</T>
+    </Pressable>
+  );
+}
