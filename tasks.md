@@ -1,7 +1,13 @@
 ## Now
 D:\Kairos is the only Kairos codebase (user decision, 2026-12-25). Work is on branch one-kairos (from word-for-word); master is unchanged until the user says to merge. Nothing is pushed.
 - [ ] Group A fixes done 2026-12-25 on one-kairos (1 logs, 3 app closed while grading, 2 server restart during sign-in renewal, 9 recordings left on the device); to be seen working on the phone
-- [ ] Phone test: build the Android app, install, one full 90-second rep; then close the app while grading, turn the internet off mid-rep, and a rep with a few ums
+- [ ] Phone test (vivo V2047, Android 14). App built, NOT installed yet. One check at a time, waiting for the user after each; write problems down, fix nothing until all five are done:
+  1. Sign up, 18+ box ticked, optional reading box off
+  2. One full 90-second rep with 3 or 4 deliberate ums: show transcript, um count, grade, how long the user waited
+  3. Close the app during grading, reopen: the rep is still there and counts once
+  4. Internet off mid-rep, finish, internet back on: the recording sends and counts once
+  5. Sign out: no recording left on the phone
+  Then show the problem list and start Group B only after the user's yes
 - [ ] Group B fixes, after the phone test, in this order: 4 (stuck "waiting"), 5 (late rep counts for its own day, up to 3 days, no future times, one rep a day for streak and weekly number), 8 (failed word timing: pace and pauses "not measured"), 6 (one Hindi word), 7 (offline start), then what the phone test finds
 - [ ] After Group B: all tests, then the Docker setup once from start to finish (ask the user before starting Docker)
 - [ ] Terms and privacy: hosting, contact email and date still open; no invites before they are filled in (LAUNCH.md)
