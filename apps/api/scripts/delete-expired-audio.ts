@@ -4,6 +4,7 @@
 import "@kairos/config";
 import { closeDb, getDb } from "@kairos/db/client";
 import { deleteExpiredAudio } from "../src/services/audioRetention";
+import { logger } from "../src/lib/logger";
 
 async function main(): Promise<void> {
   try {
@@ -15,6 +16,6 @@ async function main(): Promise<void> {
 }
 
 main().catch((err) => {
-  console.error(err);
+  logger.error({ err }, "Deleting old audio failed");
   process.exit(1);
 });

@@ -20,6 +20,7 @@ import { median } from "../src/services/metrics";
 import { authService } from "../src/services/auth.service";
 import { chainTargets } from "../src/services/llm";
 import { MAX_HELD_ATTEMPTS } from "../src/services/take.service";
+import { logger } from "../src/lib/logger";
 
 const db = getDb();
 
@@ -211,6 +212,8 @@ async function main(): Promise<void> {
 }
 
 main().catch((err) => {
-  console.error(err instanceof Error ? err.message : err);
+  // A database error carries the row in its message; the logger leaves that out.
+  if (err instanceof Error && "query" in err) logger.error({ err }, "Admin command failed");
+  else console.error(err instanceof Error ? err.message : err);
   process.exit(1);
 });

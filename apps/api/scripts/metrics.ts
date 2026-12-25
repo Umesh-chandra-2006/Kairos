@@ -2,6 +2,7 @@
 // Usage: pnpm --filter @kairos/api metrics             kill-gate report (pass / fail / not yet)
 //        pnpm --filter @kairos/api metrics -- --csv    per-group table as CSV, for a spreadsheet
 // In the server container: node apps/api/dist/metrics.cjs [--csv]
+import { logger } from "../src/lib/logger";
 import "@kairos/config";
 import { eq, inArray } from "drizzle-orm";
 import { closeDb, getDb } from "@kairos/db/client";
@@ -76,6 +77,6 @@ async function main(): Promise<void> {
 }
 
 main().catch((err) => {
-  console.error(err);
+  logger.error({ err }, "Metrics report failed");
   process.exit(1);
 });
