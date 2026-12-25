@@ -10,7 +10,7 @@ import { Button, Card, Field, Row, Screen, T } from "../src/ui";
 
 export default function SettingsScreen() {
   const router = useRouter();
-  const { user, setUser, signOut } = useSession();
+  const { user, setUser, signOut, deleteAccount } = useSession();
   const [reminderTime, setReminderTime] = useState(user?.reminderTime ?? "19:00");
   const [saved, setSaved] = useState(false);
   const [notificationsOff, setNotificationsOff] = useState(false);
@@ -150,8 +150,7 @@ export default function SettingsScreen() {
               disabled={password.length === 0}
               onPress={() =>
                 void leave(async () => {
-                  await api.deleteAccount(password);
-                  setUser(null);
+                  await deleteAccount(password);
                 })
               }
             />

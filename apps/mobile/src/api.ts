@@ -1,6 +1,7 @@
 import * as SecureStore from "expo-secure-store";
 import * as FileSystem from "expo-file-system/legacy";
 import { ApiError, createApiClient, type SubmitTakeResult, type Tokens, type TokenStore } from "@kairos/shared";
+import { clearUnsent } from "./unsent";
 
 const KEY = "kairos.tokens";
 
@@ -44,6 +45,10 @@ export const serverAddressMissing = !__DEV__ && /localhost|SET-THE-SERVER-ADDRES
 export const api = createApiClient({
   baseUrl,
   tokens,
+  wipeDevice: async () => {
+    await clearUnsent();
+    await clearAudioCache();
+  },
   onSignedOut: () => signedOutListeners.forEach((l) => l()),
 });
 
@@ -108,10 +113,14 @@ export async function deleteFile(uri: string | null | undefined): Promise<void> 
   if (uri) await FileSystem.deleteAsync(uri, { idempotent: true }).catch(() => undefined);
 }
 
-/** Replay downloads are only needed while the replay screen is open: remove them all. */
+/**
+ * Replay downloads are only needed while the replay screen is open, and the recorder's own folder
+ * ("Audio") only until a recording has been put away: remove both. Never call this while recording.
+ */
 export async function clearAudioCache(): Promise<void> {
   const dir = FileSystem.cacheDirectory;
   if (!dir) return;
+  await deleteFile(`${dir}Audio/`);
   const names = await FileSystem.readDirectoryAsync(dir).catch(() => [] as string[]);
   await Promise.all(names.filter((name) => /^take-\d+\.m4a$/.test(name)).map((name) => deleteFile(`${dir}${name}`)));
 }

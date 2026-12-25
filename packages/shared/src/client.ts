@@ -41,6 +41,11 @@ export interface ApiClientOptions {
   tokens: TokenStore;
   /** Called when the session can no longer be refreshed. */
   onSignedOut?: () => void;
+  /**
+   * Deletes the recordings kept on this device. Called when the user signs out or deletes the
+   * account, but not when a session merely runs out: then the recording waits for the next sign-in.
+   */
+  wipeDevice?: () => Promise<void>;
   fetchImpl?: typeof fetch;
 }
 
@@ -157,6 +162,11 @@ export function createApiClient(options: ApiClientOptions) {
     return res.status === 204 ? (undefined as T) : ((await res.json()) as T);
   }
 
+  /** Leaving must never fail because a file could not be deleted. */
+  async function wipeDevice(): Promise<void> {
+    await options.wipeDevice?.().catch(() => undefined);
+  }
+
   return {
     baseUrl: options.baseUrl,
     withAuth,
@@ -173,6 +183,7 @@ export function createApiClient(options: ApiClientOptions) {
     async logout(): Promise<void> {
       const tokens = await options.tokens.load();
       await options.tokens.clear();
+      await wipeDevice();
       if (tokens) {
         await publicJson<void>("/api/auth/logout", { refreshToken: tokens.refreshToken }).catch(() => undefined);
       }
@@ -193,6 +204,7 @@ export function createApiClient(options: ApiClientOptions) {
     async deleteAccount(password: string): Promise<void> {
       await authedJson<void>("DELETE", "/api/me", { password });
       await options.tokens.clear();
+      await wipeDevice();
     },
 
     path(): Promise<PathView> {

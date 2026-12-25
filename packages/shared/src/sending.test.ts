@@ -90,3 +90,41 @@ describe("a server that is restarting while the sign-in is renewed", () => {
     expect(state()).toEqual({ signedIn: false, signedOut: true });
   });
 });
+
+describe("recordings left on the device", () => {
+  function device(respond: (url: string) => Response) {
+    const kept = new Set(["rep-1"]);
+    let tokens: Tokens | null = { accessToken: "a", refreshToken: "r" };
+    const api = createApiClient({
+      baseUrl: "",
+      tokens: { load: async () => tokens, save: async (t) => void (tokens = t), clear: async () => void (tokens = null) },
+      wipeDevice: async () => kept.clear(),
+      fetchImpl: (async (url: string) => respond(url)) as unknown as typeof fetch,
+    });
+    return { api, kept };
+  }
+
+  it("are deleted at sign-out, even with no connection", async () => {
+    const { api, kept } = device(() => {
+      throw new TypeError("Failed to fetch");
+    });
+    await api.logout();
+    expect(kept.size).toBe(0);
+  });
+
+  it("are deleted with the account, but not when the password was wrong", async () => {
+    let status = 403;
+    const { api, kept } = device(() => new Response(status === 204 ? null : "{}", { status }));
+    await expect(api.deleteAccount("wrong")).rejects.toMatchObject({ status: 403 });
+    expect(kept.size).toBe(1);
+    status = 204;
+    await api.deleteAccount("right");
+    expect(kept.size).toBe(0);
+  });
+
+  it("stay when the session only ran out", async () => {
+    const { api, kept } = device(() => new Response("{}", { status: 401 }));
+    await expect(api.path()).rejects.toMatchObject({ status: 401 });
+    expect(kept.size).toBe(1);
+  });
+});

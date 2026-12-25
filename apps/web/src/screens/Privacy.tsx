@@ -49,9 +49,9 @@ export function PrivacyScreen({ onBack }: { onBack?: () => void }) {
             (too short, too noisy, not in English) is not stored on the server at all.
           </li>
           <li>
-            <strong>On your device:</strong> if a recording could not be sent, a copy stays there so you can send it again. It is
-            removed once it is sent or you discard it. Signing out of the phone app also removes it; in a browser, discard it or
-            clear the site&apos;s data. After 3 days it is no longer offered for sending.
+            <strong>On your device:</strong> a copy stays on your phone or browser until the server has answered, so a lost
+            connection does not lose your answer. It is deleted when the answer arrives, when you delete it, when you sign out or
+            delete your account, or, after 3 days, the next time you open Kairos.
           </li>
           <li>
             <strong>How to delete them sooner:</strong> Settings, Delete my account removes every recording straight away. There is

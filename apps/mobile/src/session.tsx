@@ -3,7 +3,6 @@ import { AppState } from "react-native";
 import type { PathView, PublicUser } from "@kairos/shared";
 import { api, clearAudioCache, errorMessage, onSignedOut } from "./api";
 import { cancelReminders, scheduleDailyReminders } from "./reminders";
-import { clearUnsent } from "./unsent";
 
 interface Session {
   /** True until the stored session has been checked. */
@@ -14,6 +13,7 @@ interface Session {
   setUser: (user: PublicUser | null) => void;
   reloadPath: () => Promise<void>;
   signOut: () => Promise<void>;
+  deleteAccount: (password: string) => Promise<void>;
 }
 
 const SessionContext = createContext<Session | null>(null);
@@ -40,15 +40,21 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const signOut = useCallback(async () => {
-    await api.logout();
-    // A shared phone must not keep the last user's unsent recording.
-    await clearUnsent();
+    await api.logout(); // also deletes the recordings kept on this phone
     clear();
   }, [clear]);
 
+  const deleteAccount = useCallback(
+    async (password: string) => {
+      await api.deleteAccount(password);
+      clear();
+    },
+    [clear],
+  );
+
   // Restore the stored session once.
   useEffect(() => {
-    // Replay downloads left behind if the app was closed on that screen.
+    // Replay downloads and half-made recordings left behind if the app was closed.
     void clearAudioCache();
     const unsubscribe = onSignedOut(clear);
     void (async () => {
@@ -87,8 +93,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   }, [onboarded, reminderTime, repDone, path]);
 
   const value = useMemo<Session>(
-    () => ({ loading, user, path, pathError, setUser, reloadPath, signOut }),
-    [loading, user, path, pathError, reloadPath, signOut],
+    () => ({ loading, user, path, pathError, setUser, reloadPath, signOut, deleteAccount }),
+    [loading, user, path, pathError, reloadPath, signOut, deleteAccount],
   );
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
 }

@@ -1,4 +1,5 @@
 import { createApiClient, type Tokens, type TokenStore } from "@kairos/shared";
+import { clearUnsent } from "./unsent";
 
 const KEY = "kairos.tokens";
 
@@ -31,6 +32,7 @@ export function onSignedOut(listener: Listener): () => void {
 export const api = createApiClient({
   baseUrl: import.meta.env.VITE_API_URL ?? "",
   tokens,
+  wipeDevice: clearUnsent,
   onSignedOut: () => signedOutListeners.forEach((l) => l()),
 });
 

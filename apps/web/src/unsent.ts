@@ -75,6 +75,11 @@ export async function removeUnsent(clientKey: string): Promise<void> {
   await withStore("readwrite", (store) => store.delete(clientKey)).catch(() => undefined);
 }
 
+/** Deletes every waiting recording. */
+export async function clearUnsent(): Promise<void> {
+  await withStore("readwrite", (store) => store.clear()).catch(() => undefined);
+}
+
 const SEEN_KEY = "kairos.seenHeld";
 
 /** Held takes whose late grade the user has already opened, so the "ready" card shows once. */
