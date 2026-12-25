@@ -75,7 +75,11 @@ export function createApiClient(options: ApiClientOptions) {
     return result;
   }
 
-  /** One refresh at a time, shared by all callers that hit a 401 together. */
+  /**
+   * One refresh at a time, shared by all callers that hit a 401 together.
+   * Null means the session is over. A server that is restarting or busy throws
+   * a retryable error instead: the user is still signed in.
+   */
   function refresh(): Promise<Tokens | null> {
     if (!refreshing) {
       refreshing = (async () => {
@@ -88,10 +92,11 @@ export function createApiClient(options: ApiClientOptions) {
         });
         if (!res.ok) {
           // Only a rejected token ends the session; a server error keeps it.
-          if (res.status === 401) {
-            await options.tokens.clear();
-            options.onSignedOut?.();
+          if (res.status !== 401) {
+            throw new ApiError(res.status, "unavailable", "Kairos is not reachable right now. Try again in a minute.", true);
           }
+          await options.tokens.clear();
+          options.onSignedOut?.();
           return null;
         }
         const result = (await res.json()) as AuthResult;
