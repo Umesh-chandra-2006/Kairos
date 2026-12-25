@@ -3,6 +3,7 @@ import os from "node:os";
 import path from "node:path";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { LocalWhisperProvider, WhisperWorker, type WorkerCommand } from "./localWhisper";
+import { ASRBusyError } from "./types";
 
 // A stand-in for scripts/transcribe.py --serve that speaks the same protocol.
 // What it does with a request depends on the file's text: "ok", "slow:<ms>",
@@ -130,6 +131,22 @@ describe("WhisperWorker", () => {
 });
 
 describe("LocalWhisperProvider", () => {
+  it("turns a recording away at once when the line is full", async () => {
+    const provider = new LocalWhisperProvider(launcher());
+    // STT_MAX_QUEUE defaults to 6: six slow recordings fill the line.
+    const slow = Array.from({ length: 6 }, () => provider.transcribe(Buffer.from("slow:300"), "audio/webm"));
+    try {
+      expect(provider.queued).toBe(6);
+      await expect(provider.transcribe(Buffer.from("ok"), "audio/webm")).rejects.toBeInstanceOf(ASRBusyError);
+      for (const result of await Promise.allSettled(slow)) expect(result.status).toBe("fulfilled");
+      expect(provider.queued).toBe(0);
+      await expect(provider.transcribe(Buffer.from("ok"), "audio/webm")).resolves.toMatchObject({ durationMs: 1500 });
+    } finally {
+      provider.stop();
+      await Promise.allSettled(slow);
+    }
+  });
+
   it("returns an ASR result with the detector's certainty and deletes its temp file", async () => {
     const provider = new LocalWhisperProvider(launcher());
     try {

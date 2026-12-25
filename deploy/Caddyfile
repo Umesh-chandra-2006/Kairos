@@ -1,13 +1,17 @@
 # Caddy gets and renews the HTTPS certificate for DOMAIN by itself.
+# HTTPS is required: browsers only allow the microphone on secure pages, and
+# Android blocks plain-HTTP requests from the app.
 {$DOMAIN} {
 	encode gzip
 	request_body {
+		# Uploads are capped at 6 MB by the API.
 		max_size 8MB
 	}
 	reverse_proxy api:4000 {
-		# Grading runs inside the upload request and can take a while on a small CPU.
+		# A rep is graded inside the upload request: speech-to-text (up to 150 s),
+		# then the AI grader (up to 60 s), plus any wait behind other recordings.
 		transport http {
-			response_header_timeout 180s
+			response_header_timeout 300s
 		}
 	}
 }

@@ -31,8 +31,14 @@ export function onSignedOut(listener: Listener): () => void {
   };
 }
 
-// On a phone this must be the server's LAN IP or public URL, not localhost.
+// On a phone this must be the server's LAN IP or public URL, not localhost. The APK gets it
+// from the "preview" profile in eas.json (see LAUNCH.md).
 const baseUrl = (process.env.EXPO_PUBLIC_API_URL ?? "http://localhost:4000").replace(/\/$/, "");
+/** The full privacy notice, served by the web app. */
+export const PRIVACY_URL = `${baseUrl}/privacy`;
+
+/** True for a release build made without a real server address: the sign-in screen says so. */
+export const serverAddressMissing = !__DEV__ && /localhost|SET-THE-SERVER-ADDRESS/.test(baseUrl);
 
 export const api = createApiClient({
   baseUrl,

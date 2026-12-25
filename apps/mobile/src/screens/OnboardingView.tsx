@@ -1,7 +1,7 @@
 import { useState } from "react";
-import { Pressable, View } from "react-native";
+import { Linking, Pressable, View } from "react-native";
 import { PRIVACY_SUMMARY, type CohortGroup } from "@kairos/shared";
-import { api, errorMessage } from "../api";
+import { api, errorMessage, PRIVACY_URL } from "../api";
 import { ensureReminderPermission } from "../reminders";
 import { useSession } from "../session";
 import { Button, Card, Field, Row, Screen, T, useTheme } from "../ui";
@@ -60,6 +60,7 @@ export function OnboardingView() {
             • {line}
           </T>
         ))}
+        <Button kind="link" label="Read the full privacy notice" onPress={() => void Linking.openURL(PRIVACY_URL)} />
         <Pressable
           accessibilityRole="checkbox"
           accessibilityState={{ checked: consent }}

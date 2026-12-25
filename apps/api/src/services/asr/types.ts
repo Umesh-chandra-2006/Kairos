@@ -26,6 +26,14 @@ export interface ASRResult {
   hasRealTimestamps: boolean;
 }
 
+/** Too many recordings are already waiting for speech-to-text. */
+export class ASRBusyError extends Error {
+  constructor(public readonly waiting: number) {
+    super(`Speech-to-text is busy: ${waiting} recordings waiting`);
+    this.name = "ASRBusyError";
+  }
+}
+
 export interface ASRProvider {
   readonly name: string;
   readonly modelVersion: string;

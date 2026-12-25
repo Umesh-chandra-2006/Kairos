@@ -106,6 +106,9 @@ export function AuthScreen({ onSignedIn }: { onSignedIn: (user: PublicUser) => v
       >
         {mode === "register" ? "I already have an account" : "Create a new account"}
       </button>
+      <a className="link center" href="/privacy">
+        Privacy notice
+      </a>
     </main>
   );
 }

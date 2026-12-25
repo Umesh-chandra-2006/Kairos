@@ -1,39 +1,151 @@
-# Deploying Phase 0
+# Putting Kairos on an Oracle Cloud server
 
-Status: these files are written but have not been built or run yet. Treat the first deploy as a test.
+One server runs everything: the API with the web app, speech-to-text (faster-whisper), MySQL, and
+Caddy for HTTPS. It fits Oracle Cloud's Always Free tier: an Ampere A1 machine with 4 cores and
+24 GB of memory. The AI grader uses free OpenRouter and Groq models. Nothing here costs money.
 
-One server runs everything: the API (which also serves the web app and runs faster-whisper), MySQL 8.4 and Caddy for HTTPS.
+You need: the Oracle account, an OpenRouter key and/or a Groq key, and this laptop with the repo.
+Steps 1 to 3 are in the Oracle web console; the rest is typed into a terminal.
 
-## What you need
+## 1. Create the server
 
-- A Linux VPS with Docker. faster-whisper `small` on CPU needs about 2 GB of free RAM; 2 vCPU / 4 GB is a sensible minimum.
-- A domain with an A record pointing at the server. Ports 80 and 443 open.
-- An OpenRouter API key.
+Oracle console, region Mumbai or Hyderabad: **Compute > Instances > Create instance**.
 
-## Steps
+- Image: **Canonical Ubuntu 24.04** (the aarch64 build is picked automatically for Ampere).
+- Shape: **Ampere > VM.Standard.A1.Flex**, 4 OCPUs, 24 GB memory. If Oracle says "Out of
+  capacity", try again later or another availability domain; 2 OCPUs and 12 GB also work, with
+  slower speech-to-text.
+- Networking: keep the new VCN and public subnet; **Assign a public IPv4 address**: yes.
+- SSH keys: **Generate a key pair for me**, and save the private key (for example to
+  `C:\Users\<you>\.ssh\kairos.key`).
 
-1. Copy the repo to the server, for example to `/srv/kairos`.
-2. `cp deploy/.env.example deploy/.env` and fill in every value. This file stays on the server only.
-3. `docker compose -f deploy/docker-compose.prod.yml --env-file deploy/.env up -d --build`
-4. Check `https://<your domain>/health` returns `{"ok":true}`.
+Note the **public IP address** shown once the instance is running.
 
-The API applies database migrations and seeds Course 1 by itself on start. The first graded rep downloads the
-Whisper model (about 500 MB for `small`), so do one test rep before inviting users.
+## 2. Open the web ports in Oracle's network
 
-## Backups
+**Networking > Virtual cloud networks >** your VCN **> Security Lists > Default Security List >
+Add Ingress Rules**, three rules, each with source CIDR `0.0.0.0/0`:
 
-Add `deploy/backup.sh` to cron (see the comment at the top of the script). It keeps 14 days of MySQL dumps.
-Audio is not backed up: it is deleted after 30 days anyway.
+| Protocol | Destination port |
+|---|---|
+| TCP | 80 |
+| TCP | 443 |
+| UDP | 443 |
 
-## Mobile release (Android APK)
+## 3. Pick the web address
 
-1. Create an Expo account and run `npx eas-cli login`, then `npx eas-cli init` inside `apps/mobile`.
-2. Set the API address for the build: `EXPO_PUBLIC_API_URL=https://<your domain>` (in `eas.json` under `build.preview.env`, or as an EAS environment variable).
-3. `npx eas-cli build --platform android --profile preview` produces an APK for direct install.
+With no domain of your own, use the free sslip.io name for the IP: replace the dots with dashes
+and add `.sslip.io`. IP `140.238.12.34` becomes **`140-238-12-34.sslip.io`**. Caddy gets the
+HTTPS certificate for it by itself. HTTPS is not optional: browsers only allow the microphone
+on secure pages, and Android blocks plain-HTTP requests from the app.
 
-Daily reminders are local notifications scheduled on the phone, so no push server or push credentials are needed.
+## 4. Copy the code to the server and set it up
 
-## Cohort invite codes
+On the laptop, in PowerShell, from `D:\Kairos`:
 
-Set `INVITE_CODES_A` and `INVITE_CODES_B` (comma-separated) in `deploy/.env`. A user who enters a code is placed in
-that group. Users without a code answer one question at onboarding instead.
+```powershell
+git bundle create kairos.bundle master
+scp -i $HOME\.ssh\kairos.key kairos.bundle ubuntu@<IP>:~/
+ssh -i $HOME\.ssh\kairos.key ubuntu@<IP>
+```
+
+Now on the server:
+
+```sh
+sudo mkdir -p /srv/kairos && sudo chown ubuntu:ubuntu /srv/kairos
+git clone -b master ~/kairos.bundle /srv/kairos
+sh /srv/kairos/deploy/setup-server.sh
+exit
+```
+
+The setup installs Docker, opens ports 80 and 443 in the server's own firewall, and schedules a
+daily database backup. SSH in again after it (`exit`, then the same `ssh` command).
+
+## 5. Fill in the settings
+
+```sh
+cd /srv/kairos
+cp deploy/.env.example deploy/.env
+chmod 600 deploy/.env
+openssl rand -hex 24   # run 2 times: MYSQL_ROOT_PASSWORD and MYSQL_PASSWORD
+openssl rand -hex 48   # JWT_SECRET
+nano deploy/.env
+```
+
+Fill in `DOMAIN` (step 3), the two database passwords, `JWT_SECRET`, `OPENROUTER_API_KEY` and/or
+`GROQ_API_KEY`, the invite codes (`INVITE_CODES_A`, `INVITE_CODES_B`, for example `pilot-a` and
+`pilot-b`) and `SUPPORT_CONTACT`. Save with Ctrl+O, Enter, Ctrl+X. The file never leaves the server.
+
+## 6. Start it
+
+```sh
+cd /srv/kairos
+docker compose -f deploy/docker-compose.prod.yml --env-file deploy/.env up -d --build
+```
+
+The first build takes 10 to 20 minutes. Then watch the API start:
+
+```sh
+docker compose -f deploy/docker-compose.prod.yml --env-file deploy/.env logs -f api
+```
+
+Wait for `Kairos API listening` and then `Speech-to-text worker ready` (the first start
+downloads the speech-to-text model, about 500 MB). Ctrl+C stops watching; the server keeps
+running. Check from the laptop: open `https://<DOMAIN>/health`; it should show `{"ok":true,...}`.
+
+## 7. Try it before inviting anyone
+
+On a phone, open `https://<DOMAIN>`, sign up with an invite code, finish onboarding and do one
+rep. Then on the server, mark that account as a test account so it stays out of the numbers:
+
+```sh
+docker compose -f deploy/docker-compose.prod.yml --env-file deploy/.env exec api node apps/api/dist/admin.cjs exclude <your email>
+```
+
+## Daily use
+
+Shortcut for the commands below: `alias k='docker compose -f /srv/kairos/deploy/docker-compose.prod.yml --env-file /srv/kairos/deploy/.env'`
+(add it to `~/.bashrc` to keep it).
+
+| What | Command |
+|---|---|
+| Last 24 hours: users, reps, held grades, AI quota, errors | `k exec api node apps/api/dist/admin.cjs report` |
+| Every account | `k exec api node apps/api/dist/admin.cjs users` |
+| Forgotten password (prints a new one to send privately) | `k exec api node apps/api/dist/admin.cjs reset-password <email>` |
+| Leave a test account out of the metrics | `k exec api node apps/api/dist/admin.cjs exclude <email>` |
+| Invite codes and group sizes | `k exec api node apps/api/dist/admin.cjs invite-codes` |
+| Kill-gate metrics | `k exec api node apps/api/dist/metrics.cjs` (add `--csv` for a spreadsheet) |
+| Is it up? | `k ps` and `curl -s https://<DOMAIN>/health` |
+| Recent errors | `k logs --since 24h api \| grep -i error` |
+
+Raw audio is deleted after 30 days by the API itself. The database backup runs every night at
+03:00 UTC into `/srv/kairos-backups` (14 days kept; log in `backup.log` there).
+
+## Updating
+
+On the laptop: `git bundle create kairos.bundle master`, then `scp` it to the server as in step 4.
+On the server: `sh /srv/kairos/deploy/update.sh ~/kairos.bundle`. It backs up the database first,
+rebuilds and restarts. Database changes are applied when the API starts.
+
+## Restoring a backup
+
+```sh
+cd /srv/kairos
+gunzip -c /srv/kairos-backups/kairos-<date>.sql.gz | docker compose -f deploy/docker-compose.prod.yml --env-file deploy/.env exec -T mysql sh -c 'mysql -ukairos -p"$MYSQL_PASSWORD" kairos'
+```
+
+This replaces the current data with the backup's. Make a fresh backup first (`sh deploy/backup.sh`).
+
+## Things to know
+
+- **Idle servers.** Oracle's Always Free rules allow it to reclaim an instance that stays idle
+  (very low CPU, network and memory use) for 7 days. A small pilot can look idle. Upgrading the
+  account to Pay As You Go removes that rule and keeps Always Free resources free; check
+  Oracle's current Always Free page before deciding.
+- **Backups hold personal data** (emails, transcripts). Keep `/srv/kairos-backups` private. Copy
+  one off the server now and then: `scp -i $HOME\.ssh\kairos.key ubuntu@<IP>:/srv/kairos-backups/<file> .`
+- **Speed.** Speech-to-text takes about a third of the answer's length with the `small` model on
+  4 cores, one recording at a time. `/health` shows `sttQueue`; if it stays above 3, reps wait.
+- **AI quota.** Without bought credits OpenRouter allows 50 grading requests a day in total, and
+  each Groq model 100. When all are used up, reps are held: they still count, delivery shows at
+  once, and content and structure arrive later. The daily report shows the quota used.

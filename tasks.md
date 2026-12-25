@@ -1,13 +1,10 @@
 ## Now
 Launch work, started 2026-12-20 ("fix everything, make it ready to launch"). User decisions that day: Oracle Cloud free ARM server; Android APK through EAS; free AI models only, OpenRouter free plus Groq free plan, and held grades past all caps; kill gate uses a rep on exactly day N; MySQL97 start/stop, local commits, installs, model downloads and local Docker allowed.
-- [ ] L3 Persistent speech-to-text worker, English check by language probability, 95-second trim; model picked from the comparison
-- [ ] L4 Clients: invite-only sign-up, held-grade screens, change and forgot password, privacy and consent text (OpenRouter/Groq disclosure), idempotency keys, web noise-check fixes, keep unsent web recordings, mobile audio cache cleanup
-- [ ] L5 Admin and ops scripts: reset password, invite codes, exclude test users, daily ops report
-- [ ] L6 Deployment for an Oracle Cloud free ARM server: pinned Python packages, compose, Caddy, setup and backup scripts, guide; image tested in Docker on the laptop
-- [ ] L7 Android APK through EAS: needs the user's Expo login and the server address
-- [ ] L8 Launch docs: LAUNCH.md checklist, privacy page, pilot plan, invite message
-- [ ] Speech-to-text comparison: environment on D:\Kairos-tools; waiting on the user's take1.txt and 3 script recordings in D:\Kairos-stt-samples
-- [ ] Web fallback, rest of the flow: replay, settings and survey not yet seen working
+- [ ] L6 Deployment for the Oracle free ARM server: files written, NOT committed, image NOT yet built (local test build stopped mid-way at session end): Dockerfile (unprivileged user, pinned Python venv), apps/api/requirements-stt.txt, deploy/docker-compose.prod.yml, Caddyfile, backup.sh, setup-server.sh, update.sh, deploy/README.md, .env examples
+- [ ] L8 Launch docs: LAUNCH.md and the /privacy page written, NOT committed; also uncommitted: STT busy limit (STT_MAX_QUEUE), privacy links in both apps, mobile "built without server address" message
+- [ ] L7 Android APK through EAS: eas.json preview profile has EXPO_PUBLIC_API_URL placeholder; needs the user's Expo login and the server address; not yet bundled locally with expo export
+- [ ] Speech-to-text comparison: small chosen for launch (3.5x faster than medium/turbo/distil on take 1; parakeet broken). WER waits on the user's take1.txt and script recordings in D:\Kairos-stt-samples
+- [ ] Grade-trust survey not yet seen working in a browser (needs 3 graded reps on one account)
 
 ## Next
 Build from scratch in D:\Kairos. "D:\Kairos-archive\kairos (3)" (v0.2) is read-only reference: copy useful pieces, never edit it.
@@ -59,6 +56,9 @@ Stack (keep v0.2 choices): pnpm 10 workspaces, Node 22, TypeScript, Express 4, z
 - [ ] Cohort recruitment: user-run (college, batch groups, working freshers)
 
 ## Done
+- [x] L3 Speech-to-text worker: one long-lived faster-whisper process, model loaded once, queue with timeout and restart, 95 s trim, English transcription with non-English flagged only at detector certainty >= 0.8; take 1 runs in 18 s after a 5 s one-time load (2026-12-20)
+- [x] L4 Clients (web and mobile): invite code at sign-up, held-grade screens and Feedback-ready card, change password and forgot-password help, privacy text, Idempotency-Key uploads, unsent recordings kept, noise-check fixes, mobile cache cleanup; web checked end to end in headless Chrome with a fake microphone (2026-12-20)
+- [x] L5 Admin and ops scripts: admin.cjs report/users/reset-password/exclude/include/invite-codes, metrics.cjs kill-gate table, bundled in the build (2026-12-20)
 - [x] L2 Migration 0001 and backend: resend-safe uploads (Idempotency-Key), held grades with a background job, free-model chain OpenRouter then Groq with daily limits in llm_usage, refresh-token 60 s grace, deleted-account records for metrics, metrics exclusion flag, password change, invite-only sign-up, daily recording cap, orphan audio sweep, GET /api/config; 131 tests pass (2026-12-20)
 - [x] L1 Backend fixes: lenient grader parsing, cohort fixed once set, kill-gate metrics on exact day N with per-user local days and a pass/fail table, production env guards, quality-gate message, seed updates edited prompts in place, per-user rate limits, tests read TEST_DATABASE_URL from .env, stale duplicate line removed from .env (2026-12-20)
 - [x] Kill-gate retention definition: a rep on exactly day N (user decision, 2026-12-20)

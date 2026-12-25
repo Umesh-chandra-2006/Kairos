@@ -49,6 +49,9 @@ export function OnboardingScreen({ user, onDone }: { user: PublicUser; onDone: (
               <li key={line}>{line}</li>
             ))}
           </ul>
+          <a className="link" href="/privacy" target="_blank" rel="noreferrer">
+            Read the full privacy notice
+          </a>
           <label className="check">
             <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} />
             <span>I agree to my answers being recorded, transcribed and graded this way.</span>

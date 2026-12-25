@@ -4,6 +4,7 @@ import { api, errorMessage, onSignedOut } from "./api";
 import { AuthScreen } from "./screens/Auth";
 import { HomeScreen } from "./screens/Home";
 import { OnboardingScreen } from "./screens/Onboarding";
+import { PrivacyScreen } from "./screens/Privacy";
 import { RepScreen } from "./screens/Rep";
 import { ReplayScreen } from "./screens/Replay";
 import { SettingsScreen } from "./screens/Settings";
@@ -60,6 +61,8 @@ export function App() {
     void loadPath();
   }, [user?.id, user?.onboarded, loadPath]);
 
+  // The privacy notice is public, so it can be linked from invite messages.
+  if (window.location.pathname === "/privacy") return <PrivacyScreen />;
   if (loading) return <main className="page center muted">Loading…</main>;
   if (!user) return <AuthScreen onSignedIn={setUser} />;
   if (!user.onboarded) return <OnboardingScreen user={user} onDone={setUser} />;

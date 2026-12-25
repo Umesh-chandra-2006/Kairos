@@ -1,8 +1,8 @@
 import { useState } from "react";
-import { View } from "react-native";
+import { Linking, View } from "react-native";
 import { useRouter } from "expo-router";
 import { PRIVACY_SUMMARY } from "@kairos/shared";
-import { api, errorMessage } from "../src/api";
+import { api, errorMessage, PRIVACY_URL } from "../src/api";
 import { ensureReminderPermission } from "../src/reminders";
 import { deviceTimezone, TIME_PATTERN, TIME_PRESETS } from "../src/screens/OnboardingView";
 import { useSession } from "../src/session";
@@ -133,6 +133,7 @@ export default function SettingsScreen() {
             • {line}
           </T>
         ))}
+        <Button kind="link" label="Full privacy notice" onPress={() => void Linking.openURL(PRIVACY_URL)} />
         {!confirming ? (
           <Button kind="danger" label="Delete my account" onPress={() => setConfirming(true)} />
         ) : (

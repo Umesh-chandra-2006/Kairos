@@ -6,7 +6,7 @@ import path from "node:path";
 import readline from "node:readline";
 import { getEnv, getProjectRoot } from "@kairos/config";
 import { logger } from "../../lib/logger";
-import type { ASRProvider, ASRResult, ASRWord } from "./types";
+import { ASRBusyError, type ASRProvider, type ASRResult, type ASRWord } from "./types";
 
 /** One answer from scripts/transcribe.py. */
 export interface WorkerResult {
@@ -216,6 +216,8 @@ export class LocalWhisperProvider implements ASRProvider {
   readonly name = "localwhisper";
   private python: Promise<string | null> | null = null;
   private readonly worker: WhisperWorker;
+  /** Recordings received and not yet answered, counted from the moment they arrive. */
+  private inProgress = 0;
 
   /** `launch` replaces the Python command, for tests. */
   constructor(launch?: () => Promise<WorkerCommand>) {
@@ -254,7 +256,7 @@ export class LocalWhisperProvider implements ASRProvider {
 
   /** Recordings waiting for or in speech-to-text. */
   get queued(): number {
-    return this.worker.pending;
+    return this.inProgress;
   }
 
   stop(): void {
@@ -262,9 +264,14 @@ export class LocalWhisperProvider implements ASRProvider {
   }
 
   async transcribe(audio: Buffer, mimeType: string): Promise<ASRResult> {
+    // A long line would keep people waiting minutes, past the proxy's timeout: answer "busy" at once
+    // instead, and the app keeps the recording for a later send. Checked and counted before the
+    // first await, so a burst of uploads cannot all slip past the check together.
+    if (this.inProgress >= getEnv().STT_MAX_QUEUE) throw new ASRBusyError(this.inProgress);
+    this.inProgress++;
     const tmp = path.join(os.tmpdir(), `kairos-${randomUUID()}${extensionFor(mimeType)}`);
-    await fs.writeFile(tmp, audio);
     try {
+      await fs.writeFile(tmp, audio);
       const result = await this.worker.transcribe(tmp, getEnv().STT_TIMEOUT_MS);
       return {
         transcript: result.transcript,
@@ -277,6 +284,7 @@ export class LocalWhisperProvider implements ASRProvider {
         hasRealTimestamps: true,
       };
     } finally {
+      this.inProgress--;
       await fs.rm(tmp, { force: true });
     }
   }

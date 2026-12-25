@@ -71,6 +71,8 @@ const envSchema = z
     STT_THREADS: z.coerce.number().int().min(0).default(0),
     /** Longest a single transcription may take before it is abandoned. */
     STT_TIMEOUT_MS: z.coerce.number().int().positive().default(150_000),
+    // Recordings allowed to wait for speech-to-text; past this, new ones get "busy, send it again later".
+    STT_MAX_QUEUE: z.coerce.number().int().positive().default(6),
     /** A take is "not English" only when the language detector is at least this sure. */
     STT_NON_ENGLISH_MIN_PROB: z.coerce.number().min(0).max(1).default(0.8),
 

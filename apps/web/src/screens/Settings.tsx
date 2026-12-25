@@ -138,6 +138,9 @@ export function SettingsScreen({ user, onUser, onBack, onSignedOut }: Props) {
             <li key={line}>{line}</li>
           ))}
         </ul>
+        <a className="link" href="/privacy" target="_blank" rel="noreferrer">
+          Full privacy notice
+        </a>
         {!confirming ? (
           <button className="btn danger" onClick={() => setConfirming(true)}>
             Delete my account

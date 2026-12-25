@@ -101,7 +101,7 @@ export default function RepScreen() {
         setPhase({
           name: "error",
           message: later
-            ? `${errorMessage(err)} Your recording is saved on this phone: send it again now, or later from the home screen.`
+            ? `${errorMessage(err)} Your recording is saved on this phone: send it again in a few minutes, here or from the home screen.`
             : errorMessage(err),
           canResubmit: later,
         });

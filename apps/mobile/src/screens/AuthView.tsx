@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
+import { Linking } from "react-native";
 import type { AppConfig } from "@kairos/shared";
-import { api, errorMessage } from "../api";
+import { api, errorMessage, PRIVACY_URL, serverAddressMissing } from "../api";
 import { useSession } from "../session";
 import { Button, Card, Field, Screen, T } from "../ui";
 
@@ -48,6 +49,9 @@ export function AuthView() {
         Kairos
       </T>
       <T variant="muted">Speak well, daily. One 90-second spoken answer a day.</T>
+      {serverAddressMissing && (
+        <T variant="error">This copy of the app was built without the Kairos server address, so it cannot sign in. Ask for a new download link.</T>
+      )}
 
       <Card>
         <T variant="heading">{mode === "register" ? "Create your account" : "Sign in"}</T>
@@ -105,6 +109,7 @@ export function AuthView() {
           setError(null);
         }}
       />
+      <Button kind="link" label="Privacy notice" onPress={() => void Linking.openURL(PRIVACY_URL)} />
     </Screen>
   );
 }

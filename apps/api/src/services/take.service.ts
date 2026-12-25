@@ -5,7 +5,7 @@ import { events, progress, takes, type Band, type Take } from "@kairos/db/schema
 import { AppError } from "../lib/http";
 import { addDaysStr, localDateStr } from "../lib/dates";
 import { logger } from "../lib/logger";
-import { getASRProvider } from "./asr";
+import { ASRBusyError, getASRProvider } from "./asr";
 import type { ASRResult } from "./asr/types";
 import { getAudioStorage, newAudioKey } from "./audioStorage";
 import { bandDelivery, capWords, computeDeliveryStats, MAX_TAKE_MS } from "./delivery";
@@ -181,9 +181,19 @@ async function submitNew(db: DB, input: SubmitInput, now: Date): Promise<SubmitT
     const provider = await getASRProvider();
     asr = await provider.transcribe(input.audio, input.mimeType);
   } catch (err) {
-    logger.error({ err }, "Speech-to-text failed");
-    await logEvent(db, { userId: user.id, type: "stt_failed", date: today, meta: { lessonId: lesson.id } }).catch(() => {});
-    throw AppError.graderUnavailable("We could not process that recording just now. Your recording is still here: send it again in a minute.");
+    const busy = err instanceof ASRBusyError;
+    if (busy) logger.warn({ waiting: err.waiting }, "Speech-to-text busy; recording turned away");
+    else logger.error({ err }, "Speech-to-text failed");
+    await logEvent(db, {
+      userId: user.id,
+      type: "stt_failed",
+      date: today,
+      meta: { lessonId: lesson.id, reason: busy ? "busy" : "error" },
+    }).catch(() => {});
+    // The apps keep the recording and offer to send it again.
+    throw AppError.graderUnavailable(
+      busy ? "Kairos is busy right now, with many people recording at once." : "We could not process that recording just now.",
+    );
   }
 
   const sttMs = Date.now() - sttStarted;

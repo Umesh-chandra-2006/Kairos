@@ -1,13 +1,21 @@
-# Phase 0 single-server deploy: API (with web app and faster-whisper), MySQL, Caddy for HTTPS.
-# NOT YET RUN: unverified. See deploy/README.md.
-# Usage (on the server, from the repo root, with deploy/.env filled in):
+# Phase 0 single-server deploy: API (with the web app and speech-to-text), MySQL, Caddy for HTTPS.
+# See deploy/README.md. On the server, from the repo root, with deploy/.env filled in:
 #   docker compose -f deploy/docker-compose.prod.yml --env-file deploy/.env up -d --build
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "5"
+
 services:
   api:
     build:
       context: ..
       dockerfile: Dockerfile
     restart: unless-stopped
+    init: true
+    stop_grace_period: 30s
     depends_on:
       mysql:
         condition: service_healthy
@@ -16,18 +24,43 @@ services:
       PORT: 4000
       DATABASE_URL: mysql://kairos:${MYSQL_PASSWORD}@mysql:3306/kairos
       JWT_SECRET: ${JWT_SECRET}
-      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY}
-      OPENROUTER_MODEL: ${OPENROUTER_MODEL}
+      CORS_ORIGINS: https://${DOMAIN}
+      # AI grading: free models only. OpenRouter first, then Groq.
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
+      OPENROUTER_MODEL: ${OPENROUTER_MODEL:-nvidia/nemotron-3-ultra-550b-a55b:free}
+      OPENROUTER_FALLBACK_MODELS: ${OPENROUTER_FALLBACK_MODELS:-}
+      OPENROUTER_DAILY_LIMIT: ${OPENROUTER_DAILY_LIMIT:-50}
+      GROQ_API_KEY: ${GROQ_API_KEY:-}
+      GROQ_MODELS: ${GROQ_MODELS:-openai/gpt-oss-120b,qwen/qwen3.8-27b,openai/gpt-oss-20b}
+      GROQ_DAILY_LIMIT_PER_MODEL: ${GROQ_DAILY_LIMIT_PER_MODEL:-100}
+      HELD_GRADE_RETRY_MINUTES: ${HELD_GRADE_RETRY_MINUTES:-10}
+      AI_PROVIDER: auto
+      # Speech-to-text, on this server.
       ASR_PROVIDER: localwhisper
       WHISPER_MODEL: ${WHISPER_MODEL:-small}
+      STT_THREADS: ${STT_THREADS:-4}
+      STT_TIMEOUT_MS: ${STT_TIMEOUT_MS:-150000}
+      STT_MAX_QUEUE: ${STT_MAX_QUEUE:-6}
+      STT_NON_ENGLISH_MIN_PROB: ${STT_NON_ENGLISH_MIN_PROB:-0.8}
       AUDIO_RETENTION_DAYS: 30
       AUDIO_DIR: /data/audio
-      CORS_ORIGINS: https://${DOMAIN}
+      # Sign-up and the pilot.
       INVITE_CODES_A: ${INVITE_CODES_A:-}
       INVITE_CODES_B: ${INVITE_CODES_B:-}
+      REGISTRATION_MODE: ${REGISTRATION_MODE:-}
+      MAX_TAKES_PER_DAY: ${MAX_TAKES_PER_DAY:-15}
+      SUPPORT_CONTACT: ${SUPPORT_CONTACT:-}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
     volumes:
       - audio_data:/data
-      - whisper_models:/root/.cache/huggingface
+      - whisper_models:/home/node/.cache/huggingface
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4000/health').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 60s
+    logging: *logging
 
   mysql:
     image: mysql:8.4
@@ -40,10 +73,11 @@ services:
     volumes:
       - mysql_data:/var/lib/mysql
     healthcheck:
-      test: ["CMD-SHELL", "mysqladmin ping -h localhost -ukairos -p$$MYSQL_PASSWORD"]
+      test: ["CMD-SHELL", "mysqladmin ping -h localhost -ukairos -p$$MYSQL_PASSWORD --silent"]
       interval: 5s
       timeout: 5s
-      retries: 20
+      retries: 30
+    logging: *logging
 
   caddy:
     image: caddy:2
@@ -53,12 +87,14 @@ services:
     ports:
       - "80:80"
       - "443:443"
+      - "443:443/udp"
     environment:
       DOMAIN: ${DOMAIN}
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy_data:/data
       - caddy_config:/config
+    logging: *logging
 
 volumes:
   mysql_data:

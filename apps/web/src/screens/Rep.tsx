@@ -148,7 +148,7 @@ export function RepScreen({ userId, path, lessonId, onExit }: { userId: number; 
       setPhase({
         name: "error",
         message: later
-          ? `${errorMessage(err)} Your recording is saved on this device: send it again now, or later from the home screen.`
+          ? `${errorMessage(err)} Your recording is saved on this device: send it again in a few minutes, here or from the home screen.`
           : errorMessage(err),
         canResubmit: later,
       });
