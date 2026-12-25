@@ -1,8 +1,11 @@
 ## Now
 D:\Kairos is the only Kairos codebase (user decision, 2026-12-25). Work is on branch one-kairos (from word-for-word); master is unchanged until the user says to merge. Nothing is pushed.
-- [ ] Bug fixes on one-kairos: table shown to the user 2026-12-25, waits on their yes; one commit and one test each
-- [ ] Run on the user's Android phone and record one full 90-second rep
-- [ ] User decisions on the terms and privacy pages (list in LAUNCH.md, "Decide before inviting anyone")
+- [ ] Group A fixes done 2026-12-25 on one-kairos (1 logs, 3 app closed while grading, 2 server restart during sign-in renewal, 9 recordings left on the device); to be seen working on the phone
+- [ ] Phone test: build the Android app, install, one full 90-second rep; then close the app while grading, turn the internet off mid-rep, and a rep with a few ums
+- [ ] Group B fixes, after the phone test, in this order: 4 (stuck "waiting"), 5 (late rep counts for its own day, up to 3 days, no future times, one rep a day for streak and weekly number), 8 (failed word timing: pace and pauses "not measured"), 6 (one Hindi word), 7 (offline start), then what the phone test finds
+- [ ] After Group B: all tests, then the Docker setup once from start to finish (ask the user before starting Docker)
+- [ ] Terms and privacy: hosting, contact email and date still open; no invites before they are filled in (LAUNCH.md)
+- [ ] Delete-one-recording button before inviting the 100; until then by hand within 7 days of an email
 - [ ] Word-for-word speech-to-text: built and tried on real models; all tests pass, database tests included; waits on the user's live rep with ums (planned 2026-12-26) and their ears for the um count
 - [ ] Ten-transcript test (ums in and out, do bands move): needs the user's OK, uses 20 of the 50 daily OpenRouter requests
 - [ ] Delivery filler limits (2 and 6 a minute) were set for Whisper, which drops ums; re-tune on real reps
