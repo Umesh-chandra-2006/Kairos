@@ -79,6 +79,11 @@ export function AuthScreen({ onSignedIn }: { onSignedIn: (user: PublicUser) => v
             {inviteOnly && <span className="hint">Kairos is invite-only for now. Use the code from your invite message.</span>}
           </label>
         )}
+        {mode === "register" && (
+          <p className="hint">
+            By creating an account you confirm you are 18 or over and agree to the <a href="/terms" target="_blank" rel="noreferrer">terms of service</a>.
+          </p>
+        )}
         {error && <p className="error">{error}</p>}
         <button className="btn primary" disabled={busy}>
           {busy ? "Please wait…" : mode === "register" ? "Create account" : "Sign in"}
@@ -108,6 +113,9 @@ export function AuthScreen({ onSignedIn }: { onSignedIn: (user: PublicUser) => v
       </button>
       <a className="link center" href="/privacy">
         Privacy notice
+      </a>
+      <a className="link center" href="/terms">
+        Terms of service
       </a>
     </main>
   );

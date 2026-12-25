@@ -36,6 +36,7 @@ export function onSignedOut(listener: Listener): () => void {
 const baseUrl = (process.env.EXPO_PUBLIC_API_URL ?? "http://localhost:4000").replace(/\/$/, "");
 /** The full privacy notice, served by the web app. */
 export const PRIVACY_URL = `${baseUrl}/privacy`;
+export const TERMS_URL = `${baseUrl}/terms`;
 
 /** True for a release build made without a real server address: the sign-in screen says so. */
 export const serverAddressMissing = !__DEV__ && /localhost|SET-THE-SERVER-ADDRESS/.test(baseUrl);

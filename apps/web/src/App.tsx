@@ -9,6 +9,7 @@ import { RepScreen } from "./screens/Rep";
 import { ReplayScreen } from "./screens/Replay";
 import { SettingsScreen } from "./screens/Settings";
 import { TakeScreen } from "./screens/Take";
+import { TermsScreen } from "./screens/Terms";
 
 type Screen =
   | { name: "home" }
@@ -61,8 +62,9 @@ export function App() {
     void loadPath();
   }, [user?.id, user?.onboarded, loadPath]);
 
-  // The privacy notice is public, so it can be linked from invite messages.
+  // Both are public, so they can be linked from invite messages.
   if (window.location.pathname === "/privacy") return <PrivacyScreen />;
+  if (window.location.pathname === "/terms") return <TermsScreen />;
   if (loading) return <main className="page center muted">Loading…</main>;
   if (!user) return <AuthScreen onSignedIn={setUser} />;
   if (!user.onboarded) return <OnboardingScreen user={user} onDone={setUser} />;

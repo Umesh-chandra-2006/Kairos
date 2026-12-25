@@ -16,6 +16,21 @@ Optional but useful before step 4: record the speech-to-text samples described i
 `D:\Kairos-stt-samples\HOW-TO-RECORD.txt` and type out take 1 in `take1.txt` there. They show
 whether a bigger speech-to-text model is worth its slower speed on Indian-accented answers.
 
+## Decide before inviting anyone
+
+Each of these shows highlighted as "[To decide: ...]" on `/terms` or `/privacy` until it is settled:
+
+1. Who runs Kairos: full legal name or company, and city
+2. Minimum age: 18, or younger with a parent's consent
+3. Hosting company and region
+4. Contact address (also `SUPPORT_CONTACT` in `deploy/.env`)
+5. Whether you will read any answers to check the grader
+6. Deleting one recording: by hand when asked, or build a button
+7. Governing law and courts, and the date of the terms
+
+Both texts were written by Claude from what the code does. They are not legal advice: have someone who knows
+India's data protection law read them.
+
 ## Building the Android app (APK)
 
 Expo builds the APK in its cloud for free; you get a download link to share. You need a free

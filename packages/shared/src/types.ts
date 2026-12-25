@@ -119,10 +119,10 @@ export type SurveyAnswer = "agree" | "neutral" | "disagree";
 
 /** What the apps tell people about where their data goes (consent screen, settings, privacy page). */
 export const PRIVACY_SUMMARY = [
-  "Your recordings are private to you. Only you can play them, and the raw audio is deleted after 30 days.",
-  "Speech-to-text runs on the Kairos server. The audio is not sent to any other company.",
-  "To grade content and structure, the text of your answer (not the audio) is sent to an AI model run by OpenRouter or Groq. Their free services may keep that text and use it to improve their models, so do not say anything private in a rep.",
-  "We keep your transcripts, delivery stats and grades so you can see your progress. You can delete your account and all of this at any time in Settings.",
+  "Your voice recording is sent to the Kairos server and stored there. In the app, only you can play it. It is deleted after 30 days.",
+  "The recording is turned into text on that same server. It is not sent to any AI company.",
+  "To grade content and structure, the text of your answer (not the audio) is sent to an AI model through OpenRouter or Groq. That includes your name if you say it. Their free services may keep the text and use it to improve their models, so do not say anything private in a rep.",
+  "We keep your transcripts, delivery stats and grades so you can see your progress. To delete them and your recordings sooner, use Settings, Delete my account. Backup copies of the text are gone after about 16 days.",
 ] as const;
 
 export interface OnboardingInput {

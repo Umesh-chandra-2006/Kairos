@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Linking } from "react-native";
 import type { AppConfig } from "@kairos/shared";
-import { api, errorMessage, PRIVACY_URL, serverAddressMissing } from "../api";
+import { api, errorMessage, PRIVACY_URL, serverAddressMissing, TERMS_URL } from "../api";
 import { useSession } from "../session";
 import { Button, Card, Field, Screen, T } from "../ui";
 
@@ -83,6 +83,9 @@ export function AuthView() {
             hint={inviteOnly ? "Kairos is invite-only for now. Use the code from your invite message." : undefined}
           />
         )}
+        {mode === "register" && (
+          <T variant="hint">By creating an account you confirm you are 18 or over and agree to the terms of service (link below).</T>
+        )}
         {error && <T variant="error">{error}</T>}
         <Button
           kind="primary"
@@ -110,6 +113,7 @@ export function AuthView() {
         }}
       />
       <Button kind="link" label="Privacy notice" onPress={() => void Linking.openURL(PRIVACY_URL)} />
+      <Button kind="link" label="Terms of service" onPress={() => void Linking.openURL(TERMS_URL)} />
     </Screen>
   );
 }
