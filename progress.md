@@ -231,3 +231,9 @@ Decisions: One codebase, D:\Kairos (user, 2026-12-25). The patch was made for th
 Dependency: kaldi-native-fbank 1.24.0 (sound features both new models need); has Linux ARM and x86 wheels.
 Broken/blocked: MySQL97 is stopped and starting it was refused (administrator rights), so the 21 database tests and a live rep have not run. Docker image not built. Old copies still on disk: D:\k, D:\Kairos-archive, D:\kairos-interview-prep, each with files that are saved nowhere else.
 Next: User starts MySQL97 as administrator; run the integration tests, then pnpm dev:api and dev:web and have the user record one rep with ums. Copy take 1 is safe in D:\Kairos-stt-samples; the API deletes the original at start.
+
+## 2026-12-25 23:30
+Done: Moved D:\k and D:\kairos-interview-prep into D:\Kairos-archive (user approved). User started MySQL97. The 21 database tests pass after one test's text got the comma that real transcripts have ("you know, basically"). Dry run of the built API on kairos_test with real speech-to-text and the mock grader: register, onboard and two recordings graded; 42 s until speech-to-text was ready, then 32 s (take 1) and 20 s (script 1). Files: apps/api/src/test/integration.test.ts, tasks.md, progress.md.
+Decisions: Kept the comma rule for "you know"; the old test text had none.
+Broken/blocked: Slower than alone (11 to 13 s) with MySQL and the API running on this PC; probably memory, not confirmed. Real ums from a real voice still unproven. Docker image not built.
+Next: Start pnpm dev:api, wait for "Speech-to-text worker ready", start pnpm dev:web, and have the user record one rep with deliberate ums at http://localhost:5173; show the transcript and count the ums together. Then ask before the ten-transcript test (20 OpenRouter requests), then ask about merging word-for-word into master.

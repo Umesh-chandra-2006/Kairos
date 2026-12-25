@@ -223,7 +223,7 @@ describe.skipIf(!ready)("API with database", () => {
   it("measures delivery from timestamps: fillers and pauses over 2 seconds", async () => {
     const { token } = await register();
     await onboard(token);
-    const words = wordsFromText(`um ${GOOD_ANSWER} you know basically`, 30_000);
+    const words = wordsFromText(`um ${GOOD_ANSWER} you know, basically`, 30_000);
     // Open a 3-second gap after the 10th word by shifting everything after it.
     const shifted = words.map((w, i) => (i > 10 ? { ...w, startMs: w.startMs + 3_000, endMs: w.endMs + 3_000 } : w));
     const res = await postTake(token, lessonIds[0]!, audio({ words: shifted, durationMs: 33_000 }));
