@@ -36,7 +36,7 @@ services:
       HELD_GRADE_RETRY_MINUTES: ${HELD_GRADE_RETRY_MINUTES:-10}
       AI_PROVIDER: auto
       # Speech-to-text, on this server.
-      ASR_PROVIDER: localwhisper
+      ASR_PROVIDER: ${ASR_PROVIDER:-localwhisper}
       WHISPER_MODEL: ${WHISPER_MODEL:-small}
       STT_THREADS: ${STT_THREADS:-4}
       STT_TIMEOUT_MS: ${STT_TIMEOUT_MS:-150000}

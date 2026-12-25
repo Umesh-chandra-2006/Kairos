@@ -32,7 +32,26 @@ Without `faster-whisper` installed or without `OPENROUTER_API_KEY`, the API in d
 speech-to-text and a mock grader and logs a warning. Transcripts and bands are then fake. Production refuses to start
 without the key and never uses the mocks.
 
-Real speech-to-text: `pip install faster-whisper` (ffmpeg must be on the PATH).
+### Speech-to-text
+
+All of it is open source and runs on this machine. `ASR_PROVIDER` picks one:
+
+| Value | What it does |
+| --- | --- |
+| `localwhisper` | Whisper (`WHISPER_MODEL`, default `small`). Tends to leave out "um" and "uh", so filler counts come out low |
+| `verbatim` | Writes down every um, uh and repeat: Cohere Transcribe 2.0 Nano for the words, NVIDIA FastConformer CTC for the times, Whisper base to name the language |
+| `auto` | `localwhisper` if installed, else the mock (development only) |
+
+Use a Python environment of its own and point `STT_PYTHON` at it:
+
+```sh
+pip install faster-whisper                                   # localwhisper
+pip install faster-whisper kaldi-native-fbank onnxruntime    # verbatim
+python apps/api/scripts/transcribe_verbatim.py --download    # verbatim: about 1.2 GB, once, before the first rep
+```
+
+`KAIROS_ASR_MODELS` and `HF_HOME` choose where the models are kept. FastConformer is CC-BY-4.0: credit NVIDIA in
+the app before `verbatim` goes live.
 
 ## Test
 

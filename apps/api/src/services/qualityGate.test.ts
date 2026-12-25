@@ -19,6 +19,7 @@ function asr(overrides: Partial<ASRResult> & { text?: string; confidence?: numbe
     words,
     language: overrides.language ?? "en",
     ...(overrides.languageProbability !== undefined ? { languageProbability: overrides.languageProbability } : {}),
+    ...(overrides.minMeanConfidence !== undefined ? { minMeanConfidence: overrides.minMeanConfidence } : {}),
     durationMs,
     provider: "mock",
     modelVersion: "mock",
@@ -91,6 +92,9 @@ describe("checkQuality", () => {
 
   it("asks for a retry on a noisy, low-confidence recording", () => {
     expect(checkQuality(asr({ confidence: 0.3 }))).toMatchObject({ ok: false, reason: "noisy" });
+    // A provider with its own scale sets its own limit.
+    expect(checkQuality(asr({ confidence: 0.7 }))).toEqual({ ok: true });
+    expect(checkQuality(asr({ confidence: 0.7, minMeanConfidence: 0.75 }))).toMatchObject({ ok: false, reason: "noisy" });
   });
 
   it("asks for a retry on non-English speech, even when short", () => {

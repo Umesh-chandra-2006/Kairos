@@ -65,7 +65,10 @@ const envSchema = z
     AI_PROVIDER: z.enum(["auto", "openrouter", "mock"]).default("auto"),
 
     // --- Speech-to-text (open source, runs on this server) ---
-    ASR_PROVIDER: z.enum(["auto", "localwhisper", "mock"]).default("auto"),
+    /** verbatim keeps um, uh and repeats (scripts/transcribe_verbatim.py); localwhisper drops them. */
+    ASR_PROVIDER: z.enum(["auto", "localwhisper", "verbatim", "mock"]).default("auto"),
+    /** The Python that has the speech-to-text packages. Empty: the first suitable one on PATH. */
+    STT_PYTHON: z.string().default(""),
     WHISPER_MODEL: z.string().default("small"),
     /** CPU threads for speech-to-text; 0 lets the engine decide. */
     STT_THREADS: z.coerce.number().int().min(0).default(0),

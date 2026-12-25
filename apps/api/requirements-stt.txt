@@ -1,4 +1,4 @@
-# Speech-to-text worker (scripts/transcribe.py), for the server image.
+# Speech-to-text workers (scripts/transcribe.py and transcribe_verbatim.py), for the server image.
 # Every package is pinned so each build is the same. Checked on 2026-12-20: all have
 # binary wheels for Linux x86_64 and aarch64 (Oracle Ampere) on Python 3.11.
 faster-whisper==1.2.1
@@ -16,6 +16,7 @@ httpcore2==2.18.1
 httpx2==2.18.1
 huggingface_hub==2.8.0
 idna==3.22
+kaldi-native-fbank==1.24.0
 numpy==2.4.6
 onnxruntime==1.32.0
 packaging==26.4

@@ -2,6 +2,7 @@ import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
+import { LocalVerbatimProvider } from "./localVerbatim";
 import { LocalWhisperProvider, WhisperWorker, type WorkerCommand } from "./localWhisper";
 import { ASRBusyError } from "./types";
 
@@ -144,6 +145,19 @@ describe("LocalWhisperProvider", () => {
     } finally {
       provider.stop();
       await Promise.allSettled(slow);
+    }
+  });
+
+  it("names the word-for-word provider on its own results", async () => {
+    const provider = new LocalVerbatimProvider(launcher());
+    try {
+      await expect(provider.transcribe(Buffer.from("ok"), "audio/webm")).resolves.toMatchObject({
+        provider: "verbatim",
+        modelVersion: "cohere-transcribe-2.0-nano:verbatim",
+        languageProbability: 0.42,
+      });
+    } finally {
+      provider.stop();
     }
   });
 

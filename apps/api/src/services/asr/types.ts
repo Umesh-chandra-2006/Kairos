@@ -22,6 +22,11 @@ export interface ASRResult {
   durationMs: number;
   provider: string;
   modelVersion: string;
+  /**
+   * Mean word confidence below this means "too noisy to grade". Each model has
+   * its own scale; absent means the quality gate's default (set for Whisper).
+   */
+  minMeanConfidence?: number;
   /** False when words were not timed by the model. Delivery stats must not be computed then. */
   hasRealTimestamps: boolean;
 }

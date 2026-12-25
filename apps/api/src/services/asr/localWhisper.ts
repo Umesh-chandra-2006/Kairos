@@ -46,10 +46,11 @@ function runOnce(cmd: string, args: string[], timeoutMs: number): Promise<number
   });
 }
 
-/** The first Python on PATH that can import faster_whisper, or null. */
-async function findPython(): Promise<string | null> {
-  for (const py of PYTHON_CANDIDATES) {
-    if ((await runOnce(py, ["-c", "import faster_whisper"], 60_000)) === 0) return py;
+/** STT_PYTHON if set, else the first Python on PATH, that can import `modules`; null when none can. */
+export async function findPython(modules: string): Promise<string | null> {
+  const chosen = getEnv().STT_PYTHON;
+  for (const py of chosen ? [chosen] : PYTHON_CANDIDATES) {
+    if ((await runOnce(py, ["-c", `import ${modules}`], 60_000)) === 0) return py;
   }
   return null;
 }
@@ -213,7 +214,11 @@ function extensionFor(mimeType: string): string {
  * Open source, no cost per rep, and no audio leaves the server.
  */
 export class LocalWhisperProvider implements ASRProvider {
-  readonly name = "localwhisper";
+  readonly name: string = "localwhisper";
+  /** See ASRResult.minMeanConfidence. */
+  protected readonly minMeanConfidence: number | undefined = undefined;
+  /** What the Python must be able to import. */
+  protected readonly modules: string = "faster_whisper";
   private python: Promise<string | null> | null = null;
   private readonly worker: WhisperWorker;
   /** Recordings received and not yet answered, counted from the moment they arrive. */
@@ -225,14 +230,15 @@ export class LocalWhisperProvider implements ASRProvider {
       launch ??
         (async () => {
           const python = await this.findPython();
-          if (!python) throw new Error("faster-whisper is not installed (pip install faster-whisper)");
-          const env = getEnv();
-          return {
-            command: python,
-            args: [SCRIPT_PATH, "--serve", "--model", env.WHISPER_MODEL, "--threads", String(env.STT_THREADS)],
-          };
+          if (!python) throw new Error(`No Python can import ${this.modules} (see README.md, speech-to-text)`);
+          return { command: python, args: this.workerArgs() };
         }),
     );
+  }
+
+  protected workerArgs(): string[] {
+    const env = getEnv();
+    return [SCRIPT_PATH, "--serve", "--model", env.WHISPER_MODEL, "--threads", String(env.STT_THREADS)];
   }
 
   get modelVersion(): string {
@@ -240,11 +246,11 @@ export class LocalWhisperProvider implements ASRProvider {
   }
 
   private findPython(): Promise<string | null> {
-    if (!this.python) this.python = findPython();
+    if (!this.python) this.python = findPython(this.modules);
     return this.python;
   }
 
-  /** Cheap availability probe (cached): a Python that can import faster_whisper. */
+  /** Cheap availability probe (cached): a Python that can import what the worker needs. */
   async available(): Promise<boolean> {
     return (await this.findPython()) !== null;
   }
@@ -281,6 +287,7 @@ export class LocalWhisperProvider implements ASRProvider {
         durationMs: result.durationMs,
         provider: this.name,
         modelVersion: this.modelVersion,
+        minMeanConfidence: this.minMeanConfidence,
         hasRealTimestamps: true,
       };
     } finally {

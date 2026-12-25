@@ -33,6 +33,8 @@ export default defineConfig({
       JWT_SECRET: "test-secret-test-secret-test-secret-0000",
       LOG_LEVEL: "silent",
       // Keep test runs independent of the developer's .env choices.
+      ASR_PROVIDER: "auto",
+      AI_PROVIDER: "auto",
       INVITE_CODES_A: "",
       INVITE_CODES_B: "",
       REGISTRATION_MODE: "open",

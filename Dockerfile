@@ -29,14 +29,14 @@ ENV PATH=/opt/stt/bin:$PATH
 # pnpm-workspace.yaml marks the project root for the bundled server.
 COPY --from=build /app/pnpm-workspace.yaml ./
 COPY --from=build /app/apps/api/dist ./apps/api/dist
-COPY --from=build /app/apps/api/scripts/transcribe.py ./apps/api/scripts/transcribe.py
+COPY --from=build /app/apps/api/scripts/transcribe.py /app/apps/api/scripts/transcribe_verbatim.py ./apps/api/scripts/
 COPY --from=build /app/apps/web/dist ./apps/web/dist
 COPY --from=build /app/packages/db/migrations ./packages/db/migrations
 # Runs as the image's unprivileged "node" user. The two volumes hold the raw
 # audio (deleted after 30 days) and the downloaded speech-to-text model.
 RUN mkdir -p /data/audio /home/node/.cache/huggingface && chown -R node:node /data /home/node/.cache
 USER node
-ENV AUDIO_DIR=/data/audio HF_HOME=/home/node/.cache/huggingface
+ENV AUDIO_DIR=/data/audio HF_HOME=/home/node/.cache/huggingface KAIROS_ASR_MODELS=/home/node/.cache/huggingface/kairos-asr
 VOLUME ["/data", "/home/node/.cache/huggingface"]
 EXPOSE 4000
 CMD ["node", "apps/api/dist/index.cjs"]

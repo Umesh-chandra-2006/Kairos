@@ -1,4 +1,9 @@
 ## Now
+D:\Kairos is the only Kairos codebase (user decision, 2026-12-25). Work is on branch word-for-word; master is unchanged until the user says to merge.
+- [ ] Word-for-word speech-to-text: built and tried on real models; waits on MySQL97 (needs an administrator to start) for the 21 database tests and one live rep, then on the user's ears for the um count
+- [ ] Ten-transcript test (ums in and out, do bands move): needs the user's OK, uses 20 of the 50 daily OpenRouter requests
+- [ ] Delivery filler limits (2 and 6 a minute) were set for Whisper, which drops ums; re-tune on real reps
+- [ ] Credit NVIDIA (FastConformer, CC-BY-4.0) in both apps before verbatim goes live
 Launch work, started 2026-12-20 ("fix everything, make it ready to launch"). User decisions that day: Oracle Cloud free ARM server; Android APK through EAS; free AI models only, OpenRouter free plus Groq free plan, and held grades past all caps; kill gate uses a rep on exactly day N; MySQL97 start/stop, local commits, installs, model downloads and local Docker allowed.
 - [ ] L6 Deployment for the Oracle free ARM server: files written, NOT committed, image NOT yet built (local test build stopped mid-way at session end): Dockerfile (unprivileged user, pinned Python venv), apps/api/requirements-stt.txt, deploy/docker-compose.prod.yml, Caddyfile, backup.sh, setup-server.sh, update.sh, deploy/README.md, .env examples
 - [ ] L8 Launch docs: LAUNCH.md and the /privacy page written, NOT committed; also uncommitted: STT busy limit (STT_MAX_QUEUE), privacy links in both apps, mobile "built without server address" message

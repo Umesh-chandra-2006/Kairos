@@ -43,6 +43,21 @@ describe("computeDeliveryStats", () => {
     expect(countFillers(wordsFromText(text, 10_000))).toBe(0);
   });
 
+  it("counts hesitation sounds however they are written", () => {
+    expect(countFillers(wordsFromText("Umm hmm ahh erm er uhm mm Uh, um...", 10_000))).toBe(9);
+    expect(countFillers(wordsFromText("a her am home hum era", 10_000))).toBe(0);
+  });
+
+  it("counts 'you know' only where a comma sets it apart", () => {
+    expect(countFillers(wordsFromText("So, you know, I left", 10_000))).toBe(1);
+    expect(countFillers(wordsFromText("Do you know Python", 10_000))).toBe(0);
+  });
+
+  it("leaves hesitation sounds out of the pace", () => {
+    const s = computeDeliveryStats(wordsFromText("Um, I uh built it", 60_000), 60_000);
+    expect(s).toMatchObject({ wordCount: 3, wpm: 3, fillers: 2 });
+  });
+
   it("ignores everything after the 90 second cap", () => {
     const words = [w("early", 1_000, 1_400), w("late", MAX_TAKE_MS + 10, MAX_TAKE_MS + 400)];
     const s = computeDeliveryStats(words, 120_000);

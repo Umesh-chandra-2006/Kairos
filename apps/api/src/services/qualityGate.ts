@@ -20,7 +20,7 @@ export const RETRY_MESSAGES: Record<RetryReason, string> = {
 
 export const MIN_DURATION_MS = 10_000;
 export const MIN_WORDS = 15;
-/** Mean word probability below this means the transcript cannot be trusted. */
+/** Mean word probability below this means the transcript cannot be trusted, unless the provider sets its own limit. */
 export const MIN_MEAN_CONFIDENCE = 0.55;
 
 export type GateResult = { ok: true } | { ok: false; reason: RetryReason; message: string };
@@ -40,7 +40,7 @@ export function checkQuality(asr: ASRResult, options: { nonEnglishMinProb?: numb
   if (asr.durationMs < MIN_DURATION_MS || words.length < MIN_WORDS) return fail("too_short");
 
   const meanConfidence = words.reduce((sum, w) => sum + w.confidence, 0) / words.length;
-  if (meanConfidence < MIN_MEAN_CONFIDENCE) return fail("noisy");
+  if (meanConfidence < (asr.minMeanConfidence ?? MIN_MEAN_CONFIDENCE)) return fail("noisy");
 
   return { ok: true };
 }

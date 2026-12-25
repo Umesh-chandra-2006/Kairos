@@ -13,9 +13,10 @@ export const MAX_TAKE_MS = 90_000;
 /** PRD: pauses over 2 seconds. */
 export const LONG_PAUSE_MS = 2_000;
 
-const FILLER_WORDS = new Set(["um", "umm", "uh", "uhh", "er", "erm", "ah", "hmm", "mm", "basically", "actually", "literally"]);
+/** um, umm, uhm, uh, ah, er, erm, hmm, mm, however long: sounds, not words. */
+const HESITATION = /^(?:u+h*m+|u+h+|a+h+|e+r+m*|h+m+|m{2,})$/;
+const FILLER_WORDS = new Set(["basically", "actually", "literally"]);
 const FILLER_PHRASES: Array<[string, string]> = [
-  ["you", "know"],
   ["i", "mean"],
   ["kind", "of"],
   ["sort", "of"],
@@ -23,6 +24,7 @@ const FILLER_PHRASES: Array<[string, string]> = [
 
 export interface DeliveryStats {
   durationSec: number;
+  /** Words said, without hesitation sounds, so that a string of ums does not read as a faster pace. */
   wordCount: number;
   /** Words per minute over the whole take. */
   wpm: number;
@@ -43,11 +45,19 @@ export function capWords(words: ASRWord[]): ASRWord[] {
 }
 
 export function countFillers(words: ASRWord[]): number {
-  const tokens = words.map((w) => normalizeWord(w.word)).filter(Boolean);
+  const spoken = words.filter((w) => normalizeWord(w.word));
+  const tokens = spoken.map((w) => normalizeWord(w.word));
+  const comma = (i: number) => /,$/.test(spoken[i]?.word.trim() ?? "");
   let count = 0;
   for (let i = 0; i < tokens.length; i++) {
-    if (FILLER_WORDS.has(tokens[i]!)) {
+    if (HESITATION.test(tokens[i]!) || FILLER_WORDS.has(tokens[i]!)) {
       count++;
+      continue;
+    }
+    // "so, you know, I left" has a filler; "do you know Python" does not.
+    if (tokens[i] === "you" && tokens[i + 1] === "know" && (comma(i + 1) || comma(i - 1))) {
+      count++;
+      i++;
       continue;
     }
     if (FILLER_PHRASES.some(([a, b]) => tokens[i] === a && tokens[i + 1] === b)) {
@@ -66,6 +76,7 @@ export function computeDeliveryStats(words: ASRWord[], durationMs: number): Deli
     return { durationSec, wordCount: 0, wpm: 0, fillers: 0, pauses: 0, longestPauseMs: 0 };
   }
 
+  const wordCount = clean.filter((w) => !HESITATION.test(normalizeWord(w.word))).length;
   let pauses = 0;
   let longestPauseMs = 0;
   for (let i = 1; i < clean.length; i++) {
@@ -78,8 +89,8 @@ export function computeDeliveryStats(words: ASRWord[], durationMs: number): Deli
 
   return {
     durationSec,
-    wordCount: clean.length,
-    wpm: round(clean.length / (cappedMs / 60_000), 1),
+    wordCount,
+    wpm: round(wordCount / (cappedMs / 60_000), 1),
     fillers: countFillers(clean),
     pauses,
     longestPauseMs,
