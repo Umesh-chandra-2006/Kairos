@@ -1,5 +1,8 @@
 ## Now
-D:\Kairos is the only Kairos codebase (user decision, 2026-12-25). Work is on branch word-for-word; master is unchanged until the user says to merge.
+D:\Kairos is the only Kairos codebase (user decision, 2026-12-25). Work is on branch one-kairos (from word-for-word); master is unchanged until the user says to merge. Nothing is pushed.
+- [ ] Bug fixes on one-kairos: table shown to the user 2026-12-25, waits on their yes; one commit and one test each
+- [ ] Run on the user's Android phone and record one full 90-second rep
+- [ ] User decisions on the terms and privacy pages (list in LAUNCH.md, "Decide before inviting anyone")
 - [ ] Word-for-word speech-to-text: built and tried on real models; all tests pass, database tests included; waits on the user's live rep with ums (planned 2026-12-26) and their ears for the um count
 - [ ] Ten-transcript test (ums in and out, do bands move): needs the user's OK, uses 20 of the 50 daily OpenRouter requests
 - [ ] Delivery filler limits (2 and 6 a minute) were set for Whisper, which drops ums; re-tune on real reps
