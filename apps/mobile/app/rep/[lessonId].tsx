@@ -3,19 +3,20 @@ import { ActivityIndicator, View } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { AudioModule, AudioQuality, IOSOutputFormat, setAudioModeAsync, useAudioRecorder, type RecordingOptions } from "expo-audio";
 import {
-  ApiError,
+  canSendLater,
   findLesson,
   formatClock,
   MAX_TAKE_SECONDS,
   newClientKey,
   PREP_SECONDS,
+  sendRecording,
   type SubmitTakeResult,
   type SurveyAnswer,
 } from "@kairos/shared";
 import { api, deleteFile, errorMessage, submitTake } from "../../src/api";
 import { TakeResultCard } from "../../src/screens/TakeResultCard";
 import { useSession } from "../../src/session";
-import { saveUnsent } from "../../src/unsent";
+import { removeUnsent, saveUnsent } from "../../src/unsent";
 import { Button, Card, Row, Screen, T, useTheme } from "../../src/ui";
 
 /** Mono 16 kHz AAC: small uploads that speech-to-text handles well. */
@@ -50,14 +51,7 @@ const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 interface Recording {
   uri: string;
   clientKey: string;
-}
-
-/**
- * No connection, a busy server or a short rate limit: the same recording can be sent again later.
- * The daily maximum and a deleted lesson are final, so those recordings are not kept.
- */
-function canSendLater(err: unknown): boolean {
-  return err instanceof ApiError && err.retryable;
+  finishedAt: number;
 }
 
 export default function RepScreen() {
@@ -81,30 +75,42 @@ export default function RepScreen() {
     async (recording: Recording) => {
       lastRecordingRef.current = recording;
       setPhase({ name: "grading" });
-      try {
-        const result = await submitTake(lessonId, recording.uri, recording.clientKey);
-        lastRecordingRef.current = null;
-        // The server has the audio now; the copy on the phone is not needed.
-        void deleteFile(recording.uri);
-        if (result.status === "retry") {
-          setPhase({ name: "retry", message: result.message });
-        } else {
-          setSurveyDone(false);
-          setPhase({ name: "result", result });
-          void reloadPath();
-        }
-      } catch (err) {
-        const later = canSendLater(err);
-        if (later && user) {
-          await saveUnsent({ userId: user.id, lessonId, clientKey: recording.clientKey, fromUri: recording.uri });
-        }
+      const { clientKey, finishedAt } = recording;
+      let uri = recording.uri;
+      const sent = await sendRecording({
+        keep: async () => {
+          if (!user) return false;
+          const saved = await saveUnsent({ userId: user.id, lessonId, clientKey, fromUri: uri, savedAt: finishedAt });
+          if (!saved) return false;
+          // From here on the safe copy is the only one.
+          if (saved !== uri) void deleteFile(uri);
+          uri = saved;
+          lastRecordingRef.current = { uri, clientKey, finishedAt };
+          return true;
+        },
+        send: () => submitTake(lessonId, uri, clientKey),
+        forget: async () => {
+          await removeUnsent(clientKey);
+          await deleteFile(uri);
+        },
+      });
+      if (!sent.ok) {
         setPhase({
           name: "error",
-          message: later
-            ? `${errorMessage(err)} Your recording is saved on this phone: send it again in a few minutes, here or from the home screen.`
-            : errorMessage(err),
-          canResubmit: later,
+          message: sent.kept
+            ? `${errorMessage(sent.error)} Your recording is saved on this phone: send it again in a few minutes, here or from the home screen.`
+            : errorMessage(sent.error),
+          canResubmit: canSendLater(sent.error),
         });
+        return;
+      }
+      lastRecordingRef.current = null;
+      if (sent.result.status === "retry") {
+        setPhase({ name: "retry", message: sent.result.message });
+      } else {
+        setSurveyDone(false);
+        setPhase({ name: "result", result: sent.result });
+        void reloadPath();
       }
     },
     [lessonId, reloadPath, user],
@@ -119,7 +125,7 @@ export default function RepScreen() {
       setPhase({ name: "error", message: "The recording could not be saved. Please try again.", canResubmit: false });
       return;
     }
-    await submit({ uri, clientKey: newClientKey() });
+    await submit({ uri, clientKey: newClientKey(), finishedAt: Date.now() });
   }, [recorder, submit]);
 
   const beginRecording = useCallback(async () => {

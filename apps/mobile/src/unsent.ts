@@ -2,9 +2,9 @@ import * as FileSystem from "expo-file-system/legacy";
 import * as SecureStore from "expo-secure-store";
 
 /**
- * The last recording that could not be sent (no connection, or the server was
- * busy). It is copied out of the cache so the phone does not clear it, and
- * kept for the user who made it. Only one is kept.
+ * Recordings the server has not answered for yet. Each is copied out of the
+ * cache before it is sent, so closing the app, a lost connection or a busy
+ * server does not lose the user's answer. Offered only to the user who made it.
  */
 export interface UnsentRecording {
   userId: number;
@@ -12,44 +12,63 @@ export interface UnsentRecording {
   /** Sent as the Idempotency-Key, so a resend can never count twice. */
   clientKey: string;
   uri: string;
+  /** When the recording was finished. */
   savedAt: number;
 }
 
 const DIR = `${FileSystem.documentDirectory ?? ""}unsent/`;
-const META = `${DIR}latest.json`;
 /** Older recordings are dropped: the moment has passed. */
 const MAX_AGE_MS = 3 * 86_400_000;
 
-/** Never throws: if the phone cannot store it, nothing is kept. */
-export async function saveUnsent(input: { userId: number; lessonId: number; clientKey: string; fromUri: string }): Promise<void> {
+/** Copies the recording to a safe place and returns its new address, or null if the phone cannot store it. */
+export async function saveUnsent(input: {
+  userId: number;
+  lessonId: number;
+  clientKey: string;
+  fromUri: string;
+  savedAt: number;
+}): Promise<string | null> {
   try {
     await FileSystem.makeDirectoryAsync(DIR, { intermediates: true }).catch(() => undefined);
     const uri = `${DIR}${input.clientKey}.m4a`;
     if (input.fromUri !== uri) await FileSystem.copyAsync({ from: input.fromUri, to: uri });
-    for (const name of await FileSystem.readDirectoryAsync(DIR)) {
-      if (`${DIR}${name}` !== uri && name !== "latest.json") await FileSystem.deleteAsync(`${DIR}${name}`, { idempotent: true });
-    }
-    const record: UnsentRecording = { userId: input.userId, lessonId: input.lessonId, clientKey: input.clientKey, uri, savedAt: Date.now() };
-    await FileSystem.writeAsStringAsync(META, JSON.stringify(record));
-  } catch {
-    // Nothing kept; the user can record again.
-  }
-}
-
-export async function loadUnsent(userId: number): Promise<UnsentRecording | null> {
-  try {
-    const found = JSON.parse(await FileSystem.readAsStringAsync(META)) as UnsentRecording;
-    if (Date.now() - found.savedAt > MAX_AGE_MS) {
-      await clearUnsent();
-      return null;
-    }
-    if (found.userId !== userId) return null;
-    return (await FileSystem.getInfoAsync(found.uri)).exists ? found : null;
+    const record: UnsentRecording = {
+      userId: input.userId,
+      lessonId: input.lessonId,
+      clientKey: input.clientKey,
+      uri,
+      savedAt: input.savedAt,
+    };
+    await FileSystem.writeAsStringAsync(`${DIR}${input.clientKey}.json`, JSON.stringify(record));
+    return uri;
   } catch {
     return null;
   }
 }
 
+/** The oldest recording still waiting for this user. Expired ones are deleted on the way. */
+export async function loadUnsent(userId: number): Promise<UnsentRecording | null> {
+  const names = await FileSystem.readDirectoryAsync(DIR).catch(() => [] as string[]);
+  const fresh: UnsentRecording[] = [];
+  for (const name of names.filter((n) => n.endsWith(".json"))) {
+    try {
+      const found = JSON.parse(await FileSystem.readAsStringAsync(`${DIR}${name}`)) as UnsentRecording;
+      if (Date.now() - found.savedAt > MAX_AGE_MS) await removeUnsent(found.clientKey);
+      else if (found.userId === userId && (await FileSystem.getInfoAsync(found.uri)).exists) fresh.push(found);
+    } catch {
+      // Half-written when the app was closed: skip it.
+    }
+  }
+  return fresh.sort((a, b) => a.savedAt - b.savedAt)[0] ?? null;
+}
+
+export async function removeUnsent(clientKey: string): Promise<void> {
+  for (const ext of ["json", "m4a"]) {
+    await FileSystem.deleteAsync(`${DIR}${clientKey}.${ext}`, { idempotent: true }).catch(() => undefined);
+  }
+}
+
+/** Deletes every waiting recording. */
 export async function clearUnsent(): Promise<void> {
   await FileSystem.deleteAsync(DIR, { idempotent: true }).catch(() => undefined);
 }

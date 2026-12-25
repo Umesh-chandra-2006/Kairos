@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { BAND_LABELS, findLesson, type Band, type PathLesson, type PathView, type PublicUser } from "@kairos/shared";
 import { api, errorMessage } from "../api";
-import { clearUnsent, loadUnsent, seenHeldTakes, type UnsentRecording } from "../unsent";
+import { loadUnsent, removeUnsent, seenHeldTakes, type UnsentRecording } from "../unsent";
 
 interface Props {
   user: PublicUser;
@@ -26,7 +26,7 @@ function shortDate(date: string): string {
   return new Date(`${date}T12:00:00`).toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" });
 }
 
-/** A recording that could not be sent earlier (kept on this device), with a button to send it. */
+/** A recording the server has not answered for yet (kept on this device), with a button to send it. */
 function UnsentCard({ userId, onSent }: { userId: number; onSent: (takeId: number | null, message?: string) => void }) {
   const [unsent, setUnsent] = useState<UnsentRecording | null>(null);
   const [busy, setBusy] = useState(false);
@@ -43,32 +43,41 @@ function UnsentCard({ userId, onSent }: { userId: number; onSent: (takeId: numbe
     setError(null);
     try {
       const result = await api.submitTake(recording.lessonId, recording.audio, recording.clientKey);
-      await clearUnsent();
-      setUnsent(null);
+      await removeUnsent(recording.clientKey);
+      setUnsent(await loadUnsent(userId));
       onSent(result.status === "retry" ? null : result.take.id, result.status === "retry" ? result.message : undefined);
     } catch (err) {
-      setError(errorMessage(err));
+      // The rep screen may have finished sending it in the meantime.
+      const waiting = await loadUnsent(userId);
+      if (waiting?.clientKey === recording.clientKey) {
+        setError(errorMessage(err));
+      } else {
+        setUnsent(waiting);
+        onSent(null);
+      }
+    } finally {
       setBusy(false);
     }
   }
 
-  async function discard() {
-    await clearUnsent();
-    setUnsent(null);
+  async function discard(recording: UnsentRecording) {
+    await removeUnsent(recording.clientKey);
+    setUnsent(await loadUnsent(userId));
   }
 
   return (
     <section className="card stack today-card">
       <p className="eyebrow">Not sent yet</p>
       <p>
-        Your recording from {new Date(unsent.savedAt).toLocaleString(undefined, { weekday: "short", hour: "numeric", minute: "2-digit" })}{" "}
-        did not reach Kairos. It is saved on this device.
+        Kairos has not finished with your recording from{" "}
+        {new Date(unsent.savedAt).toLocaleString(undefined, { weekday: "short", hour: "numeric", minute: "2-digit" })}. It is saved on this
+        device.
       </p>
       {error && <p className="error">{error}</p>}
       <button className="btn primary" disabled={busy} onClick={() => void send(unsent)}>
         {busy ? "Sending… this can take a minute" : "Send it now"}
       </button>
-      <button className="link" disabled={busy} onClick={() => void discard()}>
+      <button className="link" disabled={busy} onClick={() => void discard(unsent)}>
         Delete it
       </button>
     </section>

@@ -2,16 +2,16 @@ import { useCallback, useEffect, useState } from "react";
 import { ActivityIndicator, View } from "react-native";
 import { useFocusEffect, useRouter } from "expo-router";
 import { findLesson, type PathLesson } from "@kairos/shared";
-import { deleteFile, errorMessage, submitTake } from "../api";
+import { errorMessage, submitTake } from "../api";
 import { useSession } from "../session";
-import { clearUnsent, loadUnsent, seenHeldTakes, type UnsentRecording } from "../unsent";
+import { loadUnsent, removeUnsent, seenHeldTakes, type UnsentRecording } from "../unsent";
 import { BandChip, Button, Card, Row, Screen, T, useTheme } from "../ui";
 
 function shortDate(date: string): string {
   return new Date(`${date}T12:00:00`).toDateString().slice(0, 10);
 }
 
-/** A recording that could not be sent earlier (kept on this phone), with a button to send it. */
+/** A recording the server has not answered for yet (kept on this phone), with a button to send it. */
 function UnsentCard({ userId, onSent }: { userId: number; onSent: (takeId: number | null, message?: string) => void }) {
   const t = useTheme();
   const [unsent, setUnsent] = useState<UnsentRecording | null>(null);
@@ -32,27 +32,33 @@ function UnsentCard({ userId, onSent }: { userId: number; onSent: (takeId: numbe
     setError(null);
     try {
       const result = await submitTake(recording.lessonId, recording.uri, recording.clientKey);
-      await clearUnsent();
-      setUnsent(null);
+      await removeUnsent(recording.clientKey);
+      setUnsent(await loadUnsent(userId));
       onSent(result.status === "retry" ? null : result.take.id, result.status === "retry" ? result.message : undefined);
     } catch (err) {
-      setError(errorMessage(err));
+      // The rep screen may have finished sending it in the meantime.
+      const waiting = await loadUnsent(userId);
+      if (waiting?.clientKey === recording.clientKey) {
+        setError(errorMessage(err));
+      } else {
+        setUnsent(waiting);
+        onSent(null);
+      }
     } finally {
       setBusy(false);
     }
   }
 
   async function discard() {
-    await clearUnsent();
-    await deleteFile(recording.uri);
-    setUnsent(null);
+    await removeUnsent(recording.clientKey);
+    setUnsent(await loadUnsent(userId));
   }
 
   return (
     <Card style={{ borderColor: t.primary }}>
       <T variant="eyebrow">Not sent yet</T>
       <T>
-        Your recording from {new Date(recording.savedAt).toLocaleString()} did not reach Kairos. It is saved on this phone.
+        Kairos has not finished with your recording from {new Date(recording.savedAt).toLocaleString()}. It is saved on this phone.
       </T>
       {error && <T variant="error">{error}</T>}
       <Button kind="primary" label={busy ? "Sending…" : "Send it now"} busy={busy} onPress={() => void send()} />

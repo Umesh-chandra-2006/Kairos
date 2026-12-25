@@ -1,18 +1,19 @@
 import { useEffect, useRef, useState } from "react";
 import {
-  ApiError,
+  canSendLater,
   findLesson,
   formatClock,
   MAX_TAKE_SECONDS,
   newClientKey,
   PREP_SECONDS,
+  sendRecording,
   type PathView,
   type SubmitTakeResult,
   type SurveyAnswer,
 } from "@kairos/shared";
 import { api, errorMessage } from "../api";
 import { measureNoiseDb, NOISE_LIMIT_DB, openMicrophone, recordingSupported, startRecording, type ActiveRecording } from "../recorder";
-import { clearUnsent, saveUnsent } from "../unsent";
+import { removeUnsent, saveUnsent } from "../unsent";
 import { TakeResult } from "./TakeResult";
 
 type Phase =
@@ -29,14 +30,7 @@ type Phase =
 interface Recording {
   audio: Blob;
   clientKey: string;
-}
-
-/**
- * No connection, a busy server or a short rate limit: the same recording can be sent again later.
- * The daily maximum and a deleted lesson are final, so those recordings are not kept.
- */
-function canSendLater(err: unknown): boolean {
-  return err instanceof ApiError && err.retryable;
+  finishedAt: number;
 }
 
 export function RepScreen({ userId, path, lessonId, onExit }: { userId: number; path: PathView; lessonId: number; onExit: () => void }) {
@@ -115,14 +109,14 @@ export function RepScreen({ userId, path, lessonId, onExit }: { userId: number; 
     const stream = streamRef.current;
     if (!stream) return;
     setElapsed(0);
-    recordingRef.current = startRecording(stream, (audio) => void submit({ audio, clientKey: newClientKey() }));
+    recordingRef.current = startRecording(stream, (audio) => void submit({ audio, clientKey: newClientKey(), finishedAt: Date.now() }));
     setPhase({ name: "recording" });
   }
 
   async function stopAndSubmit() {
     const recording = recordingRef.current;
     if (!recording) return;
-    await submit({ audio: await recording.stop(), clientKey: newClientKey() });
+    await submit({ audio: await recording.stop(), clientKey: newClientKey(), finishedAt: Date.now() });
   }
 
   async function submit(recording: Recording) {
@@ -130,28 +124,29 @@ export function RepScreen({ userId, path, lessonId, onExit }: { userId: number; 
     streamRef.current = null;
     lastRecordingRef.current = recording;
     setPhase({ name: "grading" });
-    try {
-      const result = await api.submitTake(lessonId, recording.audio, recording.clientKey);
-      lastRecordingRef.current = null;
-      void clearUnsent();
-      if (result.status === "retry") {
-        setPhase({ name: "retry", message: result.message });
-      } else {
-        setSurveyDone(false);
-        setPhase({ name: "result", result });
-      }
-    } catch (err) {
-      const later = canSendLater(err);
-      if (later) {
-        await saveUnsent({ userId, lessonId, clientKey: recording.clientKey, audio: recording.audio, savedAt: Date.now() });
-      }
+    const { audio, clientKey, finishedAt } = recording;
+    const sent = await sendRecording({
+      keep: () => saveUnsent({ userId, lessonId, clientKey, audio, savedAt: finishedAt }),
+      send: () => api.submitTake(lessonId, audio, clientKey),
+      forget: () => removeUnsent(clientKey),
+    });
+    if (!sent.ok) {
+      const later = canSendLater(sent.error);
       setPhase({
         name: "error",
-        message: later
-          ? `${errorMessage(err)} Your recording is saved on this device: send it again in a few minutes, here or from the home screen.`
-          : errorMessage(err),
+        message: sent.kept
+          ? `${errorMessage(sent.error)} Your recording is saved on this device: send it again in a few minutes, here or from the home screen.`
+          : errorMessage(sent.error),
         canResubmit: later,
       });
+      return;
+    }
+    lastRecordingRef.current = null;
+    if (sent.result.status === "retry") {
+      setPhase({ name: "retry", message: sent.result.message });
+    } else {
+      setSurveyDone(false);
+      setPhase({ name: "result", result: sent.result });
     }
   }
 
