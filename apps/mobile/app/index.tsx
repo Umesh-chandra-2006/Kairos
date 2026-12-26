@@ -1,11 +1,12 @@
 import { ActivityIndicator } from "react-native";
+import { Redirect } from "expo-router";
+import { needsSetup } from "@kairos/shared";
 import { AuthView } from "../src/screens/AuthView";
-import { HomeView } from "../src/screens/HomeView";
 import { OnboardingView } from "../src/screens/OnboardingView";
 import { useSession } from "../src/session";
 import { Screen } from "../src/ui";
 
-/** The gate: sign-in, then onboarding, then the path. */
+/** The gate: sign-in, then onboarding, then the tabs. */
 export default function Index() {
   const { loading, user } = useSession();
   if (loading) {
@@ -16,6 +17,6 @@ export default function Index() {
     );
   }
   if (!user) return <AuthView />;
-  if (!user.onboarded) return <OnboardingView />;
-  return <HomeView />;
+  if (needsSetup(user)) return <OnboardingView />;
+  return <Redirect href="/today" />;
 }

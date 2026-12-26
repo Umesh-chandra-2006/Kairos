@@ -21,6 +21,10 @@ export interface PublicUser {
   reminderTime: string | null;
   timezone: string;
   consentAt: string | null;
+  /** The consent wording they accepted. Below CONSENT_VERSION, the apps ask again. */
+  consentVersion: number;
+  /** Names they say in answers (college, companies, projects), so they are spelled right. */
+  speechNames: string[];
   graderReview: boolean;
   onboarded: boolean;
 }
@@ -95,6 +99,36 @@ export interface TakeView {
   hasAudio: boolean;
 }
 
+/** A rep in the history list, with the question it answered. */
+export interface TakeHistoryItem extends TakeView {
+  prompt: string;
+  unitSkill: string;
+}
+
+export interface HistoryPage {
+  takes: TakeHistoryItem[];
+  /** Pass as `before` for the next page; null on the last one. */
+  nextBefore: number | null;
+}
+
+export const SKILLS = ["content", "structure", "delivery"] as const;
+export type Skill = (typeof SKILLS)[number];
+
+export interface SkillView {
+  /** The middle band of the last 5 graded reps; null before the first. */
+  band: Band | null;
+  /** Null until there are enough earlier reps to compare with. */
+  trend: "up" | "steady" | "down" | null;
+}
+
+export interface ProgressOverview {
+  /** Local dates (YYYY-MM-DD) with a rep, for the last 18 weeks. */
+  activeDates: string[];
+  today: string;
+  totalReps: number;
+  skills: Record<Skill, SkillView> & { gradedTakes: number };
+}
+
 export type RetryReason = "silent" | "too_short" | "noisy" | "non_english" | "no_timestamps";
 
 export type SubmitTakeResult =
@@ -118,6 +152,12 @@ export interface ReplayView {
 
 export type SurveyAnswer = "agree" | "neutral" | "disagree";
 
+/**
+ * The wording of PRIVACY_SUMMARY that people agree to. Raise it when what happens to a recording
+ * changes: the apps then ask again. The server sends recordings to AssemblyAI only from version 2 on.
+ */
+export const CONSENT_VERSION = 1;
+
 /** What the apps tell people about where their data goes (consent screen, settings, privacy page). */
 /** The two boxes about age and reading answers, worded once for both apps. */
 export const ADULT_LABEL = "I am 18 or over, and I agree to the terms of service.";
@@ -133,6 +173,8 @@ export const PRIVACY_SUMMARY = [
 
 export interface OnboardingInput {
   consent?: true;
+  consentVersion?: number;
+  speechNames?: string[];
   graderReview?: boolean;
   inviteCode?: string;
   cohortGroup?: CohortGroup;

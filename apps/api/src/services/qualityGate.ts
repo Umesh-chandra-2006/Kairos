@@ -39,7 +39,7 @@ export function checkQuality(asr: ASRResult, options: { nonEnglishMinProb?: numb
 
   if (asr.durationMs < MIN_DURATION_MS || words.length < MIN_WORDS) return fail("too_short");
 
-  const meanConfidence = words.reduce((sum, w) => sum + w.confidence, 0) / words.length;
+  const meanConfidence = asr.meanConfidence ?? words.reduce((sum, w) => sum + w.confidence, 0) / words.length;
   if (meanConfidence < (asr.minMeanConfidence ?? MIN_MEAN_CONFIDENCE)) return fail("noisy");
 
   return { ok: true };

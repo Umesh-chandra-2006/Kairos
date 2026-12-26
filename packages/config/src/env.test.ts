@@ -40,6 +40,12 @@ describe("loadEnv", () => {
     expect(loadEnv({ ...base, NODE_ENV: "production", OPENROUTER_API_KEY: "sk-x" }).NODE_ENV).toBe("production");
   });
 
+  it("needs a key for AssemblyAI, and uses its European servers", () => {
+    expect(() => loadEnv({ ...base, ASR_PROVIDER: "assemblyai", ASSEMBLYAI_API_KEY: "" })).toThrow(/ASSEMBLYAI_API_KEY/);
+    const env = loadEnv({ ...base, ASR_PROVIDER: "assemblyai", ASSEMBLYAI_API_KEY: "key", ASSEMBLYAI_BASE_URL: undefined });
+    expect(env.ASSEMBLYAI_BASE_URL).toBe("https://api.eu.assemblyai.com/v2");
+  });
+
   it("accepts a Groq key instead of an OpenRouter key in production", () => {
     expect(loadEnv({ ...base, NODE_ENV: "production", OPENROUTER_API_KEY: "", GROQ_API_KEY: "gsk-x" }).GROQ_API_KEY).toBe("gsk-x");
   });

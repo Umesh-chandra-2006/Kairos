@@ -1,13 +1,15 @@
 ## Now
 D:\Kairos is the only Kairos codebase (user decision, 2026-12-25). Work is on branch one-kairos (from word-for-word); master is unchanged until the user says to merge. Nothing is pushed.
 - [ ] Group A fixes done 2026-12-25 on one-kairos (1 logs, 3 app closed while grading, 2 server restart during sign-in renewal, 9 recordings left on the device); to be seen working on the phone
-- [ ] Phone test (vivo V2047, Android 14). App built, NOT installed yet. One check at a time, waiting for the user after each; write problems down, fix nothing until all five are done:
+- [ ] Phone test (vivo V2047, Android 14). App installed; checks 1 and 2 done 2026-12-26, paused before 3 (see progress.md). One check at a time, waiting for the user after each; write problems down, fix nothing until all five are done:
   1. Sign up, 18+ box ticked, optional reading box off
   2. One full 90-second rep with 3 or 4 deliberate ums: show transcript, um count, grade, how long the user waited
   3. Close the app during grading, reopen: the rep is still there and counts once
   4. Internet off mid-rep, finish, internet back on: the recording sends and counts once
   5. Sign out: no recording left on the phone
   Then show the problem list and start Group B only after the user's yes
+- [ ] Phone app: design A, sign-in screen and tabs (Today, Progress, History, Profile) built 2026-12-26; to be seen on the phone (new APK needed)
+- [ ] Speech-to-text: AssemblyAI for the words plus the local model for ums and pauses, with a names list, built and tested 2026-12-26; switched off until the user approves the new privacy, consent and terms text
 - [ ] Group B fixes, after the phone test, in this order: 4 (stuck "waiting"), 5 (late rep counts for its own day, up to 3 days, no future times, one rep a day for streak and weekly number), 8 (failed word timing: pace and pauses "not measured"), 6 (one Hindi word), 7 (offline start), then what the phone test finds
 - [ ] After Group B: all tests, then the Docker setup once from start to finish (ask the user before starting Docker)
 - [ ] Terms and privacy: hosting, contact email and date still open; no invites before they are filled in (LAUNCH.md)
@@ -20,7 +22,7 @@ Launch work, started 2026-12-20 ("fix everything, make it ready to launch"). Use
 - [ ] L6 Deployment for the Oracle free ARM server: files written, NOT committed, image NOT yet built (local test build stopped mid-way at session end): Dockerfile (unprivileged user, pinned Python venv), apps/api/requirements-stt.txt, deploy/docker-compose.prod.yml, Caddyfile, backup.sh, setup-server.sh, update.sh, deploy/README.md, .env examples
 - [ ] L8 Launch docs: LAUNCH.md and the /privacy page written, NOT committed; also uncommitted: STT busy limit (STT_MAX_QUEUE), privacy links in both apps, mobile "built without server address" message
 - [ ] L7 Android APK through EAS: eas.json preview profile has EXPO_PUBLIC_API_URL placeholder; needs the user's Expo login and the server address; not yet bundled locally with expo export
-- [ ] Speech-to-text comparison: small chosen for launch (3.5x faster than medium/turbo/distil on take 1; parakeet broken). WER waits on the user's take1.txt and script recordings in D:\Kairos-stt-samples
+- [ ] Speech-to-text comparison: small chosen for launch (3.5x faster than medium/turbo/distil on take 1; the first parakeet run was a setup fault, see progress.md 2026-12-26). WER waits on the user's take1.txt and script recordings in D:\Kairos-stt-samples
 - [ ] Grade-trust survey not yet seen working in a browser (needs 3 graded reps on one account)
 
 ## Next

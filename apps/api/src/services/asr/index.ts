@@ -1,5 +1,6 @@
 import { getEnv } from "@kairos/config";
 import { logger } from "../../lib/logger";
+import { AssemblyAIProvider } from "./assemblyai";
 import { LocalVerbatimProvider } from "./localVerbatim";
 import { LocalWhisperProvider } from "./localWhisper";
 import { MockASRProvider } from "./mock";
@@ -21,13 +22,13 @@ export async function getASRProvider(): Promise<ASRProvider> {
     cached = new MockASRProvider();
     return cached;
   }
-  if (env.ASR_PROVIDER === "verbatim") {
+  if (env.ASR_PROVIDER === "verbatim" || env.ASR_PROVIDER === "assemblyai") {
     // Chosen by name, so never swapped for another provider: the filler counts would not compare.
     const verbatim = new LocalVerbatimProvider();
     if (!(await verbatim.available())) {
-      throw new Error("ASR_PROVIDER=verbatim, but no Python has its packages (see README.md, speech-to-text)");
+      throw new Error(`ASR_PROVIDER=${env.ASR_PROVIDER}, but no Python has the local model's packages (see README.md, speech-to-text)`);
     }
-    cached = verbatim;
+    cached = env.ASR_PROVIDER === "assemblyai" ? new AssemblyAIProvider(verbatim) : verbatim;
     return cached;
   }
   const whisper = new LocalWhisperProvider();
@@ -49,12 +50,12 @@ export async function getASRProvider(): Promise<ASRProvider> {
  */
 export async function warmUpASR(): Promise<void> {
   const provider = await getASRProvider();
-  if (provider instanceof LocalWhisperProvider) await provider.warmUp();
+  await provider.warmUp?.();
 }
 
 /** Recordings waiting for or in speech-to-text, for the health check. */
 export function asrQueueLength(): number {
-  return cached instanceof LocalWhisperProvider ? cached.queued : 0;
+  return cached?.queued ?? 0;
 }
 
 /** Tests may inject a provider; pass null to reset. */

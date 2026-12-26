@@ -17,7 +17,7 @@ import { api, deleteFile, errorMessage, submitTake } from "../../src/api";
 import { TakeResultCard } from "../../src/screens/TakeResultCard";
 import { useSession } from "../../src/session";
 import { removeUnsent, saveUnsent } from "../../src/unsent";
-import { Button, Card, Row, Screen, T, useTheme } from "../../src/ui";
+import { Button, Card, MomentRing, Row, Screen, T, useTheme } from "../../src/ui";
 
 /** Mono 16 kHz AAC: small uploads that speech-to-text handles well. */
 const RECORDING_OPTIONS: RecordingOptions = {
@@ -256,9 +256,12 @@ export default function RepScreen() {
       {phase.name === "prep" && (
         <Card>
           <T variant="muted">Tip: {unit.tip}</T>
-          <T variant="timer">{prepLeft}</T>
+          <MomentRing progress={prepLeft / PREP_SECONDS}>
+            <T variant="timer">{prepLeft}</T>
+            <T variant="hint">seconds to think</T>
+          </MomentRing>
           <T variant="muted" style={{ textAlign: "center" }}>
-            seconds to think. Recording starts after this.
+            Recording starts after this.
           </T>
           <Button kind="primary" label="I'm ready, start recording" onPress={() => void beginCheck()} />
         </Card>
@@ -283,14 +286,14 @@ export default function RepScreen() {
 
       {phase.name === "recording" && (
         <Card>
-          <T style={{ color: t.danger, fontWeight: "600", textAlign: "center" }}>● Recording</T>
-          <T variant="timer">{formatClock(elapsed)}</T>
+          <T strong style={{ color: t.danger, textAlign: "center" }}>● Recording</T>
+          <MomentRing size={190} progress={elapsed / MAX_TAKE_SECONDS}>
+            <T variant="timer">{formatClock(elapsed)}</T>
+            <T variant="hint">of {formatClock(MAX_TAKE_SECONDS)}</T>
+          </MomentRing>
           <T variant="muted" style={{ textAlign: "center" }}>
-            of {formatClock(MAX_TAKE_SECONDS)}. Recording stops by itself at 1:30.
+            Recording stops by itself at 1:30.
           </T>
-          <View style={{ height: 8, borderRadius: 4, backgroundColor: t.line, overflow: "hidden" }}>
-            <View style={{ height: 8, width: `${(elapsed / MAX_TAKE_SECONDS) * 100}%`, backgroundColor: t.primary }} />
-          </View>
           <Button kind="primary" label="Stop and get my grade" onPress={() => void stopAndSubmit()} />
           <Button kind="link" label="Start over" onPress={() => void restart()} />
         </Card>
@@ -328,7 +331,7 @@ export default function RepScreen() {
           <TakeResultCard
             take={phase.result.take}
             footer={
-              <T style={{ fontWeight: "600" }}>
+              <T strong>
                 +{phase.result.xpAwarded} XP · {phase.result.progress.streak} day streak
               </T>
             }
@@ -337,7 +340,7 @@ export default function RepScreen() {
           {phase.result.askSurvey && !surveyDone && (
             <Card>
               <T>
-                <T style={{ fontWeight: "700" }}>One question:</T> the grade felt fair.
+                <T strong>One question:</T> the grade felt fair.
               </T>
               <Row>
                 <Button small label="Agree" onPress={() => void answerSurvey(phase.result.take.id, "agree")} />

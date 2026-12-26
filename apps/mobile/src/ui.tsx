@@ -6,56 +6,23 @@ import {
   StyleSheet,
   Text,
   TextInput,
-  useColorScheme,
   View,
   type TextInputProps,
   type TextProps,
   type ViewProps,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import Svg, { Circle, Path } from "react-native-svg";
 import { BAND_LABELS, type Band } from "@kairos/shared";
+import { fonts, useTheme } from "./theme";
 
-const light = {
-  bg: "#f6f7f9",
-  surface: "#ffffff",
-  text: "#0f172a",
-  muted: "#5b6577",
-  line: "#e2e6ec",
-  primary: "#1d4ed8",
-  primaryText: "#ffffff",
-  danger: "#b91c1c",
-  bands: {
-    needs_work: { fg: "#9a3412", bg: "#ffedd5" },
-    solid: { fg: "#1e40af", bg: "#dbeafe" },
-    strong: { fg: "#166534", bg: "#dcfce7" },
-  },
-};
-const dark: typeof light = {
-  bg: "#0b1220",
-  surface: "#131c2e",
-  text: "#e8edf5",
-  muted: "#9aa6ba",
-  line: "#25314a",
-  primary: "#60a5fa",
-  primaryText: "#0b1220",
-  danger: "#f87171",
-  bands: {
-    needs_work: { fg: "#fdba74", bg: "#43210f" },
-    solid: { fg: "#93c5fd", bg: "#172a4d" },
-    strong: { fg: "#86efac", bg: "#123322" },
-  },
-};
+export { fonts, useAppearance, useTheme, type Appearance } from "./theme";
 
-export type Theme = typeof light;
-
-export function useTheme(): Theme {
-  return useColorScheme() === "dark" ? dark : light;
-}
-
-export function Screen({ children, scroll = true }: { children: ReactNode; scroll?: boolean }) {
+/** `tab`: the screen sits above the tab bar, which already leaves room for the phone's own buttons. */
+export function Screen({ children, scroll = true, tab = false }: { children: ReactNode; scroll?: boolean; tab?: boolean }) {
   const t = useTheme();
   return (
-    <SafeAreaView style={[styles.flex, { backgroundColor: t.bg }]}>
+    <SafeAreaView edges={tab ? ["top", "left", "right"] : undefined} style={[styles.flex, { backgroundColor: t.bg }]}>
       {scroll ? (
         <ScrollView contentContainerStyle={styles.page} keyboardShouldPersistTaps="handled">
           {children}
@@ -74,10 +41,96 @@ export function Card({ style, ...props }: ViewProps) {
 
 type Variant = "title" | "heading" | "body" | "muted" | "hint" | "eyebrow" | "error" | "prompt" | "timer";
 
-export function T({ variant = "body", style, ...props }: TextProps & { variant?: Variant }) {
+export function T({ variant = "body", strong, style, ...props }: TextProps & { variant?: Variant; strong?: boolean }) {
   const t = useTheme();
-  const color = variant === "muted" || variant === "hint" || variant === "eyebrow" ? t.muted : variant === "error" ? t.danger : t.text;
-  return <Text {...props} style={[styles[variant], { color }, style]} />;
+  const color =
+    variant === "muted" || variant === "hint" ? t.muted : variant === "eyebrow" ? t.primary : variant === "error" ? t.danger : t.text;
+  return <Text {...props} style={[styles[variant], strong && { fontFamily: fonts.bodySemi }, { color }, style]} />;
+}
+
+/** The signature of the design: one ring, "a moment being measured". `progress` is 0 to 1. */
+export function MomentRing({ progress, size = 170, children }: { progress: number; size?: number; children?: ReactNode }) {
+  const t = useTheme();
+  const stroke = 9;
+  const radius = (size - stroke) / 2;
+  const around = 2 * Math.PI * radius;
+  const ring = { cx: size / 2, cy: size / 2, r: radius, fill: "none", strokeWidth: stroke };
+  return (
+    <View style={{ width: size, height: size, alignItems: "center", justifyContent: "center", alignSelf: "center" }}>
+      <Svg width={size} height={size} style={StyleSheet.absoluteFill}>
+        <Circle {...ring} stroke={t.surface2} />
+        <Circle
+          {...ring}
+          stroke={t.primary}
+          strokeLinecap="round"
+          strokeDasharray={around}
+          strokeDashoffset={around * (1 - Math.max(0, Math.min(1, progress)))}
+          transform={`rotate(-90 ${size / 2} ${size / 2})`}
+        />
+      </Svg>
+      <View style={{ alignItems: "center", paddingHorizontal: 24 }}>{children}</View>
+    </View>
+  );
+}
+
+/** One number with its name, in a box of its own. */
+export function Stat({ value, label, gold }: { value: number | string; label: string; gold?: boolean }) {
+  const t = useTheme();
+  return (
+    <Card style={{ flex: 1, alignItems: "center", padding: 12, gap: 0 }}>
+      <T variant="heading" style={{ fontFamily: fonts.mono, color: gold ? t.primary : t.text }}>{value}</T>
+      <T variant="hint" style={{ fontFamily: fonts.mono, fontSize: 9, letterSpacing: 0.8, textTransform: "uppercase" }}>{label}</T>
+    </Card>
+  );
+}
+
+/** Marks a row that opens another screen. */
+export function Chevron() {
+  const t = useTheme();
+  return (
+    <Svg width={16} height={16} viewBox="0 0 24 24" fill="none">
+      <Path d="M9 6l6 6-6 6" stroke={t.muted} strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" />
+    </Svg>
+  );
+}
+
+/** A small fact (the streak, a timer). Not a button. */
+export function Pill({ children }: { children: ReactNode }) {
+  const t = useTheme();
+  return (
+    <View style={[styles.pill, { backgroundColor: t.surface2, borderColor: t.line }]}>
+      <Text style={{ fontFamily: fonts.mono, fontSize: 12, color: t.muted }}>{children}</Text>
+    </View>
+  );
+}
+
+/** A gold outlined label, such as the unit's skill. Not a button. */
+export function Tag({ label }: { label: string }) {
+  const t = useTheme();
+  return (
+    <View style={[styles.tag, { borderColor: `${t.primary}55`, backgroundColor: `${t.primary}18` }]}>
+      <Text style={{ fontFamily: fonts.mono, fontSize: 10, letterSpacing: 0.8, textTransform: "uppercase", color: t.primary }}>{label}</Text>
+    </View>
+  );
+}
+
+const BAND_FILL: Record<Band, `${number}%`> = { needs_work: "33%", solid: "67%", strong: "100%" };
+
+/** One line of the result: what was graded, its band in words, and a bar in thirds. */
+export function BandBar({ label, band }: { label: string; band: Band | null }) {
+  const t = useTheme();
+  const color = band ? t.bands[band].fg : t.muted;
+  return (
+    <View style={{ gap: 7 }}>
+      <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
+        <T strong>{label}</T>
+        <Text style={{ fontFamily: fonts.mono, fontSize: 13, lineHeight: 22, color }}>{band ? BAND_LABELS[band] : "on its way"}</Text>
+      </View>
+      <View style={{ height: 6, borderRadius: 4, backgroundColor: t.surface2 }}>
+        {band && <View style={{ height: 6, borderRadius: 4, width: BAND_FILL[band], backgroundColor: color }} />}
+      </View>
+    </View>
+  );
 }
 
 interface ButtonProps {
@@ -95,7 +148,7 @@ export function Button({ label, onPress, kind = "default", disabled, busy, selec
   if (kind === "link") {
     return (
       <Pressable accessibilityRole="button" onPress={onPress} disabled={disabled} hitSlop={8} style={styles.linkButton}>
-        <Text style={[styles.body, { color: t.primary, textDecorationLine: "underline" }]}>{label}</Text>
+        <Text style={[styles.body, { color: t.primary, fontFamily: fonts.bodySemi, fontSize: 14 }]}>{label}</Text>
       </Pressable>
     );
   }
@@ -111,14 +164,14 @@ export function Button({ label, onPress, kind = "default", disabled, busy, selec
         styles.button,
         small && styles.buttonSmall,
         {
-          backgroundColor: primary ? t.primary : t.surface,
+          backgroundColor: primary ? t.primary : "transparent",
           borderColor: primary || selected ? t.primary : kind === "danger" ? t.danger : t.line,
           borderWidth: selected ? 2 : 1,
           opacity: disabled || busy ? 0.55 : pressed ? 0.8 : 1,
         },
       ]}
     >
-      {busy ? <ActivityIndicator color={fg} /> : <Text style={[styles.buttonLabel, small && styles.buttonLabelSmall, { color: fg }]}>{label}</Text>}
+      {busy ? <ActivityIndicator color={fg} /> : <Text style={[styles.buttonLabel, primary && { fontFamily: fonts.bodyBold }, small && styles.buttonLabelSmall, { color: fg }]}>{label}</Text>}
     </Pressable>
   );
 }
@@ -127,12 +180,12 @@ export function Field({ label, hint, ...props }: TextInputProps & { label: strin
   const t = useTheme();
   return (
     <View style={styles.field}>
-      <T>{label}</T>
+      <Text style={[styles.label, { color: t.primary }]}>{label}</Text>
       <TextInput
         accessibilityLabel={label}
         placeholderTextColor={t.muted}
         {...props}
-        style={[styles.input, { color: t.text, backgroundColor: t.bg, borderColor: t.line }]}
+        style={[styles.input, props.multiline && styles.inputMultiline, { color: t.text, backgroundColor: t.surface, borderColor: t.line }]}
       />
       {hint ? <T variant="hint">{hint}</T> : null}
     </View>
@@ -143,19 +196,18 @@ export function Field({ label, hint, ...props }: TextInputProps & { label: strin
  * A band is always shown as its label. There is no numeric score anywhere.
  * `null`: a held grade whose content or structure feedback is still on its way.
  */
-export function BandChip({ label, band, large }: { label: string; band: Band | null; large?: boolean }) {
+export function BandChip({ label, band }: { label: string; band: Band | null }) {
   const t = useTheme();
   const colors = band ? t.bands[band] : { fg: t.muted, bg: "transparent" };
   return (
     <View
       style={[
         styles.chip,
-        large && styles.chipLarge,
         { backgroundColor: colors.bg },
         !band && { borderWidth: 1, borderStyle: "dashed", borderColor: t.line },
       ]}
     >
-      <Text style={[large ? styles.chipTextLarge : styles.chipText, { color: colors.fg }]}>
+      <Text style={[styles.chipText, { color: colors.fg }]}>
         {label}: {band ? BAND_LABELS[band] : "on its way"}
       </Text>
     </View>
@@ -168,30 +220,32 @@ export function Row({ style, ...props }: ViewProps) {
 
 export const styles = StyleSheet.create({
   flex: { flex: 1 },
-  page: { padding: 16, paddingBottom: 48, gap: 16 },
-  card: { borderWidth: 1, borderRadius: 14, padding: 16, gap: 12 },
+  page: { padding: 20, paddingBottom: 48, gap: 16 },
+  card: { borderWidth: 1, borderRadius: 12, padding: 16, gap: 12 },
   row: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   center: { alignItems: "center" },
-  title: { fontSize: 26, fontWeight: "700" },
-  heading: { fontSize: 18, fontWeight: "700" },
-  body: { fontSize: 16, lineHeight: 23 },
-  muted: { fontSize: 16, lineHeight: 23 },
-  hint: { fontSize: 14, lineHeight: 20 },
-  eyebrow: { fontSize: 12, letterSpacing: 0.8, textTransform: "uppercase" },
-  error: { fontSize: 16, lineHeight: 23 },
-  prompt: { fontSize: 19, fontWeight: "600", lineHeight: 26 },
-  timer: { fontSize: 52, fontWeight: "700", fontVariant: ["tabular-nums"], textAlign: "center" },
-  button: { minHeight: 48, borderRadius: 10, paddingHorizontal: 16, paddingVertical: 10, alignItems: "center", justifyContent: "center" },
+  title: { fontFamily: fonts.display, fontSize: 27, lineHeight: 34, letterSpacing: -0.3 },
+  heading: { fontFamily: fonts.displaySemi, fontSize: 19, lineHeight: 26 },
+  body: { fontFamily: fonts.body, fontSize: 15, lineHeight: 22 },
+  muted: { fontFamily: fonts.body, fontSize: 15, lineHeight: 22 },
+  hint: { fontFamily: fonts.body, fontSize: 13, lineHeight: 19 },
+  eyebrow: { fontFamily: fonts.mono, fontSize: 10.5, lineHeight: 16, letterSpacing: 1.5, textTransform: "uppercase" },
+  error: { fontFamily: fonts.body, fontSize: 15, lineHeight: 22 },
+  prompt: { fontFamily: fonts.displaySemi, fontSize: 20, lineHeight: 27 },
+  timer: { fontFamily: fonts.mono, fontSize: 40, lineHeight: 50, textAlign: "center" },
+  label: { fontFamily: fonts.mono, fontSize: 10.5, letterSpacing: 1.5, textTransform: "uppercase" },
+  pill: { borderWidth: 1, borderRadius: 999, paddingHorizontal: 11, paddingVertical: 5, alignSelf: "flex-start" },
+  tag: { borderWidth: 1, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4 },
+  button: { minHeight: 50, borderRadius: 7, paddingHorizontal: 16, paddingVertical: 10, alignItems: "center", justifyContent: "center" },
   buttonSmall: { minHeight: 40, paddingVertical: 6, alignSelf: "flex-start" },
-  buttonLabel: { fontSize: 16, fontWeight: "600" },
+  buttonLabel: { fontFamily: fonts.bodySemi, fontSize: 15 },
   buttonLabelSmall: { fontSize: 14 },
   linkButton: { paddingVertical: 8, alignSelf: "center" },
   field: { gap: 6 },
-  input: { borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, minHeight: 48, fontSize: 16 },
+  input: { fontFamily: fonts.body, borderWidth: 1, borderRadius: 7, paddingHorizontal: 14, minHeight: 50, fontSize: 15 },
+  inputMultiline: { minHeight: 84, paddingVertical: 12, lineHeight: 21, textAlignVertical: "top" },
   chip: { borderRadius: 999, paddingHorizontal: 10, paddingVertical: 3 },
-  chipLarge: { paddingHorizontal: 12, paddingVertical: 6 },
-  chipText: { fontSize: 13, fontWeight: "600" },
-  chipTextLarge: { fontSize: 15, fontWeight: "600" },
+  chipText: { fontFamily: fonts.mono, fontSize: 11 },
 });
 
 /** A checkbox with its label; the whole row can be tapped. */

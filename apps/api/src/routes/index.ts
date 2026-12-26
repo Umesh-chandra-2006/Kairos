@@ -11,8 +11,8 @@ import { validate } from "../middleware/validate";
 import { authService } from "../services/auth.service";
 import { logEvent } from "../services/events.service";
 import { pathService } from "../services/path.service";
-import { takeService, toTakeView } from "../services/take.service";
-import { getUser, userService } from "../services/user.service";
+import { HISTORY_PAGE_MAX, takeService, toTakeView } from "../services/take.service";
+import { CLOUD_SPEECH_CONSENT, getUser, userService } from "../services/user.service";
 
 /** ~90 seconds of compressed 16 kHz speech is well under 1 MB; 6 MB leaves room for uncompressed fallbacks. */
 export const MAX_AUDIO_BYTES = 6 * 1024 * 1024;
@@ -35,6 +35,18 @@ const refreshSchema = z.object({ refreshToken: z.string().min(10).max(400) });
 
 const onboardingSchema = z.object({
   consent: z.literal(true).optional(),
+  consentVersion: z.number().int().min(1).max(CLOUD_SPEECH_CONSENT).optional(),
+  speechNames: z
+    .array(
+      z
+        .string()
+        .trim()
+        .min(2, "A name needs at least 2 letters")
+        .max(60)
+        .refine((name) => name.split(/\s+/).length <= 6, "Keep each name to 6 words or fewer, with a comma between names"),
+    )
+    .max(50, "That is more than 50 names")
+    .optional(),
   graderReview: z.boolean().optional(),
   inviteCode: z.string().trim().max(64).optional(),
   cohortGroup: z.enum(COHORT_GROUPS).optional(),
@@ -48,6 +60,10 @@ const onboardingSchema = z.object({
 const deleteAccountSchema = z.object({ password: z.string().min(1).max(200) });
 const idParam = z.object({ id: z.coerce.number().int().positive() });
 const takeQuery = z.object({ lessonId: z.coerce.number().int().positive() });
+const historyQuery = z.object({
+  limit: z.coerce.number().int().min(1).max(HISTORY_PAGE_MAX).default(20),
+  before: z.coerce.number().int().positive().optional(),
+});
 const clientEventSchema = z.object({
   type: z.enum(["app_open", "replay"]),
   meta: z.record(z.string(), z.union([z.string().max(200), z.number(), z.boolean(), z.null()])).optional(),
@@ -202,6 +218,21 @@ export function apiRouter(): Router {
         clientKey,
       });
       res.status(result.status === "retry" ? 200 : 201).json(result);
+    }),
+  );
+  router.get(
+    "/takes",
+    requireAuth,
+    validate(historyQuery, "query"),
+    asyncHandler(async (req, res) => {
+      res.json(await takeService.history(getDb(), userIdOf(req), historyQuery.parse(req.query)));
+    }),
+  );
+  router.get(
+    "/progress",
+    requireAuth,
+    asyncHandler(async (req, res) => {
+      res.json(await takeService.overview(getDb(), userIdOf(req)));
     }),
   );
   router.get(

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { ApiError, createApiClient, type Tokens, type TokenStore } from "./client";
-import { deliveryFacts, formatClock, nextReminderDates } from "./format";
-import { BAND_LABELS } from "./types";
+import { deliveryFacts, formatClock, needsSetup, nextReminderDates, parseNames } from "./format";
+import { BAND_LABELS, CONSENT_VERSION } from "./types";
 
 function memoryStore(initial: Tokens | null): TokenStore & { current: Tokens | null } {
   const store = {
@@ -135,5 +135,19 @@ describe("api client", () => {
       fetchImpl: async () => json(500, {}),
     });
     await expect(api.logEvent("app_open")).resolves.toBeUndefined();
+  });
+});
+
+describe("parseNames", () => {
+  it("splits at commas and new lines and drops blanks and repeats", () => {
+    expect(parseNames("Anurag  University, Arcanis,\n arcanis, , x\nPlayers IQ")).toEqual(["Anurag University", "Arcanis", "Players IQ"]);
+  });
+});
+
+describe("needsSetup", () => {
+  it("asks again when the consent text is newer than the one agreed to", () => {
+    expect(needsSetup({ onboarded: true, consentVersion: CONSENT_VERSION })).toBe(false);
+    expect(needsSetup({ onboarded: true, consentVersion: CONSENT_VERSION - 1 })).toBe(true);
+    expect(needsSetup({ onboarded: false, consentVersion: CONSENT_VERSION })).toBe(true);
   });
 });

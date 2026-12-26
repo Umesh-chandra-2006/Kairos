@@ -1,9 +1,21 @@
 import { useState, type FormEvent } from "react";
-import { GRADER_REVIEW_LABEL, PRIVACY_SUMMARY, type CohortGroup, type PublicUser } from "@kairos/shared";
+import { CONSENT_VERSION, GRADER_REVIEW_LABEL, parseNames, PRIVACY_SUMMARY, type CohortGroup, type PublicUser } from "@kairos/shared";
 import { api, errorMessage } from "../api";
 
+/** Names speech-to-text should expect. Read the text with parseNames. */
+export function NamesInput({ value, onChange }: { value: string; onChange: (text: string) => void }) {
+  return (
+    <label>
+      Names you say in answers
+      <input value={value} onChange={(e) => onChange(e.target.value)} placeholder="College, companies, projects" maxLength={1500} autoComplete="off" />
+      <span className="hint">Put a comma between names. Your own name is already included.</span>
+    </label>
+  );
+}
+
 export function OnboardingScreen({ user, onDone }: { user: PublicUser; onDone: (user: PublicUser) => void }) {
-  const [consent, setConsent] = useState(Boolean(user.consentAt));
+  const [consent, setConsent] = useState(Boolean(user.consentAt) && user.consentVersion >= CONSENT_VERSION);
+  const [names, setNames] = useState(user.speechNames.join(", "));
   const [graderReview, setGraderReview] = useState(user.graderReview);
   const [inviteCode, setInviteCode] = useState("");
   const [group, setGroup] = useState<CohortGroup | null>(user.cohortGroup);
@@ -24,6 +36,8 @@ export function OnboardingScreen({ user, onDone }: { user: PublicUser; onDone: (
     try {
       const updated = await api.updateMe({
         consent: true,
+        consentVersion: CONSENT_VERSION,
+        speechNames: parseNames(names),
         graderReview,
         ...(groupSet ? {} : hasCode ? { inviteCode: inviteCode.trim() } : group ? { cohortGroup: group } : {}),
         reminderTime,
@@ -40,7 +54,11 @@ export function OnboardingScreen({ user, onDone }: { user: PublicUser; onDone: (
   return (
     <main className="page">
       <h1>Welcome, {user.name}</h1>
-      <p className="lead">{groupSet ? "Two" : "Three"} quick things before your first rep.</p>
+      <p className="lead">
+        {user.onboarded
+          ? "What happens to your recordings has changed. Please read it again before your next rep."
+          : `${groupSet ? "Three" : "Four"} quick things before your first rep.`}
+      </p>
 
       <form className="stack" onSubmit={submit}>
         <section className="card stack">
@@ -90,6 +108,12 @@ export function OnboardingScreen({ user, onDone }: { user: PublicUser; onDone: (
             <input type="time" value={reminderTime} onChange={(e) => setReminderTime(e.target.value)} required />
           </label>
           <p className="hint">Reminders are sent by the mobile app. On the web, this is saved for when you install it.</p>
+        </section>
+
+        <section className="card stack">
+          <h2>{groupSet ? "3" : "4"}. Names (optional)</h2>
+          <p>Speech-to-text often gets names wrong. List the ones you use in answers and Kairos will listen for them.</p>
+          <NamesInput value={names} onChange={setNames} />
         </section>
 
         {error && <p className="error">{error}</p>}

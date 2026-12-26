@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useState } from "react";
-import { ActivityIndicator, View } from "react-native";
+import { ActivityIndicator, Text, View } from "react-native";
 import { useFocusEffect, useRouter } from "expo-router";
 import { findLesson, type PathLesson } from "@kairos/shared";
 import { errorMessage, submitTake } from "../api";
 import { useSession } from "../session";
 import { loadUnsent, removeUnsent, seenHeldTakes, type UnsentRecording } from "../unsent";
-import { BandChip, Button, Card, Row, Screen, T, useTheme } from "../ui";
+import { BandChip, Button, Card, fonts, Pill, Row, Screen, Stat, T, Tag, useTheme } from "../ui";
 
 function shortDate(date: string): string {
   return new Date(`${date}T12:00:00`).toDateString().slice(0, 10);
@@ -67,23 +67,16 @@ function UnsentCard({ userId, onSent }: { userId: number; onSent: (takeId: numbe
   );
 }
 
-function Stat({ value, label }: { value: number; label: string }) {
-  return (
-    <Card style={{ flex: 1, alignItems: "center", padding: 12, gap: 0 }}>
-      <T variant="title">{value}</T>
-      <T variant="hint">{label}</T>
-    </Card>
-  );
-}
-
 function LessonRow({ lesson, isToday, onStart }: { lesson: PathLesson; isToday: boolean; onStart: () => void }) {
   const t = useTheme();
   const locked = lesson.status === "locked";
   return (
     <View style={{ borderTopWidth: 1, borderTopColor: t.line, paddingVertical: 12, gap: 8 }}>
       <View style={{ flexDirection: "row", gap: 10 }}>
-        <T variant={locked ? "muted" : "body"}>{lesson.status === "done" ? "✓" : locked ? "🔒" : "●"}</T>
-        <T variant={locked ? "muted" : "body"} style={{ flex: 1, fontWeight: isToday ? "600" : "400" }}>
+        <T style={{ color: lesson.status === "done" ? t.success : locked ? t.muted : t.primary }}>
+          {lesson.status === "done" ? "✓" : locked ? "🔒" : "●"}
+        </T>
+        <T variant={locked ? "muted" : "body"} strong={isToday} style={{ flex: 1 }}>
           {locked ? `Rep ${lesson.order}` : lesson.prompt}
         </T>
       </View>
@@ -97,6 +90,39 @@ function LessonRow({ lesson, isToday, onStart }: { lesson: PathLesson; isToday: 
       {!locked && <Button small label={lesson.status === "done" ? "Try again" : "Start"} onPress={onStart} />}
     </View>
   );
+}
+
+const DAY_SECONDS = 24 * 60 * 60;
+
+/** Seconds until midnight on this phone, when the next rep unlocks. */
+function useSecondsLeftToday(): number {
+  const left = () => {
+    const now = new Date();
+    return DAY_SECONDS - (now.getHours() * 3600 + now.getMinutes() * 60 + now.getSeconds());
+  };
+  const [seconds, setSeconds] = useState(left);
+  useEffect(() => {
+    const timer = setInterval(() => setSeconds(left()), 1000);
+    return () => clearInterval(timer);
+  }, []);
+  return seconds;
+}
+
+/** Counts down to midnight, when today's rep closes and the next one opens. */
+function Countdown({ done }: { done: boolean }) {
+  const t = useTheme();
+  const seconds = useSecondsLeftToday();
+  const two = (n: number) => String(Math.floor(n)).padStart(2, "0");
+  return (
+    <Text style={{ fontFamily: fonts.mono, fontSize: 10, lineHeight: 16, letterSpacing: 0.8, color: t.muted }}>
+      {done ? "NEXT REP" : "RESETS"} {two(seconds / 3600)}:{two((seconds / 60) % 60)}:{two(seconds % 60)}
+    </Text>
+  );
+}
+
+function greeting(): string {
+  const hour = new Date().getHours();
+  return hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
 }
 
 export function HomeView() {
@@ -120,7 +146,7 @@ export function HomeView() {
 
   if (!path) {
     return (
-      <Screen scroll={false}>
+      <Screen tab scroll={false}>
         <View style={{ flex: 1, justifyContent: "center", gap: 16 }}>
           {pathError ? (
             <>
@@ -144,18 +170,13 @@ export function HomeView() {
   const waiting = path.heldTakes.filter((h) => h.status === "pending");
 
   return (
-    <Screen>
+    <Screen tab>
       <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
-        <T variant="heading" style={{ fontSize: 22 }}>
-          Kairos
-        </T>
-        <Button kind="link" label="Settings" onPress={() => router.push("/settings")} />
-      </View>
-
-      <View style={{ flexDirection: "row", gap: 8 }}>
-        <Stat value={path.progress.streak} label="day streak" />
-        <Stat value={path.progress.xp} label="XP" />
-        <Stat value={path.progress.freezesRemaining} label="streak freeze" />
+        <View style={{ flex: 1 }}>
+          <T variant="hint">{greeting()}</T>
+          <T variant="heading" numberOfLines={1}>{user?.name}</T>
+        </View>
+        <Pill>🔥 {path.progress.streak}-day streak</Pill>
       </View>
 
       {user && (
@@ -190,14 +211,21 @@ export function HomeView() {
       )}
 
       {today && (
-        <Card style={{ borderColor: t.primary }}>
-          <T variant="eyebrow">
-            {path.today.repDone ? "Done for today" : path.today.courseComplete ? "Today's practice" : "Today's rep"} · {today.unit.skill}
-          </T>
+        <Card>
+          <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
+            <T variant="eyebrow">
+              {path.today.repDone ? "Done for today" : path.today.courseComplete ? "Today's practice" : "Today's rep"}
+            </T>
+            <Countdown done={path.today.repDone} />
+          </View>
           <T variant="prompt">{today.lesson.prompt}</T>
+          <Row>
+            <Tag label={today.unit.skill} />
+            <Tag label="90 seconds" />
+          </Row>
           <Button
             kind="primary"
-            label={path.today.repDone ? "Try it again" : "Start today's rep"}
+            label={path.today.repDone ? "Try it again" : "Start today's rep →"}
             onPress={() => startRep(today.lesson.id)}
           />
           {path.today.repDone && (
@@ -208,6 +236,12 @@ export function HomeView() {
           )}
         </Card>
       )}
+
+      <View style={{ flexDirection: "row", gap: 10 }}>
+        <Stat value={path.progress.streak} label="day streak" />
+        <Stat value={path.progress.xp} label="XP" />
+        <Stat value={path.progress.freezesRemaining} label="freezes" />
+      </View>
 
       <T variant="heading">{path.course.title}</T>
       {path.units.map((unit) => (

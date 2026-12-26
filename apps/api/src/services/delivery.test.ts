@@ -116,3 +116,13 @@ describe("deliveryActionItem", () => {
     }
   });
 });
+
+describe("pauses timed by another model", () => {
+  it("counts pauses on the better-timed words, and words and fillers on the others", () => {
+    const at = (word: string, startMs: number, endMs: number) => ({ word, startMs, endMs, confidence: 1 });
+    const loose = [at("I", 0, 200), at("um", 300, 500), at("study", 2_800, 3_000)];
+    const tight = [at("I", 0, 200), at("um", 300, 1_400), at("study", 2_600, 3_000)];
+    expect(computeDeliveryStats(loose, 10_000).pauses).toBe(1);
+    expect(computeDeliveryStats(loose, 10_000, tight)).toMatchObject({ pauses: 0, wordCount: 2, fillers: 1 });
+  });
+});

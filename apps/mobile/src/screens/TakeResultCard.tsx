@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { View } from "react-native";
 import { deliveryFacts, type TakeView } from "@kairos/shared";
-import { BandChip, Card, Row, T, useTheme } from "../ui";
+import { BandBar, Card, T, useTheme } from "../ui";
 
 /** The three bands, the delivery facts and the one action item. Used after a rep and when opening a past one. */
 export function TakeResultCard({ take, footer }: { take: TakeView; footer?: ReactNode }) {
@@ -9,12 +9,11 @@ export function TakeResultCard({ take, footer }: { take: TakeView; footer?: Reac
   const pending = take.status === "pending";
   return (
     <Card>
+      <T variant="eyebrow">Feedback</T>
       <T variant="heading">{pending ? "Your rep counts" : "Your result"}</T>
-      <Row>
-        <BandChip large label="Content" band={take.contentBand} />
-        <BandChip large label="Structure" band={take.structureBand} />
-        <BandChip large label="Delivery" band={take.deliveryBand} />
-      </Row>
+      <BandBar label="Content" band={take.contentBand} />
+      <BandBar label="Structure" band={take.structureBand} />
+      <BandBar label="Delivery" band={take.deliveryBand} />
       {pending && (
         <T variant="hint">
           The AI graders are busy, so feedback on what you said (content and structure) is on its way. It usually comes within a few

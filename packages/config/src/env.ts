@@ -64,9 +64,17 @@ const envSchema = z
     HELD_GRADE_RETRY_MINUTES: z.coerce.number().int().positive().default(10),
     AI_PROVIDER: z.enum(["auto", "openrouter", "mock"]).default("auto"),
 
-    // --- Speech-to-text (open source, runs on this server) ---
+    // --- Speech-to-text ---
     /** verbatim keeps um, uh and repeats (scripts/transcribe_verbatim.py); localwhisper drops them. */
-    ASR_PROVIDER: z.enum(["auto", "localwhisper", "verbatim", "mock"]).default("auto"),
+    /** assemblyai: AssemblyAI writes the words, verbatim on this server counts ums and stands in when it fails. */
+    ASR_PROVIDER: z.enum(["auto", "localwhisper", "verbatim", "assemblyai", "mock"]).default("auto"),
+    ASSEMBLYAI_API_KEY: z.string().optional(),
+    /** The European servers: AssemblyAI does not train models on files sent there. Keep it on them. */
+    ASSEMBLYAI_BASE_URL: z.string().url().default("https://api.eu.assemblyai.com/v2"),
+    /** Past this, the words come from the local model. */
+    ASSEMBLYAI_TIMEOUT_MS: z.coerce.number().int().positive().default(30_000),
+    /** How long to wait for the local model's um count once AssemblyAI has answered. */
+    STT_LOCAL_WAIT_MS: z.coerce.number().int().positive().default(20_000),
     /** The Python that has the speech-to-text packages. Empty: the first suitable one on PATH. */
     STT_PYTHON: z.string().default(""),
     WHISPER_MODEL: z.string().default("small"),
@@ -99,6 +107,9 @@ const envSchema = z
     CORS_ORIGINS: z.string().default("http://localhost:5173"),
   })
   .superRefine((data, ctx) => {
+    if (data.ASR_PROVIDER === "assemblyai" && !data.ASSEMBLYAI_API_KEY) {
+      ctx.addIssue({ code: "custom", path: ["ASSEMBLYAI_API_KEY"], message: "ASSEMBLYAI_API_KEY is required when ASR_PROVIDER=assemblyai" });
+    }
     if (data.NODE_ENV !== "production") return;
     if (!data.OPENROUTER_API_KEY && !data.GROQ_API_KEY) {
       ctx.addIssue({

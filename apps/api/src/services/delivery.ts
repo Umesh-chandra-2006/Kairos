@@ -35,6 +35,11 @@ export interface DeliveryStats {
   longestPauseMs: number;
 }
 
+/** True for um, uh and other hesitation sounds. */
+export function isHesitation(word: string): boolean {
+  return HESITATION.test(normalizeWord(word));
+}
+
 export function normalizeWord(word: string): string {
   return word.toLowerCase().replace(/[^\p{L}\p{N}']/gu, "");
 }
@@ -68,7 +73,8 @@ export function countFillers(words: ASRWord[]): number {
   return count;
 }
 
-export function computeDeliveryStats(words: ASRWord[], durationMs: number): DeliveryStats {
+/** `pauseWords`: the words to measure pauses on, when another model timed them better. */
+export function computeDeliveryStats(words: ASRWord[], durationMs: number, pauseWords: ASRWord[] = words): DeliveryStats {
   const clean = capWords(words);
   const cappedMs = Math.min(Math.max(durationMs, 0), MAX_TAKE_MS);
   const durationSec = round(cappedMs / 1000, 1);
@@ -76,11 +82,12 @@ export function computeDeliveryStats(words: ASRWord[], durationMs: number): Deli
     return { durationSec, wordCount: 0, wpm: 0, fillers: 0, pauses: 0, longestPauseMs: 0 };
   }
 
-  const wordCount = clean.filter((w) => !HESITATION.test(normalizeWord(w.word))).length;
+  const wordCount = clean.filter((w) => !isHesitation(w.word)).length;
   let pauses = 0;
   let longestPauseMs = 0;
-  for (let i = 1; i < clean.length; i++) {
-    const gap = clean[i]!.startMs - clean[i - 1]!.endMs;
+  const timed = capWords(pauseWords);
+  for (let i = 1; i < timed.length; i++) {
+    const gap = timed[i]!.startMs - timed[i - 1]!.endMs;
     if (gap > LONG_PAUSE_MS) {
       pauses++;
       longestPauseMs = Math.max(longestPauseMs, gap);

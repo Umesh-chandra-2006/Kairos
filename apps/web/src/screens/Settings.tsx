@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react";
-import { GRADER_REVIEW_LABEL, PRIVACY_SUMMARY, type PublicUser } from "@kairos/shared";
+import { GRADER_REVIEW_LABEL, parseNames, PRIVACY_SUMMARY, type PublicUser } from "@kairos/shared";
 import { api, errorMessage } from "../api";
+import { NamesInput } from "./Onboarding";
 
 interface Props {
   user: PublicUser;
@@ -12,6 +13,8 @@ interface Props {
 export function SettingsScreen({ user, onUser, onBack, onSignedOut }: Props) {
   const [reminderTime, setReminderTime] = useState(user.reminderTime ?? "19:00");
   const [saved, setSaved] = useState(false);
+  const [names, setNames] = useState(user.speechNames.join(", "));
+  const [namesSaved, setNamesSaved] = useState(false);
   const [password, setPassword] = useState("");
   const [confirming, setConfirming] = useState(false);
   const [current, setCurrent] = useState("");
@@ -27,6 +30,19 @@ export function SettingsScreen({ user, onUser, onBack, onSignedOut }: Props) {
     try {
       onUser(await api.updateMe({ reminderTime, timezone: Intl.DateTimeFormat().resolvedOptions().timeZone }));
       setSaved(true);
+    } catch (err) {
+      setError(errorMessage(err));
+    }
+  }
+
+  async function saveNames(event: FormEvent) {
+    event.preventDefault();
+    setError(null);
+    try {
+      const updated = await api.updateMe({ speechNames: parseNames(names) });
+      onUser(updated);
+      setNames(updated.speechNames.join(", "));
+      setNamesSaved(true);
     } catch (err) {
       setError(errorMessage(err));
     }
@@ -118,6 +134,18 @@ export function SettingsScreen({ user, onUser, onBack, onSignedOut }: Props) {
         </label>
         <p className="hint">Reminders are sent by the mobile app.</p>
         <button className="btn">{saved ? "Saved" : "Save"}</button>
+      </form>
+
+      <form className="card stack" onSubmit={saveNames}>
+        <h2>Names</h2>
+        <NamesInput
+          value={names}
+          onChange={(text) => {
+            setNames(text);
+            setNamesSaved(false);
+          }}
+        />
+        <button className="btn">{namesSaved ? "Saved" : "Save names"}</button>
       </form>
 
       <form className="card stack" onSubmit={changePassword}>

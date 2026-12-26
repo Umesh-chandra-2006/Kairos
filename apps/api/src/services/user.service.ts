@@ -7,9 +7,25 @@ import { verifyPassword } from "../lib/passwords";
 import { getAudioStorage, userAudioPrefix } from "./audioStorage";
 import { toPublicUser, type PublicUser } from "./auth.service";
 
+/** From this consent wording on, a recording may be sent to AssemblyAI. Earlier users' recordings stay on the server. */
+export const CLOUD_SPEECH_CONSENT = 2;
+
+export function cloudSpeechAllowed(user: User): boolean {
+  return user.consentAt !== null && user.consentVersion >= CLOUD_SPEECH_CONSENT;
+}
+
+/** What speech-to-text should listen for. First and last name go separately: as one term it adds middle names. */
+export function speechTerms(user: User): string[] {
+  return [...user.name.split(/\s+/), ...(user.speechNames ?? [])];
+}
+
 export interface OnboardingInput {
   /** Must be true the first time: consent to record audio and store it for 30 days. */
   consent?: boolean;
+  /** The wording that was on screen. Absent (older apps) means the first one. */
+  consentVersion?: number;
+  /** Replaces the whole list. */
+  speechNames?: string[];
   /** Optional and separate: lets the pilot team read answers to check the grader. False takes it back. */
   graderReview?: boolean;
   /** Invite code that maps to a cohort group. Wins over `cohortGroup`. */
@@ -47,6 +63,11 @@ export const userService = {
     const patch: Partial<typeof users.$inferInsert> = {};
 
     if (input.consent === true && !user.consentAt) patch.consentAt = new Date();
+    if (input.consent === true && (input.consentVersion ?? 1) > user.consentVersion) {
+      patch.consentVersion = input.consentVersion;
+      patch.consentAt = new Date();
+    }
+    if (input.speechNames !== undefined) patch.speechNames = input.speechNames;
     if (input.graderReview === true && !user.graderReviewAt) patch.graderReviewAt = new Date();
     if (input.graderReview === false) patch.graderReviewAt = null;
 

@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { AppState } from "react-native";
-import type { PathView, PublicUser } from "@kairos/shared";
+import { needsSetup, type PathView, type PublicUser } from "@kairos/shared";
 import { api, clearAudioCache, errorMessage, onSignedOut } from "./api";
 import { cancelReminders, scheduleDailyReminders } from "./reminders";
 
@@ -70,7 +70,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   }, [clear]);
 
   // Log every app open (cold start and return from background) and refresh the path.
-  const onboarded = Boolean(user?.onboarded);
+  const onboarded = user !== null && !needsSetup(user);
   useEffect(() => {
     if (!onboarded) return;
     const opened = () => {

@@ -1,7 +1,7 @@
-import { and, asc, count, desc, eq, gte, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, gte, inArray, lt, sql } from "drizzle-orm";
 import { getEnv } from "@kairos/config";
 import type { DB } from "@kairos/db/client";
-import { events, progress, takes, type Band, type Take } from "@kairos/db/schema";
+import { events, lessons, progress, takes, units, type Band, type Take, type TakeStatus } from "@kairos/db/schema";
 import { AppError } from "../lib/http";
 import { addDaysStr, localDateStr } from "../lib/dates";
 import { logger } from "../lib/logger";
@@ -15,8 +15,9 @@ import { getLLMProvider } from "./llm";
 import type { LLMUsage } from "./llm/types";
 import { getOrCreateProgress, pathService } from "./path.service";
 import { checkQuality, RETRY_MESSAGES, RETRY_REASONS, type RetryReason } from "./qualityGate";
+import { computeSkillMap, type SkillMap } from "./skills";
 import { advanceStreak, XP_PER_REP } from "./streak";
-import { getUser } from "./user.service";
+import { cloudSpeechAllowed, getUser, speechTerms } from "./user.service";
 
 export interface TakeView {
   id: number;
@@ -60,6 +61,27 @@ export type SubmitTakeResult =
       askSurvey: boolean;
     }
   | { status: "retry"; reason: RetryReason; message: string };
+
+/** A rep in the history list, with the question it answered. */
+export interface TakeHistoryItem extends TakeView {
+  prompt: string;
+  unitSkill: string;
+}
+
+/** The Progress tab: when the user practised and where each skill stands. */
+export interface ProgressOverview {
+  /** Local dates with a rep that counted, oldest first, for the last HEATMAP_DAYS days. */
+  activeDates: string[];
+  today: string;
+  /** Every rep that counted, tries of the same lesson included. */
+  totalReps: number;
+  skills: SkillMap;
+}
+
+export const HISTORY_PAGE_MAX = 50;
+/** 18 weeks. */
+export const HEATMAP_DAYS = 126;
+const COUNTED: TakeStatus[] = ["graded", "pending"];
 
 /** Held takes stop being retried after this many attempts where a model answered unusably. */
 export const MAX_HELD_ATTEMPTS = 6;
@@ -179,7 +201,10 @@ async function submitNew(db: DB, input: SubmitInput, now: Date): Promise<SubmitT
   const sttStarted = Date.now();
   try {
     const provider = await getASRProvider();
-    asr = await provider.transcribe(input.audio, input.mimeType);
+    asr = await provider.transcribe(input.audio, input.mimeType, {
+      terms: speechTerms(user),
+      cloudAllowed: cloudSpeechAllowed(user),
+    });
   } catch (err) {
     const busy = err instanceof ASRBusyError;
     if (busy) logger.warn({ waiting: err.waiting }, "Speech-to-text busy; recording turned away");
@@ -235,7 +260,7 @@ async function submitNew(db: DB, input: SubmitInput, now: Date): Promise<SubmitT
 
   const words = capWords(asr.words);
   const transcript = words.map((w) => w.word).join(" ");
-  const stats = computeDeliveryStats(words, durationMs);
+  const stats = computeDeliveryStats(words, durationMs, asr.pauseWords);
 
   // Content and structure. When no free model can answer, the take is held:
   // the rep counts now, delivery is shown now, and the rest follows later.
@@ -387,6 +412,49 @@ export const takeService = {
     const [take] = await db.select().from(takes).where(and(eq(takes.id, takeId), eq(takes.userId, userId)));
     if (!take || (take.status !== "graded" && take.status !== "pending")) throw AppError.notFound("Take not found");
     return take;
+  },
+
+  /** Reps that counted, newest first. Page with `before` = the last id of the previous page. */
+  async history(
+    db: DB,
+    userId: number,
+    opts: { limit: number; before?: number },
+  ): Promise<{ takes: TakeHistoryItem[]; nextBefore: number | null }> {
+    const rows = await db
+      .select({ take: takes, prompt: lessons.promptTemplate, unitSkill: units.skill })
+      .from(takes)
+      .innerJoin(lessons, eq(takes.lessonId, lessons.id))
+      .innerJoin(units, eq(takes.unitId, units.id))
+      .where(and(eq(takes.userId, userId), inArray(takes.status, COUNTED), opts.before ? lt(takes.id, opts.before) : undefined))
+      .orderBy(desc(takes.id))
+      .limit(opts.limit + 1);
+    const page = rows.slice(0, opts.limit);
+    return {
+      takes: page.map((r) => ({ ...toTakeView(r.take), prompt: r.prompt, unitSkill: r.unitSkill })),
+      nextBefore: rows.length > opts.limit ? page.at(-1)!.take.id : null,
+    };
+  },
+
+  async overview(db: DB, userId: number, now: Date = new Date()): Promise<ProgressOverview> {
+    const user = await getUser(db, userId);
+    const today = localDateStr(user.timezone, now);
+    const rows = await db
+      .select({
+        date: takes.date,
+        deliveryBand: takes.deliveryBand,
+        structureBand: takes.structureBand,
+        contentBand: takes.contentBand,
+      })
+      .from(takes)
+      .where(and(eq(takes.userId, userId), inArray(takes.status, COUNTED)))
+      .orderBy(asc(takes.createdAt), asc(takes.id));
+    const since = addDaysStr(today, -(HEATMAP_DAYS - 1));
+    return {
+      activeDates: [...new Set(rows.map((r) => r.date).filter((d) => d >= since))].sort(),
+      today,
+      totalReps: rows.length,
+      skills: computeSkillMap(rows),
+    };
   },
 
   async getAudio(db: DB, userId: number, takeId: number): Promise<{ data: Buffer; mimeType: string }> {

@@ -1,8 +1,10 @@
 import type {
   AppConfig,
   AuthResult,
+  HistoryPage,
   OnboardingInput,
   PathView,
+  ProgressOverview,
   PublicUser,
   ReplayView,
   SubmitTakeResult,
@@ -209,6 +211,13 @@ export function createApiClient(options: ApiClientOptions) {
 
     path(): Promise<PathView> {
       return authedJson<PathView>("GET", "/api/path");
+    },
+    /** Past reps, newest first; pass the last page's `nextBefore` for older ones. */
+    history(before?: number): Promise<HistoryPage> {
+      return authedJson<HistoryPage>("GET", `/api/takes${before ? `?before=${before}` : ""}`);
+    },
+    progress(): Promise<ProgressOverview> {
+      return authedJson<ProgressOverview>("GET", "/api/progress");
     },
     async take(id: number): Promise<TakeView> {
       return (await authedJson<{ take: TakeView }>("GET", `/api/takes/${id}`)).take;

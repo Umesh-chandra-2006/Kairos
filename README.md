@@ -34,12 +34,13 @@ without the key and never uses the mocks.
 
 ### Speech-to-text
 
-All of it is open source and runs on this machine. `ASR_PROVIDER` picks one:
+All but `assemblyai` is open source and runs on this machine. `ASR_PROVIDER` picks one:
 
 | Value | What it does |
 | --- | --- |
 | `localwhisper` | Whisper (`WHISPER_MODEL`, default `small`). Tends to leave out "um" and "uh", so filler counts come out low |
 | `verbatim` | Writes down every um, uh and repeat: Cohere Transcribe 2.0 Nano for the words, NVIDIA FastConformer CTC for the times, Whisper base to name the language |
+| `assemblyai` | AssemblyAI (paid, `ASSEMBLYAI_API_KEY`) writes the words and gets names right; `verbatim` still runs here for the ums, pauses and language, and stands in when AssemblyAI fails. Needs the `verbatim` packages. A recording is sent out only if its user agreed to consent version 2 |
 | `auto` | `localwhisper` if installed, else the mock (development only) |
 
 Use a Python environment of its own and point `STT_PYTHON` at it:

@@ -1,9 +1,10 @@
 import { useState } from "react";
 import { Linking, View } from "react-native";
-import { GRADER_REVIEW_LABEL, PRIVACY_SUMMARY, type CohortGroup } from "@kairos/shared";
+import { CONSENT_VERSION, GRADER_REVIEW_LABEL, parseNames, PRIVACY_SUMMARY, type CohortGroup } from "@kairos/shared";
 import { api, errorMessage, PRIVACY_URL } from "../api";
 import { ensureReminderPermission } from "../reminders";
 import { useSession } from "../session";
+import { NamesField } from "./NamesField";
 import { Button, Card, Check, Field, Row, Screen, T } from "../ui";
 
 export const TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -15,7 +16,8 @@ export function deviceTimezone(): string {
 
 export function OnboardingView() {
   const { user, setUser } = useSession();
-  const [consent, setConsent] = useState(Boolean(user?.consentAt));
+  const [consent, setConsent] = useState(Boolean(user?.consentAt) && (user?.consentVersion ?? 0) >= CONSENT_VERSION);
+  const [names, setNames] = useState((user?.speechNames ?? []).join(", "));
   const [graderReview, setGraderReview] = useState(Boolean(user?.graderReview));
   const [inviteCode, setInviteCode] = useState("");
   const [group, setGroup] = useState<CohortGroup | null>(user?.cohortGroup ?? null);
@@ -35,6 +37,8 @@ export function OnboardingView() {
       await ensureReminderPermission();
       const updated = await api.updateMe({
         consent: true,
+        consentVersion: CONSENT_VERSION,
+        speechNames: parseNames(names),
         graderReview,
         ...(groupSet ? {} : hasCode ? { inviteCode: inviteCode.trim() } : group ? { cohortGroup: group } : {}),
         reminderTime,
@@ -51,7 +55,11 @@ export function OnboardingView() {
   return (
     <Screen>
       <T variant="title">Welcome, {user?.name}</T>
-      <T variant="muted">{groupSet ? "Two" : "Three"} quick things before your first rep.</T>
+      <T variant="muted">
+        {user?.onboarded
+          ? "What happens to your recordings has changed. Please read it again before your next rep."
+          : `${groupSet ? "Three" : "Four"} quick things before your first rep.`}
+      </T>
 
       <Card>
         <T variant="heading">1. Recording and privacy</T>
@@ -97,6 +105,12 @@ export function OnboardingView() {
           keyboardType="numbers-and-punctuation"
           maxLength={5}
         />
+      </Card>
+
+      <Card>
+        <T variant="heading">{groupSet ? "3" : "4"}. Names (optional)</T>
+        <T>Speech-to-text often gets names wrong. List the ones you use in answers and Kairos will listen for them.</T>
+        <NamesField value={names} onChangeText={setNames} />
       </Card>
 
       {error && <T variant="error">{error}</T>}

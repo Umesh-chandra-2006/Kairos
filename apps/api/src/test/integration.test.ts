@@ -10,7 +10,8 @@ import { deletedAccounts, events, lessons, llmUsage, progress, refreshTokens, ta
 import { seedCourse1 } from "@kairos/db";
 import { createApp } from "../app";
 import { addDaysStr, localDateStr } from "../lib/dates";
-import { wordsFromText } from "../services/asr/mock";
+import { setASRProvider, type TranscribeOptions } from "../services/asr";
+import { MockASRProvider, wordsFromText } from "../services/asr/mock";
 import { LocalDiskAudioStorage, setAudioStorage } from "../services/audioStorage";
 import { deleteExpiredAudio } from "../services/audioRetention";
 import { gradeHeldTakes } from "../services/heldGrades";
@@ -540,6 +541,95 @@ describe.skipIf(!ready)("API with database", () => {
     const [lesson] = await db.select().from(lessons).where(eq(lessons.id, lessonIds[0]!));
     expect(lesson!.promptTemplate).not.toBe("An old prompt");
     expect((await seedCourse1(db)).updated).toBe(0);
+  });
+
+  it("lists past reps newest first, in pages, and only the user's own", async () => {
+    const { token, id } = await register();
+    await onboard(token);
+    const other = await register("ravi@example.com");
+    await onboard(other.token);
+    const auth = { Authorization: `Bearer ${token}` };
+    const get = (query = "") => request(app).get(`/api/takes${query}`).set(auth);
+    expect((await get()).body).toEqual({ takes: [], nextBefore: null });
+
+    await postTake(token, lessonIds[0]!);
+    await postTake(token, lessonIds[0]!, audio({ transcript: "hello there", durationMs: 3_000 })); // a retry never shows
+    await postTake(token, lessonIds[0]!);
+    setLLMProvider(busyGrader);
+    await postTake(token, lessonIds[0]!);
+    await postTake(other.token, lessonIds[0]!);
+
+    const first = await get("?limit=2");
+    expect(first.body.takes).toHaveLength(2);
+    expect(first.body.takes[0]).toMatchObject({ status: "pending", contentBand: null });
+    expect(first.body.takes[0].prompt.length).toBeGreaterThan(10);
+    expect(first.body.takes[0].unitSkill.length).toBeGreaterThan(2);
+    expect(first.body.nextBefore).toBe(first.body.takes[1].id);
+    const second = await get(`?limit=2&before=${first.body.nextBefore}`);
+    expect(second.body.takes).toHaveLength(1);
+    expect(second.body.nextBefore).toBeNull();
+    expect(second.body.takes[0].id).toBeLessThan(first.body.takes[1].id);
+    const own = await getDb().select({ id: takes.id }).from(takes).where(eq(takes.userId, id));
+    const ids = own.map((t) => t.id);
+    expect([...first.body.takes, ...second.body.takes].every((t: { id: number }) => ids.includes(t.id))).toBe(true);
+    await request(app).get("/api/takes").expect(401);
+  });
+
+  it("sums up progress: practice days, reps and a band per skill, never a number", async () => {
+    const { token, id } = await register();
+    await onboard(token);
+    const db = getDb();
+    const none = await takeService.overview(db, id, new Date("2026-10-07T06:00:00Z"));
+    expect(none).toMatchObject({ activeDates: [], today: "2026-10-07", totalReps: 0, skills: { gradedTakes: 0, content: { band: null } } });
+
+    const submit = (lessonId: number, day: string) =>
+      takeService.submit(db, { userId: id, lessonId, audio: goodAudio(), mimeType: "audio/webm" }, new Date(`${day}T06:00:00Z`));
+    await submit(lessonIds[0]!, "2026-05-01"); // more than 18 weeks before the last day
+    await submit(lessonIds[0]!, "2026-10-05");
+    await submit(lessonIds[0]!, "2026-10-05");
+    await submit(lessonIds[1]!, "2026-10-07");
+    const view = await takeService.overview(db, id, new Date("2026-10-07T06:00:00Z"));
+    expect(view.activeDates).toEqual(["2026-10-05", "2026-10-07"]);
+    expect(view.totalReps).toBe(4);
+    expect(view.skills.gradedTakes).toBe(4);
+    for (const skill of [view.skills.content, view.skills.structure, view.skills.delivery]) {
+      expect(["needs_work", "solid", "strong"]).toContain(skill.band);
+    }
+    const res = await request(app).get("/api/progress").set("Authorization", `Bearer ${token}`);
+    expect(res.status).toBe(200);
+    expect(res.body.totalReps).toBe(4);
+  });
+
+  it("gives speech-to-text the user's names, and lets a recording out only after the newer consent", async () => {
+    const heard: Array<TranscribeOptions | undefined> = [];
+    const mock = new MockASRProvider();
+    setASRProvider({
+      name: "spy",
+      modelVersion: "spy@1",
+      transcribe: (body, mime, options) => {
+        heard.push(options);
+        return mock.transcribe(body, mime);
+      },
+    });
+    try {
+      const { token } = await register();
+      expect((await onboard(token)).consentVersion).toBe(1);
+      const patch = (body: Record<string, unknown>) => request(app).patch("/api/me").set("Authorization", `Bearer ${token}`).send(body);
+      const saved = await patch({ speechNames: [" Anurag University ", "Arcanis"] });
+      expect(saved.body.user.speechNames).toEqual(["Anurag University", "Arcanis"]);
+      expect((await patch({ speechNames: ["one two three four five six seven"] })).status).toBe(400);
+      expect((await patch({ consent: true, consentVersion: 3 })).status).toBe(400);
+
+      await postTake(token, lessonIds[0]!);
+      expect(heard[0]).toEqual({ terms: ["Asha", "Anurag University", "Arcanis"], cloudAllowed: false });
+      expect((await patch({ consent: true, consentVersion: 2 })).body.user.consentVersion).toBe(2);
+      await postTake(token, lessonIds[0]!);
+      expect(heard[1]!.cloudAllowed).toBe(true);
+      // An older app agreeing to the older text does not undo it.
+      expect((await patch({ consent: true })).body.user.consentVersion).toBe(2);
+    } finally {
+      setASRProvider(null);
+    }
   });
 
   it("deletes an account with its audio, takes, events and tokens", async () => {

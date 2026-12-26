@@ -47,6 +47,10 @@ export interface PublicUser {
   reminderTime: string | null;
   timezone: string;
   consentAt: string | null;
+  /** The consent wording they accepted; the apps ask again when a newer one exists. */
+  consentVersion: number;
+  /** Names they say in answers, for speech-to-text. */
+  speechNames: string[];
   /** The user lets the pilot team read their answers to check the grader. */
   graderReview: boolean;
   /** True once consent, cohort group and reminder time are all set. */
@@ -69,6 +73,8 @@ export function toPublicUser(user: User): PublicUser {
     reminderTime: user.reminderTime,
     timezone: user.timezone,
     consentAt: user.consentAt ? user.consentAt.toISOString() : null,
+    consentVersion: user.consentVersion,
+    speechNames: user.speechNames ?? [],
     graderReview: user.graderReviewAt !== null,
     onboarded: Boolean(user.consentAt && user.cohortGroup && user.reminderTime),
   };

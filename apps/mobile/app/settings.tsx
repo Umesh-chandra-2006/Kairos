@@ -10,7 +10,7 @@ import { Button, Card, Check, Field, Row, Screen, T } from "../src/ui";
 
 export default function SettingsScreen() {
   const router = useRouter();
-  const { user, setUser, signOut, deleteAccount } = useSession();
+  const { user, setUser, deleteAccount } = useSession();
   const [reminderTime, setReminderTime] = useState(user?.reminderTime ?? "19:00");
   const [saved, setSaved] = useState(false);
   const [notificationsOff, setNotificationsOff] = useState(false);
@@ -67,11 +67,12 @@ export default function SettingsScreen() {
     }
   }
 
-  async function leave(action: () => Promise<void>) {
+  async function deleteEverything() {
     setBusy(true);
     setError(null);
     try {
-      await action();
+      await deleteAccount(password);
+      if (router.canDismiss()) router.dismissAll();
       router.replace("/");
     } catch (err) {
       setError(errorMessage(err));
@@ -85,14 +86,6 @@ export default function SettingsScreen() {
         <Button kind="link" label="← Back" onPress={() => router.back()} />
         <T variant="eyebrow">Settings</T>
       </View>
-
-      <Card>
-        <T variant="heading">Account</T>
-        <T>
-          {user?.name} · {user?.email}
-        </T>
-        <Button label="Sign out" onPress={() => void leave(signOut)} disabled={busy} />
-      </Card>
 
       <Card>
         <T variant="heading">Daily reminder</T>
@@ -161,11 +154,7 @@ export default function SettingsScreen() {
               label="Delete everything"
               busy={busy}
               disabled={password.length === 0}
-              onPress={() =>
-                void leave(async () => {
-                  await deleteAccount(password);
-                })
-              }
+              onPress={() => void deleteEverything()}
             />
             <Button kind="link" label="Cancel" onPress={() => setConfirming(false)} />
           </>

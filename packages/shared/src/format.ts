@@ -1,4 +1,9 @@
-import type { PathView, TakeView } from "./types";
+import { CONSENT_VERSION, type PathView, type PublicUser, type TakeView } from "./types";
+
+/** Onboarding is not finished, or what happens to recordings changed since the user agreed to it. */
+export function needsSetup(user: Pick<PublicUser, "onboarded" | "consentVersion">): boolean {
+  return !user.onboarded || user.consentVersion < CONSENT_VERSION;
+}
 
 /** "1:05" from seconds. */
 export function formatClock(totalSeconds: number): string {
@@ -13,6 +18,15 @@ export function deliveryFacts(take: Pick<TakeView, "wpm" | "fillers" | "pauses">
     `${take.fillers} filler ${take.fillers === 1 ? "word" : "words"}`,
     `${take.pauses} long ${take.pauses === 1 ? "pause" : "pauses"}`,
   ];
+}
+
+/** "Anurag University, Arcanis" as a list: split at commas and new lines, repeats dropped. */
+export function parseNames(text: string): string[] {
+  const seen = new Set<string>();
+  return text
+    .split(/[,\n]/)
+    .map((name) => name.trim().replace(/\s+/g, " "))
+    .filter((name) => name.length >= 2 && !seen.has(name.toLowerCase()) && Boolean(seen.add(name.toLowerCase())));
 }
 
 export function findLesson(path: PathView, lessonId: number) {

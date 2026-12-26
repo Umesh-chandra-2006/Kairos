@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import type { PathView, PublicUser } from "@kairos/shared";
+import { needsSetup, type PathView, type PublicUser } from "@kairos/shared";
 import { api, errorMessage, onSignedOut } from "./api";
 import { AuthScreen } from "./screens/Auth";
 import { HomeScreen } from "./screens/Home";
@@ -55,19 +55,20 @@ export function App() {
     return unsubscribe;
   }, [signOut]);
 
+  const setUp = user !== null && !needsSetup(user);
   // Once signed in and onboarded: log the open and load the path.
   useEffect(() => {
-    if (!user?.onboarded) return;
+    if (!setUp) return;
     void api.logEvent("app_open", { client: "web" });
     void loadPath();
-  }, [user?.id, user?.onboarded, loadPath]);
+  }, [user?.id, setUp, loadPath]);
 
   // Both are public, so they can be linked from invite messages.
   if (window.location.pathname === "/privacy") return <PrivacyScreen />;
   if (window.location.pathname === "/terms") return <TermsScreen />;
   if (loading) return <main className="page center muted">Loading…</main>;
   if (!user) return <AuthScreen onSignedIn={setUser} />;
-  if (!user.onboarded) return <OnboardingScreen user={user} onDone={setUser} />;
+  if (!setUp) return <OnboardingScreen user={user} onDone={setUser} />;
 
   if (screen.name === "settings") {
     return (

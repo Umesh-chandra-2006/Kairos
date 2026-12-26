@@ -37,6 +37,10 @@ services:
       AI_PROVIDER: auto
       # Speech-to-text, on this server.
       ASR_PROVIDER: ${ASR_PROVIDER:-localwhisper}
+      # assemblyai only. Its recordings go to AssemblyAI's European servers.
+      ASSEMBLYAI_API_KEY: ${ASSEMBLYAI_API_KEY:-}
+      ASSEMBLYAI_TIMEOUT_MS: ${ASSEMBLYAI_TIMEOUT_MS:-30000}
+      STT_LOCAL_WAIT_MS: ${STT_LOCAL_WAIT_MS:-20000}
       WHISPER_MODEL: ${WHISPER_MODEL:-small}
       STT_THREADS: ${STT_THREADS:-4}
       STT_TIMEOUT_MS: ${STT_TIMEOUT_MS:-150000}
