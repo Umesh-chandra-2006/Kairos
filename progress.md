@@ -333,3 +333,9 @@ Checks: 198 server and shared tests pass; typecheck clean.
 Decisions: none new.
 Broken/blocked: The tip on rep 8 asked for an opening the user had already said ("I'm Umesh Tirumani and I study computer science"): tip quality to watch, one case. OpenRouter still answers 404 on the first rep after each server start. The 3 allowed graded reps are used up: ask before more. Not seen on the phone: opening the app offline, a held grade, a Hindi word in an answer, "not measured" (all have tests).
 Next: Ask the user before starting Docker for the one full run of the Docker setup.
+
+## 2026-12-26 17:48
+Done: Session closed by the user. No code changed since the last entry.
+Decisions: The Docker run was offered and not started; the user has not said yes to it.
+Broken/blocked: Waits on the user: yes to Docker; yes to any more graded reps; hosting company, contact email and date for the privacy and terms pages. scripts used for checks: D:\Kairos-tools\show-last-reps.mjs, D:\Kairos-tools\build-test-apk.sh (stop the server first).
+Next: Ask the user before starting Docker, then one full run: build the image, start it with a separate empty test database, check /health, sign-up and one recording with the mock grader.
