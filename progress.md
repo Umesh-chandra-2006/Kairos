@@ -326,3 +326,10 @@ Done: APK v3 on the phone. Check 3 passes (rep 7: graded once, 16.5 s, 4 of 4 um
 Decisions: Inter was already in the app, so no new dependency. Two alternatives (IBM Plex Sans, Manrope) sent to the user as pictures.
 Broken/blocked: Check 4: user says it works, but the server got only one new rep today after the install, so an offline rep is not confirmed. Font choice waits on the user. Removing the two unused font packages waits on that choice. The new font is not on the phone yet. 1 allowed graded rep left.
 Next: On the user's font choice, remove unused font packages, build and install APK v4 (server stopped), confirm check 4, then ask before the one full Docker run.
+
+## 2026-12-26 17:44
+Done: User chose Inter; the two unused font packages are removed (3a82261); APK v4 built and installed; user: font looks good. Check 4 passes: rep 8 was ended with no internet, sent later with "Send it now", graded once (14.6 s, 4 of 4 ums, all names right), 10 XP once. History showed 5 reps before it, the same as the server, so no earlier rep was lost. All five phone checks now pass. Test server stopped.
+Checks: 198 server and shared tests pass; typecheck clean.
+Decisions: none new.
+Broken/blocked: The tip on rep 8 asked for an opening the user had already said ("I'm Umesh Tirumani and I study computer science"): tip quality to watch, one case. OpenRouter still answers 404 on the first rep after each server start. The 3 allowed graded reps are used up: ask before more. Not seen on the phone: opening the app offline, a held grade, a Hindi word in an answer, "not measured" (all have tests).
+Next: Ask the user before starting Docker for the one full run of the Docker setup.

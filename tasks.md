@@ -1,11 +1,5 @@
 ## Now
 D:\Kairos is the only Kairos codebase (user decision, 2026-12-25). Work is on branch one-kairos (from word-for-word); master is unchanged until the user says to merge. Nothing is pushed.
-- [ ] Group A fixes done 2026-12-25 on one-kairos (1 logs, 3 app closed while grading, 2 server restart during sign-in renewal, 9 recordings left on the device); to be seen working on the phone
-- [ ] Phone test (vivo V2047, Android 14), one check at a time. Checks 1, 2 and 3 done 2026-12-26 (3 passed on the server, but Today wrongly said "Not sent yet"; fixed). On the new APK (v3): check 3 again, then
-  4. Internet off mid-rep, finish, internet back on: the recording sends and counts once
-  5. Sign out, sign in: history is there and no recording is left on the phone
-- [ ] Speech-to-text: AssemblyAI for the words plus the local model for ums and pauses, with a names list; text approved and switched on locally 2026-12-26; to be seen in a real rep on the phone
-- [ ] New today, to be seen on the phone (APK v3): "What you said" (the transcript) under the feedback, one-part tips, filler names in the tip, "can't reach Kairos" when opened offline
 - [ ] The Docker setup once from start to finish (ask the user before starting Docker)
 - [ ] Terms and privacy: hosting, contact email and date still open; no invites before they are filled in (LAUNCH.md)
 - [ ] Delete-one-recording button before inviting the 100; until then by hand within 7 days of an email
@@ -70,6 +64,9 @@ Stack (keep v0.2 choices): pnpm 10 workspaces, Node 22, TypeScript, Express 4, z
 - [ ] Cohort recruitment: user-run (college, batch groups, working freshers)
 
 ## Done
+- [x] Phone test: all five checks pass on the vivo V2047 (2026-12-26)
+- [x] AssemblyAI for the words plus the local model for ums and pauses, seen in real reps on the phone (2026-12-26)
+- [x] Phone app in one typeface, Inter (user's choice), seen on the phone (2026-12-26)
 - [x] Group B fixes 4, 5, 8, 6, 7 and the phone-test findings (not sent yet, filler names, two-part tips, app_open counted several times, OpenRouter 404), one commit and test each (2026-12-26)
 - [x] Transcript of the user's own answer after a rep and from History, phone and web (user's request) (2026-12-26)
 - [x] Phone app: design A, sign-in screen and tabs, seen on the phone (2026-12-26)
