@@ -64,6 +64,7 @@ export function PrivacyScreen({ onBack }: { onBack?: () => void }) {
         <h2>What Kairos keeps</h2>
         <ul className="privacy">
           <li>Your name, email and password. The password is stored only as a secure hash.</li>
+          <li>The names you list (college, companies, projects), so they are spelled right.</li>
           <li>The answers you record, their transcripts, your speaking stats (pace, filler words, pauses) and your grades.</li>
           <li>Your streak, XP, reminder time and time zone, and your answer to the question about upcoming interviews.</li>
           <li>When you open the app, record, replay or answer the one-question survey, so we can see whether daily practice works.</li>
@@ -74,7 +75,13 @@ export function PrivacyScreen({ onBack }: { onBack?: () => void }) {
         <h2>Who sees it</h2>
         <ul className="privacy">
           <li>In the app, only you can play your recordings. The people who run the server could technically reach them.</li>
-          <li>Speech-to-text runs on the Kairos server. Your audio is not sent to any AI company.</li>
+          <li>
+            AssemblyAI, a company in the United States, turns your recording into text on servers in the European Union. It gets the
+            recording, your name and the names you list, but not your email. Kairos asks it to delete all of this as soon as the text
+            is ready. If that request ever fails, AssemblyAI&apos;s own rules delete the audio within about 2 days and the text after
+            about 30 days. A second, free model on the Kairos server listens for ums, pauses and the language, and takes over if
+            AssemblyAI is not reachable.
+          </li>
           <li>
             To grade content and structure, the text of your answer and the question are sent to an AI model through OpenRouter or
             Groq. The audio and your account details are not sent, but anything you say is, including your name if you introduce

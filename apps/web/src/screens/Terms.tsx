@@ -52,7 +52,7 @@ export function TermsScreen() {
       <section className="card stack">
         <h2>Your answers belong to you</h2>
         <ul className="privacy">
-          <li>You own what you record. You let us store it, turn it into text and have it graded, only to run Kairos for you.</li>
+          <li>You own what you record. You let us store it, have AssemblyAI turn it into text and have an AI model grade that text, only to run Kairos for you.</li>
           <li>We do not publish your answers or sell them.</li>
           <li>Record only yourself, and do not say anything secret or private about yourself, another person or an employer.</li>
           <li>

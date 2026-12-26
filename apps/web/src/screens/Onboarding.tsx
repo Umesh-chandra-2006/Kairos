@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import { CONSENT_VERSION, GRADER_REVIEW_LABEL, parseNames, PRIVACY_SUMMARY, type CohortGroup, type PublicUser } from "@kairos/shared";
+import { CONSENT_LABEL, CONSENT_VERSION, GRADER_REVIEW_LABEL, parseNames, PRIVACY_SUMMARY, type CohortGroup, type PublicUser } from "@kairos/shared";
 import { api, errorMessage } from "../api";
 
 /** Names speech-to-text should expect. Read the text with parseNames. */
@@ -74,7 +74,7 @@ export function OnboardingScreen({ user, onDone }: { user: PublicUser; onDone: (
           </a>
           <label className="check">
             <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} />
-            <span>I agree to my answers being recorded, transcribed and graded this way.</span>
+            <span>{CONSENT_LABEL}</span>
           </label>
           <label className="check">
             <input type="checkbox" checked={graderReview} onChange={(e) => setGraderReview(e.target.checked)} />

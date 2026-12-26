@@ -306,3 +306,10 @@ Checks: all packages typecheck, web builds, database tests included. take2 to ta
 Decisions: User approved the tabs, so History and the skill map (planned for Phase 1) are in Phase 0. Pauses use the local model's word times, because AssemblyAI's made 3 long pauses out of shorter gaps on take2. Recordings go out only for users on consent version 2; CONSENT_VERSION stays 1 and ASR_PROVIDER stays verbatim until the user approves the text. When it is raised, the apps ask everyone again. No new dependency.
 Broken/blocked: New privacy, consent and terms text waits on the user (D:\Kairos-tools\privacy-text-draft-2026-12-26.md). If the local model fails, AssemblyAI alone is used: fewer ums, too many pauses, no language check. The web app has no tabs and the old look.
 Next: On the user's yes, put the text in, raise CONSENT_VERSION to 2, set ASR_PROVIDER=assemblyai in .env, run migration 0003 on the dev database, build and install the APK, then phone checks 3 to 5.
+
+## 2026-12-26 15:50
+Done: User approved the new privacy, consent and terms text ("yes, text is approved, switch AssemblyAI on"). Text is in both apps, the privacy page and the terms; CONSENT_VERSION is 2, so everyone is asked to agree again. ASR_PROVIDER=assemblyai in the local .env; migration 0003 applied to the dev database. Files: packages/shared/src/types.ts, screens/Onboarding (web, mobile), web Privacy, Terms.
+Checks: typecheck clean, 192 tests pass (database tests included), web builds, server starts with AssemblyAI on and the local model loads. No rep has gone through the running app with it yet.
+Decisions: none new.
+Broken/blocked: Phone not connected. Phone-test problems 2 to 5 still open (OpenRouter 404, "um and basically" wording, two-part action item, app_open logged several times). OpenRouter graded reps: ask before more.
+Next: Build the APK (D:\Kairos-tools\build-test-apk.sh, server stopped), install when the phone is connected, then phone checks 3 to 5.

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Linking, View } from "react-native";
-import { CONSENT_VERSION, GRADER_REVIEW_LABEL, parseNames, PRIVACY_SUMMARY, type CohortGroup } from "@kairos/shared";
+import { CONSENT_LABEL, CONSENT_VERSION, GRADER_REVIEW_LABEL, parseNames, PRIVACY_SUMMARY, type CohortGroup } from "@kairos/shared";
 import { api, errorMessage, PRIVACY_URL } from "../api";
 import { ensureReminderPermission } from "../reminders";
 import { useSession } from "../session";
@@ -70,7 +70,7 @@ export function OnboardingView() {
           </T>
         ))}
         <Button kind="link" label="Read the full privacy notice" onPress={() => void Linking.openURL(PRIVACY_URL)} />
-        <Check checked={consent} onChange={setConsent} label="I agree to my answers being recorded, transcribed and graded this way." />
+        <Check checked={consent} onChange={setConsent} label={CONSENT_LABEL} />
         <Check checked={graderReview} onChange={setGraderReview} label={GRADER_REVIEW_LABEL} />
       </Card>
 

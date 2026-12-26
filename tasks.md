@@ -9,7 +9,7 @@ D:\Kairos is the only Kairos codebase (user decision, 2026-12-25). Work is on br
   5. Sign out: no recording left on the phone
   Then show the problem list and start Group B only after the user's yes
 - [ ] Phone app: design A, sign-in screen and tabs (Today, Progress, History, Profile) built 2026-12-26; to be seen on the phone (new APK needed)
-- [ ] Speech-to-text: AssemblyAI for the words plus the local model for ums and pauses, with a names list, built and tested 2026-12-26; switched off until the user approves the new privacy, consent and terms text
+- [ ] Speech-to-text: AssemblyAI for the words plus the local model for ums and pauses, with a names list; text approved and switched on locally 2026-12-26; to be seen in a real rep on the phone
 - [ ] Group B fixes, after the phone test, in this order: 4 (stuck "waiting"), 5 (late rep counts for its own day, up to 3 days, no future times, one rep a day for streak and weekly number), 8 (failed word timing: pace and pauses "not measured"), 6 (one Hindi word), 7 (offline start), then what the phone test finds
 - [ ] After Group B: all tests, then the Docker setup once from start to finish (ask the user before starting Docker)
 - [ ] Terms and privacy: hosting, contact email and date still open; no invites before they are filled in (LAUNCH.md)
