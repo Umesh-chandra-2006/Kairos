@@ -407,7 +407,18 @@ async function submitNew(db: DB, input: SubmitInput, now: Date): Promise<SubmitT
   };
 }
 
+/** Whether a recording has arrived: the phone may have been closed before it heard the answer. */
+export type SentState = { state: "none" } | { state: "grading" } | { state: "done"; result: SubmitTakeResult };
+
 export const takeService = {
+  async sent(db: DB, userId: number, clientKey: string, now: Date = new Date()): Promise<SentState> {
+    if (inFlight.has(`${userId}:${clientKey}`)) return { state: "grading" };
+    const take = await findByClientKey(db, userId, clientKey);
+    if (!take) return { state: "none" };
+    const { unit } = await pathService.getLessonWithUnit(db, take.lessonId);
+    return { state: "done", result: await resultForExisting(db, take, unit.courseId, now) };
+  },
+
   /**
    * The grading flow (PRD): speech-to-text with word timestamps, quality gate,
    * deterministic delivery stats, one LLM grading request for content and

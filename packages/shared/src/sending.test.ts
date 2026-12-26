@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { ApiError, createApiClient, type Tokens } from "./client";
-import { sendRecording } from "./sending";
+import { checkWaiting, sendRecording } from "./sending";
+import type { SentState, SubmitTakeResult } from "./types";
 
 /** A device store and a server that can be told how to behave. */
 function setup(send: () => Promise<string>) {
@@ -126,5 +127,42 @@ describe("recordings left on the device", () => {
     const { api, kept } = device(() => new Response("{}", { status: 401 }));
     await expect(api.path()).rejects.toMatchObject({ status: 401 });
     expect(kept.size).toBe(1);
+  });
+});
+
+describe("checkWaiting", () => {
+  const graded = { status: "graded", take: { id: 6 } } as SubmitTakeResult;
+  function kept(keys: string[], ask: (key: string) => Promise<SentState>) {
+    const device = [...keys];
+    const arrived: SubmitTakeResult[] = [];
+    const run = () =>
+      checkWaiting({
+        load: async () => (device[0] ? { clientKey: device[0] } : null),
+        ask,
+        forget: async () => void device.shift(),
+        onArrived: (r) => arrived.push(r),
+      });
+    return { device, arrived, run };
+  }
+
+  it("does not say 'not sent' for a rep that was graded while the app was closed", async () => {
+    const { device, arrived, run } = kept(["a"], async () => ({ state: "done", result: graded }));
+    expect(await run()).toEqual({ state: "clear" });
+    expect(arrived).toEqual([graded]);
+    expect(device).toEqual([]);
+  });
+
+  it("clears the graded one and offers the next that never arrived", async () => {
+    const { device, run } = kept(["a", "b"], async (key) => (key === "a" ? { state: "done", result: graded } : { state: "none" }));
+    expect(await run()).toEqual({ state: "unsent", recording: { clientKey: "b" } });
+    expect(device).toEqual(["b"]);
+  });
+
+  it("keeps the recording while the server grades it, and when the server cannot be asked", async () => {
+    const grading = kept(["a"], async () => ({ state: "grading" }));
+    expect((await grading.run()).state).toBe("grading");
+    const offline = kept(["a"], () => Promise.reject(new ApiError(0, "network", "x", true)));
+    expect((await offline.run()).state).toBe("unsent");
+    expect([...grading.device, ...offline.device]).toEqual(["a", "a"]);
   });
 });

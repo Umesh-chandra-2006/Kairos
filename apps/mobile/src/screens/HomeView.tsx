@@ -1,8 +1,8 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Text, View } from "react-native";
 import { useFocusEffect, useRouter } from "expo-router";
-import { findLesson, type PathLesson } from "@kairos/shared";
-import { errorMessage, submitTake } from "../api";
+import { checkWaiting, findLesson, type PathLesson, type SubmitTakeResult, type Waiting } from "@kairos/shared";
+import { api, errorMessage, submitTake } from "../api";
 import { useSession } from "../session";
 import { loadUnsent, removeUnsent, seenHeldTakes, type UnsentRecording } from "../unsent";
 import { BandChip, Button, Card, fonts, Pill, Row, Screen, Stat, T, Tag, useTheme } from "../ui";
@@ -12,20 +12,58 @@ function shortDate(date: string): string {
 }
 
 /** A recording the server has not answered for yet (kept on this phone), with a button to send it. */
-function UnsentCard({ userId, onSent }: { userId: number; onSent: (takeId: number | null, message?: string) => void }) {
+function UnsentCard({
+  userId,
+  onSent,
+  onArrived,
+}: {
+  userId: number;
+  onSent: (takeId: number | null, message?: string) => void;
+  /** A rep the server had already dealt with; null when only its result is not known here. */
+  onArrived: (result: SubmitTakeResult | null) => void;
+}) {
   const t = useTheme();
-  const [unsent, setUnsent] = useState<UnsentRecording | null>(null);
+  const [waiting, setWaiting] = useState<Waiting<UnsentRecording>>({ state: "clear" });
+  const arrived = useRef(onArrived);
+  arrived.current = onArrived;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const check = useCallback(async () => {
+    const found = await checkWaiting({
+      load: () => loadUnsent(userId),
+      ask: (clientKey) => api.sent(clientKey),
+      forget: removeUnsent,
+      onArrived: (result) => arrived.current(result),
+    });
+    setWaiting((before) => {
+      // The rep screen heard the answer first and removed its copy.
+      if (before.state === "grading" && found.state === "clear") arrived.current(null);
+      return found;
+    });
+  }, [userId]);
+
   useFocusEffect(
     useCallback(() => {
-      void loadUnsent(userId).then(setUnsent);
-    }, [userId]),
+      void check();
+    }, [check]),
   );
+  useEffect(() => {
+    if (waiting.state !== "grading") return;
+    const timer = setTimeout(() => void check(), 5_000);
+    return () => clearTimeout(timer);
+  }, [waiting, check]);
 
-  if (!unsent) return null;
-  const recording = unsent;
+  if (waiting.state === "clear") return null;
+  const recording = waiting.recording;
+  if (waiting.state === "grading") {
+    return (
+      <Card>
+        <ActivityIndicator />
+        <T style={{ textAlign: "center" }}>Kairos has your last rep and is grading it.</T>
+      </Card>
+    );
+  }
 
   async function send() {
     setBusy(true);
@@ -33,17 +71,14 @@ function UnsentCard({ userId, onSent }: { userId: number; onSent: (takeId: numbe
     try {
       const result = await submitTake(recording.lessonId, recording.uri, recording.clientKey, recording.savedAt);
       await removeUnsent(recording.clientKey);
-      setUnsent(await loadUnsent(userId));
+      await check();
       onSent(result.status === "retry" ? null : result.take.id, result.status === "retry" ? result.message : undefined);
     } catch (err) {
       // The rep screen may have finished sending it in the meantime.
-      const waiting = await loadUnsent(userId);
-      if (waiting?.clientKey === recording.clientKey) {
-        setError(errorMessage(err));
-      } else {
-        setUnsent(waiting);
-        onSent(null);
-      }
+      const next = await loadUnsent(userId);
+      if (next?.clientKey === recording.clientKey) setError(errorMessage(err));
+      else onSent(null);
+      await check();
     } finally {
       setBusy(false);
     }
@@ -51,14 +86,14 @@ function UnsentCard({ userId, onSent }: { userId: number; onSent: (takeId: numbe
 
   async function discard() {
     await removeUnsent(recording.clientKey);
-    setUnsent(await loadUnsent(userId));
+    await check();
   }
 
   return (
     <Card style={{ borderColor: t.primary }}>
       <T variant="eyebrow">Not sent yet</T>
       <T>
-        Kairos has not finished with your recording from {new Date(recording.savedAt).toLocaleString()}. It is saved on this phone.
+        Kairos does not have your recording from {new Date(recording.savedAt).toLocaleString()} yet. It is saved on this phone.
       </T>
       {error && <T variant="error">{error}</T>}
       <Button kind="primary" label={busy ? "Sending…" : "Send it now"} busy={busy} onPress={() => void send()} />
@@ -130,6 +165,7 @@ export function HomeView() {
   const t = useTheme();
   const { user, path, pathError, reloadPath } = useSession();
   const [notice, setNotice] = useState<string | null>(null);
+  const [arrived, setArrived] = useState<number | null>(null);
   const [seen, setSeen] = useState<Set<number> | null>(null);
 
   // Re-read on every return to this screen: opening a "Feedback ready" rep marks it seen.
@@ -187,7 +223,26 @@ export function HomeView() {
             if (takeId !== null) openTake(takeId);
             else setNotice(message ?? null);
           }}
+          onArrived={(result) => {
+            void reloadPath();
+            if (result?.status === "retry") setNotice(result.message);
+            else if (result) setArrived(result.take.id);
+          }}
         />
+      )}
+      {arrived !== null && (
+        <Card style={{ borderColor: t.primary }}>
+          <T variant="eyebrow">Your last rep arrived</T>
+          <T>It was sent before the app closed, and it counts.</T>
+          <Button
+            kind="primary"
+            label="See my feedback"
+            onPress={() => {
+              setArrived(null);
+              openTake(arrived);
+            }}
+          />
+        </Card>
       )}
       {notice && (
         <Card>

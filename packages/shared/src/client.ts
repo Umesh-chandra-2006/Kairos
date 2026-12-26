@@ -7,6 +7,7 @@ import type {
   ProgressOverview,
   PublicUser,
   ReplayView,
+  SentState,
   SubmitTakeResult,
   SurveyAnswer,
   TakeView,
@@ -243,6 +244,10 @@ export function createApiClient(options: ApiClientOptions) {
       if (finishedAt !== undefined) headers["Recording-Age"] = recordingAge(finishedAt);
       const res = await authed(`/api/takes?lessonId=${lessonId}`, { method: "POST", headers, body: audio });
       return (await res.json()) as SubmitTakeResult;
+    },
+    /** Whether a recording sent earlier has arrived, and its result if it is graded. */
+    sent(clientKey: string): Promise<SentState> {
+      return authedJson<SentState>("GET", `/api/takes/sent/${encodeURIComponent(clientKey)}`);
     },
     takeAudioPath(takeId: number): string {
       return `/api/takes/${takeId}/audio`;

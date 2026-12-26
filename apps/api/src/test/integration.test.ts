@@ -1,7 +1,7 @@
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import request from "supertest";
 import { eq, sql } from "drizzle-orm";
 import { closeDb, getDb, getPool } from "@kairos/db/client";
@@ -16,6 +16,7 @@ import { LocalDiskAudioStorage, setAudioStorage } from "../services/audioStorage
 import { deleteExpiredAudio } from "../services/audioRetention";
 import { gradeHeldTakes } from "../services/heldGrades";
 import { setLLMProvider } from "../services/llm";
+import { MockLLMProvider } from "../services/llm/mock";
 import { LLMUnavailableError, type ChatJSONProvider } from "../services/llm/types";
 import { DbQuotaStore } from "../services/llmUsage";
 import { pathService } from "../services/path.service";
@@ -572,6 +573,37 @@ describe.skipIf(!ready)("API with database", () => {
     // A new recording gets a new key and a new take.
     const d = await postTake(token, lessonIds[0]!, goodAudio(), "rec-another-recording");
     expect(d.body.take.id).not.toBe(a.body.take.id);
+  });
+
+  it("tells the phone whether a recording has arrived", async () => {
+    const owner = await register();
+    const other = await register("ravi@example.com");
+    await onboard(owner.token);
+    const key = "rec-closed-while-grading";
+    const ask = async (token: string) =>
+      (await request(app).get(`/api/takes/sent/${key}`).set("Authorization", `Bearer ${token}`).expect(200)).body;
+    expect(await ask(owner.token)).toEqual({ state: "none" });
+
+    // The grader is still busy with it: the phone was closed and opened again.
+    const grader: { finish?: () => void } = {};
+    const mock = new MockLLMProvider();
+    setLLMProvider({
+      name: "slow",
+      modelVersion: "slow@1",
+      completeJSON: async (req) => {
+        await new Promise<void>((resolve) => (grader.finish = resolve));
+        return mock.completeJSON(req);
+      },
+    });
+    const sending = postTake(owner.token, lessonIds[0]!, goodAudio(), key).then((r) => r);
+    await vi.waitFor(async () => expect(await ask(owner.token)).toEqual({ state: "grading" }));
+    await vi.waitFor(() => expect(grader.finish).toBeDefined());
+    grader.finish!();
+    const sent = await sending;
+
+    const done = await ask(owner.token);
+    expect(done).toMatchObject({ state: "done", result: { status: "graded", take: { id: sent.body.take.id }, xpAwarded: 10 } });
+    expect(await ask(other.token)).toEqual({ state: "none" });
   });
 
   it("stops at the daily maximum of recordings", async () => {

@@ -241,6 +241,15 @@ export function apiRouter(): Router {
     }),
   );
   router.get(
+    "/takes/sent/:clientKey",
+    requireAuth,
+    asyncHandler(async (req, res) => {
+      const key = idempotencyKey.safeParse(req.params.clientKey);
+      if (!key.success) throw AppError.validation(key.error.issues[0]?.message);
+      res.json(await takeService.sent(getDb(), userIdOf(req), key.data));
+    }),
+  );
+  router.get(
     "/takes/:id",
     requireAuth,
     validate(idParam, "params"),

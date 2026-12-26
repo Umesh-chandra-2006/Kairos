@@ -1,4 +1,5 @@
 import { ApiError } from "./client";
+import type { SentState, SubmitTakeResult } from "./types";
 
 /**
  * No connection, a busy server, a short rate limit or a lost sign-in: the same recording can be
@@ -34,5 +35,38 @@ export async function sendRecording<R>(steps: {
     if (canSendLater(error)) return { ok: false, error, kept };
     await steps.forget().catch(() => undefined);
     return { ok: false, error, kept: false };
+  }
+}
+
+export type Waiting<R> =
+  | { state: "clear" }
+  /** Not on the server, or the server cannot be asked: the user can send it. */
+  | { state: "unsent"; recording: R }
+  | { state: "grading"; recording: R };
+
+/**
+ * What to say about the recordings kept on this device. The app may have been closed after the
+ * server had one but before the answer came back, so the server is asked first. A recording it
+ * has already dealt with is removed here and reported through `onArrived`.
+ */
+export async function checkWaiting<R extends { clientKey: string }>(steps: {
+  /** The oldest recording kept on the device. */
+  load: () => Promise<R | null>;
+  ask: (clientKey: string) => Promise<SentState>;
+  forget: (clientKey: string) => Promise<void>;
+  onArrived: (result: SubmitTakeResult) => void;
+}): Promise<Waiting<R>> {
+  let last: string | null = null;
+  for (;;) {
+    const recording = await steps.load();
+    if (!recording) return { state: "clear" };
+    // Already dealt with, but the device would not delete it: do not go round for ever.
+    if (recording.clientKey === last) return { state: "clear" };
+    const sent = await steps.ask(recording.clientKey).catch(() => ({ state: "none" as const }));
+    if (sent.state === "grading") return { state: "grading", recording };
+    if (sent.state === "none") return { state: "unsent", recording };
+    last = recording.clientKey;
+    await steps.forget(recording.clientKey).catch(() => undefined);
+    steps.onArrived(sent.result);
   }
 }

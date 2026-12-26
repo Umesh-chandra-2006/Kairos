@@ -147,6 +147,9 @@ export interface AppConfig {
   maxTakesPerDay: number;
 }
 
+/** Whether the server has a recording this device sent. */
+export type SentState = { state: "none" } | { state: "grading" } | { state: "done"; result: SubmitTakeResult };
+
 export interface ReplayView {
   first: TakeView | null;
   latest: TakeView | null;
