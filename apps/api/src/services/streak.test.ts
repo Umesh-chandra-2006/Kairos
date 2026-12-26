@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { addDaysStr, daysBetween, localDateStr, mondayOf } from "../lib/dates";
-import { advanceStreak, visibleStreak, type StreakState } from "./streak";
+import { advanceStreak, visibleStreak, type StreakState, streakFromDates } from "./streak";
 
 // 2026-10-05 is a Monday.
 const MON = "2026-10-05";
@@ -90,5 +90,16 @@ describe("visibleStreak", () => {
 
   it("shows 0 once the streak is lost", () => {
     expect(visibleStreak(active, addDaysStr(MON, 3)).streak).toBe(0);
+  });
+});
+
+describe("streakFromDates", () => {
+  it("does not depend on the order reps arrive in, and counts a day once", () => {
+    expect(streakFromDates(["2026-10-07", "2026-10-05", "2026-10-06", "2026-10-06"])).toMatchObject({ streak: 3, longestStreak: 3, lastActiveDate: "2026-10-07" });
+    expect(streakFromDates([])).toMatchObject({ streak: 0, lastActiveDate: null, freezesRemaining: 1 });
+  });
+
+  it("keeps the longest streak across a gap", () => {
+    expect(streakFromDates(["2026-10-05", "2026-10-06", "2026-10-07", "2026-10-20"])).toMatchObject({ streak: 1, longestStreak: 3 });
   });
 });

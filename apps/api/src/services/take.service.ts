@@ -17,7 +17,7 @@ import type { LLMUsage } from "./llm/types";
 import { getOrCreateProgress, pathService } from "./path.service";
 import { checkQuality, RETRY_MESSAGES, RETRY_REASONS, type RetryReason } from "./qualityGate";
 import { computeSkillMap, type SkillMap } from "./skills";
-import { advanceStreak, XP_PER_REP } from "./streak";
+import { streakFromDates, visibleStreak, XP_PER_REP } from "./streak";
 import { cloudSpeechAllowed, getUser, speechTerms } from "./user.service";
 
 export interface TakeView {
@@ -118,9 +118,9 @@ function isDuplicateKey(err: unknown): boolean {
   return false;
 }
 
-async function progressView(db: DB, userId: number, courseId: number): Promise<ProgressView> {
+async function progressView(db: DB, userId: number, courseId: number, today: string): Promise<ProgressView> {
   const prog = await getOrCreateProgress(db, userId, courseId);
-  return { xp: prog.xp, streak: prog.streak, longestStreak: prog.longestStreak, freezesRemaining: prog.freezesRemaining };
+  return { xp: prog.xp, longestStreak: prog.longestStreak, ...visibleStreak(prog, today) };
 }
 
 /** Ask after the 3rd graded rep, then again once at least 7 days have passed since the last answer. */
@@ -138,7 +138,7 @@ async function shouldAskSurvey(db: DB, userId: number, today: string): Promise<b
 }
 
 /** The answer for an upload that was already processed (the same recording sent again). */
-async function resultForExisting(db: DB, take: Take, courseId: number): Promise<SubmitTakeResult> {
+async function resultForExisting(db: DB, take: Take, courseId: number, now: Date): Promise<SubmitTakeResult> {
   if (take.status === "retry") {
     const reason = (RETRY_REASONS as readonly string[]).includes(take.retryReason ?? "")
       ? (take.retryReason as RetryReason)
@@ -150,7 +150,7 @@ async function resultForExisting(db: DB, take: Take, courseId: number): Promise<
     status: view.status === "graded" ? "graded" : "held",
     take: view,
     xpAwarded: take.xpAwarded,
-    progress: await progressView(db, take.userId, courseId),
+    progress: await progressView(db, take.userId, courseId, localDateStr((await getUser(db, take.userId)).timezone, now)),
     askSurvey: false,
   };
 }
@@ -165,6 +165,21 @@ export interface SubmitInput {
   mimeType: string;
   /** The client's id for this recording (Idempotency-Key header). */
   clientKey?: string;
+  /**
+   * How long ago the recording was finished, in seconds, by the phone's own count (Recording-Age
+   * header). An age, not a time: a phone with a wrong clock still gets the right day, and no
+   * recording can come from the future.
+   */
+  ageSeconds?: number;
+}
+
+/** A rep sent late counts for the day it was spoken, up to this long after. */
+export const MAX_LATE_SECONDS = 3 * 86_400;
+
+/** The local date the recording was made on. Too old to be true counts as today. */
+export function recordingDate(timezone: string, ageSeconds: number | undefined, now: Date): string {
+  const age = ageSeconds !== undefined && ageSeconds > 0 && ageSeconds <= MAX_LATE_SECONDS ? ageSeconds : 0;
+  return localDateStr(timezone, new Date(now.getTime() - age * 1000));
 }
 
 async function findByClientKey(db: DB, userId: number, clientKey: string): Promise<Take | undefined> {
@@ -181,11 +196,12 @@ async function submitNew(db: DB, input: SubmitInput, now: Date): Promise<SubmitT
   const user = await getUser(db, input.userId);
   if (!user.consentAt) throw AppError.forbidden("Accept the recording consent before you record");
   const today = localDateStr(user.timezone, now);
+  const repDate = recordingDate(user.timezone, input.ageSeconds, now);
 
   const [todays] = await db
     .select({ n: count() })
     .from(takes)
-    .where(and(eq(takes.userId, user.id), eq(takes.date, today)));
+    .where(and(eq(takes.userId, user.id), eq(takes.date, repDate)));
   if ((todays?.n ?? 0) >= env.MAX_TAKES_PER_DAY) {
     throw new AppError(
       429,
@@ -194,8 +210,8 @@ async function submitNew(db: DB, input: SubmitInput, now: Date): Promise<SubmitT
     );
   }
 
-  const { lesson, unit } = await pathService.getRecordableLesson(db, input.userId, input.lessonId, today);
-  await logEvent(db, { userId: user.id, type: "record", date: today, meta: { lessonId: lesson.id, bytes: input.audio.length } });
+  const { lesson, unit } = await pathService.getRecordableLesson(db, input.userId, input.lessonId, repDate);
+  await logEvent(db, { userId: user.id, type: "record", date: repDate, meta: { lessonId: lesson.id, bytes: input.audio.length, ...(repDate === today ? {} : { sentOn: today }) } });
 
   let asr: ASRResult;
   const sttStarted = Date.now();
@@ -212,7 +228,7 @@ async function submitNew(db: DB, input: SubmitInput, now: Date): Promise<SubmitT
     await logEvent(db, {
       userId: user.id,
       type: "stt_failed",
-      date: today,
+      date: repDate,
       meta: { lessonId: lesson.id, reason: busy ? "busy" : "error" },
     }).catch(() => {});
     // The apps keep the recording and offer to send it again.
@@ -236,7 +252,7 @@ async function submitNew(db: DB, input: SubmitInput, now: Date): Promise<SubmitT
           userId: user.id,
           lessonId: lesson.id,
           unitId: unit.id,
-          date: today,
+          date: repDate,
           status: "retry",
           retryReason: gate.reason,
           transcript: asr.transcript.slice(0, 5000),
@@ -250,11 +266,11 @@ async function submitNew(db: DB, input: SubmitInput, now: Date): Promise<SubmitT
     } catch (err) {
       if (input.clientKey && isDuplicateKey(err)) {
         const existing = await findByClientKey(db, user.id, input.clientKey);
-        if (existing) return resultForExisting(db, existing, unit.courseId);
+        if (existing) return resultForExisting(db, existing, unit.courseId, now);
       }
       throw err;
     }
-    await logEvent(db, { userId: user.id, type: "retry", date: today, takeId, meta: { reason: gate.reason, ...heard } });
+    await logEvent(db, { userId: user.id, type: "retry", date: repDate, takeId, meta: { reason: gate.reason, ...heard } });
     return { status: "retry", reason: gate.reason, message: gate.message };
   }
 
@@ -283,8 +299,7 @@ async function submitNew(db: DB, input: SubmitInput, now: Date): Promise<SubmitT
   await getAudioStorage().put(audioKey, input.audio);
 
   const courseId = unit.courseId;
-  const prog = await getOrCreateProgress(db, user.id, courseId);
-  const streak = advanceStreak(prog, today);
+  await getOrCreateProgress(db, user.id, courseId);
   const gradeMs = Date.now() - started;
 
   let takeId: number;
@@ -296,7 +311,7 @@ async function submitNew(db: DB, input: SubmitInput, now: Date): Promise<SubmitT
           userId: user.id,
           lessonId: lesson.id,
           unitId: unit.id,
-          date: today,
+          date: repDate,
           status: grade ? "graded" : "pending",
           transcript,
           durationSec: stats.durationSec,
@@ -322,6 +337,12 @@ async function submitNew(db: DB, input: SubmitInput, now: Date): Promise<SubmitT
           heldAt: grade ? null : now,
         })
         .$returningId();
+      const days = await tx
+        .selectDistinct({ date: takes.date })
+        .from(takes)
+        .innerJoin(units, eq(takes.unitId, units.id))
+        .where(and(eq(takes.userId, user.id), eq(units.courseId, courseId), inArray(takes.status, COUNTED)));
+      const streak = streakFromDates(days.map((d) => d.date));
       await tx
         .update(progress)
         .set({
@@ -341,7 +362,7 @@ async function submitNew(db: DB, input: SubmitInput, now: Date): Promise<SubmitT
     await getAudioStorage().delete(audioKey);
     if (input.clientKey && isDuplicateKey(err)) {
       const existing = await findByClientKey(db, user.id, input.clientKey);
-      if (existing) return resultForExisting(db, existing, courseId);
+      if (existing) return resultForExisting(db, existing, courseId, now);
     }
     throw err;
   }
@@ -350,7 +371,7 @@ async function submitNew(db: DB, input: SubmitInput, now: Date): Promise<SubmitT
     await logEvent(db, {
       userId: user.id,
       type: "grade",
-      date: today,
+      date: repDate,
       takeId,
       meta: {
         lessonId: lesson.id,
@@ -365,7 +386,7 @@ async function submitNew(db: DB, input: SubmitInput, now: Date): Promise<SubmitT
     await logEvent(db, {
       userId: user.id,
       type: "grade_held",
-      date: today,
+      date: repDate,
       takeId,
       meta: { lessonId: lesson.id, deliveryBand: bandDelivery(stats), reason: heldReason, gradeMs, ...heard },
     });
@@ -376,7 +397,7 @@ async function submitNew(db: DB, input: SubmitInput, now: Date): Promise<SubmitT
     status: grade ? "graded" : "held",
     take: toTakeView(take!),
     xpAwarded: XP_PER_REP,
-    progress: await progressView(db, user.id, courseId),
+    progress: await progressView(db, user.id, courseId, today),
     askSurvey: grade ? await shouldAskSurvey(db, user.id, today) : false,
   };
 }
@@ -399,7 +420,7 @@ export const takeService = {
       const existing = await findByClientKey(db, input.userId, input.clientKey!);
       if (existing) {
         const { unit } = await pathService.getLessonWithUnit(db, existing.lessonId);
-        return resultForExisting(db, existing, unit.courseId);
+        return resultForExisting(db, existing, unit.courseId, now);
       }
       return submitNew(db, input, now);
     })().finally(() => inFlight.delete(key));

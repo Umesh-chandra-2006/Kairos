@@ -127,7 +127,7 @@ export function RepScreen({ userId, path, lessonId, onExit }: { userId: number; 
     const { audio, clientKey, finishedAt } = recording;
     const sent = await sendRecording({
       keep: () => saveUnsent({ userId, lessonId, clientKey, audio, savedAt: finishedAt }),
-      send: () => api.submitTake(lessonId, audio, clientKey),
+      send: () => api.submitTake(lessonId, audio, clientKey, finishedAt),
       forget: () => removeUnsent(clientKey),
     });
     if (!sent.ok) {

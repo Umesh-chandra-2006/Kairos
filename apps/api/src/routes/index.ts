@@ -30,6 +30,10 @@ const changePasswordSchema = z.object({
 });
 /** A client-made id for one recording, so a resent upload is recognised. */
 const idempotencyKey = z.string().regex(/^[A-Za-z0-9_-]{8,64}$/, "Idempotency-Key must be 8 to 64 letters, digits, - or _");
+/** Whole seconds since the recording ended; anything else is ignored, never a reason to refuse a rep. */
+function recordingAge(header: string | undefined): number | undefined {
+  return header !== undefined && /^\d{1,9}$/.test(header) ? Number(header) : undefined;
+}
 const loginSchema = z.object({ email: z.string().trim().email().max(320), password: z.string().min(1).max(200) });
 const refreshSchema = z.object({ refreshToken: z.string().min(10).max(400) });
 
@@ -216,6 +220,7 @@ export function apiRouter(): Router {
         audio: req.body,
         mimeType: req.headers["content-type"] ?? "audio/webm",
         clientKey,
+        ageSeconds: recordingAge(req.get("Recording-Age")),
       });
       res.status(result.status === "retry" ? 200 : 201).json(result);
     }),

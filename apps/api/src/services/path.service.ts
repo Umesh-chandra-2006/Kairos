@@ -127,7 +127,9 @@ async function loadState(db: DB, userId: number, courseId: number, today: string
   const gradedPerUnit = new Map<number, number>();
   let gradedToday = false;
   for (const t of graded) {
-    if (!firstDone.has(t.lessonId)) firstDone.set(t.lessonId, t.date);
+    // The earliest day, not the first to arrive: a rep sent late belongs to the day it was spoken.
+    const first = firstDone.get(t.lessonId);
+    if (first === undefined || t.date < first) firstDone.set(t.lessonId, t.date);
     lastDone.set(t.lessonId, t.createdAt);
     if (t.status === "graded") gradedPerUnit.set(t.unitId, (gradedPerUnit.get(t.unitId) ?? 0) + 1);
     if (t.date === today) gradedToday = true;

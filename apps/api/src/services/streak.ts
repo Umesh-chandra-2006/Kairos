@@ -47,6 +47,16 @@ export function advanceStreak(state: StreakState, today: string): StreakState {
 }
 
 /**
+ * The streak from every local date with a rep, in any order. A rep sent late counts for the day it
+ * was spoken, which can lie before the last one, so the whole run is worked out again each time.
+ */
+export function streakFromDates(dates: Iterable<string>): StreakState {
+  let state: StreakState = { streak: 0, longestStreak: 0, freezesRemaining: 1, lastActiveDate: null, lastFreezeRefill: null };
+  for (const date of [...new Set(dates)].sort()) state = advanceStreak(state, date);
+  return state;
+}
+
+/**
  * The streak to show today, before any rep. A streak is still alive if the
  * last rep was today or yesterday, or two days ago with a freeze available.
  * Otherwise it shows 0 even though the stored value has not been reset yet.

@@ -88,7 +88,7 @@ export default function RepScreen() {
           lastRecordingRef.current = { uri, clientKey, finishedAt };
           return true;
         },
-        send: () => submitTake(lessonId, uri, clientKey),
+        send: () => submitTake(lessonId, uri, clientKey, finishedAt),
         forget: async () => {
           await removeUnsent(clientKey);
           await deleteFile(uri);

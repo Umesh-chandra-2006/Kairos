@@ -1,6 +1,6 @@
 import * as SecureStore from "expo-secure-store";
 import * as FileSystem from "expo-file-system/legacy";
-import { ApiError, createApiClient, type SubmitTakeResult, type Tokens, type TokenStore } from "@kairos/shared";
+import { ApiError, createApiClient, recordingAge, type SubmitTakeResult, type Tokens, type TokenStore } from "@kairos/shared";
 import { clearUnsent } from "./unsent";
 
 const KEY = "kairos.tokens";
@@ -74,14 +74,14 @@ function errorFromBody(status: number, body: string): ApiError {
  * Uploads the recorded file as the raw request body, straight from disk.
  * `clientKey` identifies the recording: sending it again returns the first result, never a second rep.
  */
-export async function submitTake(lessonId: number, fileUri: string, clientKey: string): Promise<SubmitTakeResult> {
+export async function submitTake(lessonId: number, fileUri: string, clientKey: string, finishedAt: number): Promise<SubmitTakeResult> {
   const res = await api
     .withAuth(
       (authorization) =>
         FileSystem.uploadAsync(`${baseUrl}/api/takes?lessonId=${lessonId}`, fileUri, {
           httpMethod: "POST",
           uploadType: FileSystem.FileSystemUploadType.BINARY_CONTENT,
-          headers: { Authorization: authorization, "Content-Type": "audio/mp4", "Idempotency-Key": clientKey },
+          headers: { Authorization: authorization, "Content-Type": "audio/mp4", "Idempotency-Key": clientKey, "Recording-Age": recordingAge(finishedAt) },
         }),
       (r) => r.status === 401,
     )

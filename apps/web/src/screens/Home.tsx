@@ -42,7 +42,7 @@ function UnsentCard({ userId, onSent }: { userId: number; onSent: (takeId: numbe
     setBusy(true);
     setError(null);
     try {
-      const result = await api.submitTake(recording.lessonId, recording.audio, recording.clientKey);
+      const result = await api.submitTake(recording.lessonId, recording.audio, recording.clientKey, recording.savedAt);
       await removeUnsent(recording.clientKey);
       setUnsent(await loadUnsent(userId));
       onSent(result.status === "retry" ? null : result.take.id, result.status === "retry" ? result.message : undefined);

@@ -511,6 +511,42 @@ describe.skipIf(!ready)("API with database", () => {
     expect(tries).toBe(6);
   });
 
+  it("counts a rep sent late for the day it was spoken, once a day for the streak", async () => {
+    const { token, id } = await register();
+    await onboard(token);
+    const db = getDb();
+    const DAY = 86_400;
+    const submit = (lesson: number, at: string, ageSeconds?: number) =>
+      takeService.submit(db, { userId: id, lessonId: lessonIds[lesson]!, audio: goodAudio(), mimeType: "audio/webm", ageSeconds }, new Date(at));
+    const dates = async () => (await db.select({ date: takes.date }).from(takes).where(eq(takes.userId, id)).orderBy(takes.id)).map((t) => t.date);
+
+    await submit(0, "2026-10-05T06:00:00Z");
+    // 7 October first, then the rep of the 6th that had no connection, sent twice over.
+    await submit(1, "2026-10-07T06:00:00Z");
+    const late = await submit(1, "2026-10-07T06:05:00Z", DAY);
+    await submit(1, "2026-10-07T06:06:00Z", DAY);
+    expect(await dates()).toEqual(["2026-10-05", "2026-10-07", "2026-10-06", "2026-10-06"]);
+    // Three days in a row, and the freeze the gap had used is back.
+    expect(late.status === "graded" && late.progress).toMatchObject({ streak: 3, longestStreak: 3, freezesRemaining: 1 });
+    // Lesson 2 was done on the 6th, so the next one is open on the 7th.
+    expect((await pathService.getPath(db, id, new Date("2026-10-07T07:00:00Z"))).today.lessonId).toBe(lessonIds[2]);
+
+    // Older than 3 days, or not a real age: counts for the day it arrives.
+    await submit(2, "2026-10-07T08:00:00Z", 3 * DAY + 60);
+    await submit(2, "2026-10-07T08:01:00Z", -DAY);
+    expect((await dates()).slice(4)).toEqual(["2026-10-07", "2026-10-07"]);
+  });
+
+  it("reads the age of a recording from the upload", async () => {
+    const { token } = await register();
+    await onboard(token);
+    const send = (age: string) =>
+      postTake(token, lessonIds[0]!).set("Recording-Age", age).then((r) => r.body.take.date as string);
+    const today = localDateStr("Asia/Kolkata");
+    expect(await send(String(86_400))).toBe(addDaysStr(today, -1));
+    expect(await send("tomorrow")).toBe(today);
+  });
+
   it("treats the same recording sent twice as one take", async () => {
     const { token, id } = await register();
     await onboard(token);

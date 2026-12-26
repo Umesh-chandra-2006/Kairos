@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ApiError, createApiClient, type Tokens, type TokenStore } from "./client";
+import { ApiError, createApiClient, recordingAge, type Tokens, type TokenStore } from "./client";
 import { deliveryFacts, formatClock, needsSetup, nextReminderDates, parseNames } from "./format";
 import { BAND_LABELS, CONSENT_VERSION } from "./types";
 
@@ -149,5 +149,12 @@ describe("needsSetup", () => {
     expect(needsSetup({ onboarded: true, consentVersion: CONSENT_VERSION })).toBe(false);
     expect(needsSetup({ onboarded: true, consentVersion: CONSENT_VERSION - 1 })).toBe(true);
     expect(needsSetup({ onboarded: false, consentVersion: CONSENT_VERSION })).toBe(true);
+  });
+});
+
+describe("recordingAge", () => {
+  it("is whole seconds and never negative, whatever the clock did", () => {
+    expect(recordingAge(1_000, 61_400)).toBe("60");
+    expect(recordingAge(90_000, 10_000)).toBe("0");
   });
 });
