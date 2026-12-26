@@ -26,12 +26,12 @@ export interface DeliveryStats {
   durationSec: number;
   /** Words said, without hesitation sounds, so that a string of ums does not read as a faster pace. */
   wordCount: number;
-  /** Words per minute over the whole take. */
-  wpm: number;
+  /** Words per minute over the whole take. Null when it could not be measured. */
+  wpm: number | null;
   /** Count of filler words and phrases. */
   fillers: number;
-  /** Count of gaps between words longer than 2 seconds. */
-  pauses: number;
+  /** Count of gaps between words longer than 2 seconds. Null when they could not be measured. */
+  pauses: number | null;
   longestPauseMs: number;
 }
 
@@ -73,8 +73,16 @@ export function countFillers(words: ASRWord[]): number {
   return count;
 }
 
-/** `pauseWords`: the words to measure pauses on, when another model timed them better. */
-export function computeDeliveryStats(words: ASRWord[], durationMs: number, pauseWords: ASRWord[] = words): DeliveryStats {
+/**
+ * `pauseWords`: the words to measure pauses on, when another model timed them better.
+ * `measured`: what the word times are good enough for; the rest is null, never a guess.
+ */
+export function computeDeliveryStats(
+  words: ASRWord[],
+  durationMs: number,
+  pauseWords: ASRWord[] = words,
+  measured: { pace: boolean; pauses: boolean } = { pace: true, pauses: true },
+): DeliveryStats {
   const clean = capWords(words);
   const cappedMs = Math.min(Math.max(durationMs, 0), MAX_TAKE_MS);
   const durationSec = round(cappedMs / 1000, 1);
@@ -85,7 +93,7 @@ export function computeDeliveryStats(words: ASRWord[], durationMs: number, pause
   const wordCount = clean.filter((w) => !isHesitation(w.word)).length;
   let pauses = 0;
   let longestPauseMs = 0;
-  const timed = capWords(pauseWords);
+  const timed = measured.pauses ? capWords(pauseWords) : [];
   for (let i = 1; i < timed.length; i++) {
     const gap = timed[i]!.startMs - timed[i - 1]!.endMs;
     if (gap > LONG_PAUSE_MS) {
@@ -97,9 +105,9 @@ export function computeDeliveryStats(words: ASRWord[], durationMs: number, pause
   return {
     durationSec,
     wordCount,
-    wpm: round(wordCount / (cappedMs / 60_000), 1),
+    wpm: measured.pace ? round(wordCount / (cappedMs / 60_000), 1) : null,
     fillers: countFillers(clean),
-    pauses,
+    pauses: measured.pauses ? pauses : null,
     longestPauseMs,
   };
 }
@@ -110,16 +118,20 @@ export function computeDeliveryStats(words: ASRWord[], durationMs: number, pause
  * - Needs Work: pace under 90 or over 190 wpm, more than 6 fillers a minute, or 4+ long pauses.
  * - Strong: pace 110 to 170 wpm, at most 2 fillers a minute, at most 1 long pause.
  * - Solid: everything in between.
+ * Null when the pace was not measured: fillers alone do not make a delivery band. Pauses that
+ * were not measured are left out of the judgement.
  */
-export function bandDelivery(stats: DeliveryStats): Band {
+export function bandDelivery(stats: DeliveryStats): Band | null {
+  if (stats.wpm === null) return null;
+  const pauses = stats.pauses ?? 0;
   const minutes = stats.durationSec / 60;
   const fillersPerMin = minutes > 0 ? stats.fillers / minutes : 0;
 
   if (stats.wpm < 90 || stats.wpm > 190) return "needs_work";
   if (fillersPerMin > 6) return "needs_work";
-  if (stats.pauses >= 4) return "needs_work";
+  if (pauses >= 4) return "needs_work";
 
-  const strong = stats.wpm >= 110 && stats.wpm <= 170 && fillersPerMin <= 2 && stats.pauses <= 1;
+  const strong = stats.wpm >= 110 && stats.wpm <= 170 && fillersPerMin <= 2 && pauses <= 1;
   return strong ? "strong" : "solid";
 }
 
@@ -128,29 +140,31 @@ export function bandDelivery(stats: DeliveryStats): Band {
  * Used when delivery is the weakest of the three bands.
  */
 export function deliveryActionItem(stats: DeliveryStats): string {
+  const pace = stats.wpm ?? 0;
+  const pauses = stats.pauses ?? 0;
   const minutes = stats.durationSec / 60;
   const fillersPerMin = minutes > 0 ? stats.fillers / minutes : 0;
-  const wpm = Math.round(stats.wpm);
+  const wpm = Math.round(pace);
 
-  if (stats.wpm > 190) {
+  if (pace > 190) {
     return `You spoke at about ${wpm} words a minute, which is hard to follow. Next rep, stop for one breath after every sentence.`;
   }
-  if (stats.wpm > 0 && stats.wpm < 90) {
+  if (pace > 0 && pace < 90) {
     return `You spoke at about ${wpm} words a minute, which sounds unsure. Next rep, plan your first two sentences in the prep time and say them without stopping.`;
   }
-  if (stats.pauses >= 4) {
-    return `You stopped for more than 2 seconds ${stats.pauses} times. Next rep, note three points in the prep time and move to the next one when you get stuck.`;
+  if (pauses >= 4) {
+    return `You stopped for more than 2 seconds ${pauses} times. Next rep, note three points in the prep time and move to the next one when you get stuck.`;
   }
   if (fillersPerMin > 6) {
     return `You used ${stats.fillers} filler words like "um" and "basically". Next rep, stay silent for a moment when you need to think, instead of filling the gap.`;
   }
-  if (stats.pauses > 1) {
-    return `You stopped for more than 2 seconds ${stats.pauses} times. Next rep, decide your closing line before you start so you always know where you are going.`;
+  if (pauses > 1) {
+    return `You stopped for more than 2 seconds ${pauses} times. Next rep, decide your closing line before you start so you always know where you are going.`;
   }
   if (fillersPerMin > 2) {
     return `You used ${stats.fillers} filler words. Next rep, slow down a little at the start of each sentence so you do not need them.`;
   }
-  if (stats.wpm > 170) {
+  if (pace > 170) {
     return `You spoke at about ${wpm} words a minute. Next rep, slow down slightly on your most important sentence.`;
   }
   return `You spoke at about ${wpm} words a minute. Next rep, pick up the pace a little so you sound more sure.`;

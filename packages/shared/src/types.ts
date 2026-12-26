@@ -43,7 +43,7 @@ export interface PathLesson {
   order: number;
   prompt: string;
   status: LessonStatus;
-  latest: { contentBand: Band; structureBand: Band; deliveryBand: Band } | null;
+  latest: { contentBand: Band; structureBand: Band; deliveryBand: Band | null } | null;
 }
 
 export interface PathUnit {
@@ -88,12 +88,14 @@ export interface TakeView {
   /** "pending": the rep counted and delivery is in; content and structure are still being graded. "ungraded": grading them failed for good. */
   status: "graded" | "pending" | "ungraded";
   durationSec: number;
-  wpm: number;
+  /** Null: not measured. */
+  wpm: number | null;
   fillers: number;
-  pauses: number;
+  pauses: number | null;
   contentBand: Band | null;
   structureBand: Band | null;
-  deliveryBand: Band;
+  /** Null when the pace could not be measured. */
+  deliveryBand: Band | null;
   actionItem: string;
   transcript: string;
   hasAudio: boolean;

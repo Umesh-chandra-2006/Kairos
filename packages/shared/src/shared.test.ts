@@ -158,3 +158,9 @@ describe("recordingAge", () => {
     expect(recordingAge(90_000, 10_000)).toBe("0");
   });
 });
+
+describe("deliveryFacts", () => {
+  it("says so when pace or pauses were not measured", () => {
+    expect(deliveryFacts({ wpm: null, fillers: 1, pauses: null })).toEqual(["pace not measured", "1 filler word", "pauses not measured"]);
+  });
+});

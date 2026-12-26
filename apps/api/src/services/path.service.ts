@@ -24,7 +24,7 @@ export interface PathLesson {
   prompt: string;
   status: LessonStatus;
   /** Bands of the latest graded take, if any. */
-  latest: { contentBand: Band; structureBand: Band; deliveryBand: Band } | null;
+  latest: { contentBand: Band; structureBand: Band; deliveryBand: Band | null } | null;
 }
 
 export interface PathUnit {
@@ -133,7 +133,7 @@ async function loadState(db: DB, userId: number, courseId: number, today: string
     lastDone.set(t.lessonId, t.createdAt);
     if (t.status === "graded") gradedPerUnit.set(t.unitId, (gradedPerUnit.get(t.unitId) ?? 0) + 1);
     if (t.date === today) gradedToday = true;
-    if (t.contentBand && t.structureBand && t.deliveryBand) {
+    if (t.contentBand && t.structureBand) {
       latestBands.set(t.lessonId, {
         contentBand: t.contentBand,
         structureBand: t.structureBand,

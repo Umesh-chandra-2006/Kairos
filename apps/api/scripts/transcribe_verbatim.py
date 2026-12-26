@@ -362,6 +362,7 @@ def transcribe(path: str, mode: str = "verbatim") -> dict:
     language, language_sure, english = heard(audio)
     db = loudness(audio)
     words, segments = [], []
+    timed = True
     for start, end in cut(audio, db):
         part = audio[start:end]
         if (loudness(part) > -55).sum() < 20:  # under a fifth of a second of sound: a silent
@@ -371,7 +372,8 @@ def transcribe(path: str, mode: str = "verbatim") -> dict:
             continue
         offset, length = start / SR, (end - start) / SR
         spans = Times()(part, said)
-        if spans is None:  # share the time out by length
+        if spans is None:  # share the time out by length: good for the order of words, not for measuring
+            timed = False
             size = np.cumsum([0] + [len(w) + 1 for w in said]) / sum(len(w) + 1 for w in said) * length
             spans = [(float(size[i]), float(size[i + 1]), 0.0) for i in range(len(said))]
         # Confidence is about the words, as Whisper's is. The timing model's own score is no
@@ -386,6 +388,7 @@ def transcribe(path: str, mode: str = "verbatim") -> dict:
         "englishProbability": english,
         "durationMs": round(len(audio) / SR * 1000),
         "words": words,
+        "timed": timed,
         "segments": segments,
     }
 

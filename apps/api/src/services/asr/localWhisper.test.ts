@@ -25,7 +25,7 @@ readline.createInterface({ input: process.stdin }).on("line", (line) => {
     if (kind === "error") return write({ id, ok: false, error: "ValueError: bad audio" });
     write({ id, ok: true, result: {
       transcript: "hello there maxOpen=" + maxOpen, language: "hi", languageProbability: 0.42,
-      englishProbability: 0.4, durationMs: 1500,
+      englishProbability: 0.4, durationMs: 1500, ...(kind === "untimed" ? { timed: false } : {}),
       words: [{ word: "hello", startMs: 0, endMs: 400, confidence: 0.9 }, { word: "there", startMs: 500, endMs: 900, confidence: 0.9 }],
     } });
   };
@@ -156,6 +156,15 @@ describe("LocalWhisperProvider", () => {
         modelVersion: "cohere-transcribe-2.0-nano:verbatim",
         languageProbability: 0.42,
       });
+    } finally {
+      provider.stop();
+    }
+  });
+
+  it("says so when the worker could not time the words", async () => {
+    const provider = new LocalVerbatimProvider(launcher());
+    try {
+      await expect(provider.transcribe(Buffer.from("untimed"), "audio/webm")).resolves.toMatchObject({ hasRealTimestamps: false });
     } finally {
       provider.stop();
     }

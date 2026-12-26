@@ -31,8 +31,10 @@ export interface ASRResult {
   minMeanConfidence?: number;
   /** Overrides the mean of the words' own confidence in the noise check, for providers that mix two models. */
   meanConfidence?: number;
-  /** False when words were not timed by the model. Delivery stats must not be computed then. */
+  /** False when words were not timed by the model. Pace and pauses are "not measured" then. */
   hasRealTimestamps: boolean;
+  /** False when the words are timed too loosely to tell a long pause; pace can still be measured. */
+  pausesMeasured?: boolean;
 }
 
 /** Too many recordings are already waiting for speech-to-text. */

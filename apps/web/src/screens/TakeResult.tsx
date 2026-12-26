@@ -10,7 +10,7 @@ export function TakeResult({ take, footer }: { take: TakeView; footer?: React.Re
       <div className="bands">
         <BandChip label="Content" band={take.contentBand} missing={missingBand(take.status)} />
         <BandChip label="Structure" band={take.structureBand} missing={missingBand(take.status)} />
-        <BandChip label="Delivery" band={take.deliveryBand} />
+        <BandChip label="Delivery" band={take.deliveryBand} missing="not measured" />
       </div>
       {pending && (
         <p className="hint">

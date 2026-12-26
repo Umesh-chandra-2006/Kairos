@@ -65,8 +65,10 @@ function skillView(positions: number[]): SkillView {
 
 /** `rows` are the user's graded takes, oldest first. */
 export function computeSkillMap(rows: BandRow[]): SkillMap {
-  const graded = rows.filter((r) => r.deliveryBand && r.structureBand && r.contentBand);
-  const view = (skill: Skill) => skillView(graded.map((r) => BANDS.indexOf(r[KEY[skill]]!)));
+  const graded = rows.filter((r) => r.structureBand && r.contentBand);
+  const view = (skill: Skill) => 
+    // A rep whose delivery could not be measured says nothing about delivery.
+    skillView(graded.flatMap((r) => r[KEY[skill]] ?? []).map((band) => BANDS.indexOf(band)));
   return {
     delivery: view("delivery"),
     structure: view("structure"),

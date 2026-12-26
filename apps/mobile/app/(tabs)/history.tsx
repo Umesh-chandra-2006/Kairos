@@ -38,7 +38,7 @@ function HistoryRow({ take, onPress }: { take: TakeHistoryItem; onPress: () => v
         <Row>
           <BandChip label="Content" band={take.contentBand} missing={missingBand(take.status)} />
           <BandChip label="Structure" band={take.structureBand} missing={missingBand(take.status)} />
-          <BandChip label="Delivery" band={take.deliveryBand} />
+          <BandChip label="Delivery" band={take.deliveryBand} missing="not measured" />
         </Row>
       </View>
       <Chevron />

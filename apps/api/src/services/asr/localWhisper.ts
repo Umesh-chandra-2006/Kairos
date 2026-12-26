@@ -17,6 +17,8 @@ export interface WorkerResult {
   englishProbability: number;
   durationMs: number;
   words: ASRWord[];
+  /** False when some words could not be timed and their times were shared out by length. */
+  timed?: boolean;
 }
 
 export interface WorkerCommand {
@@ -288,7 +290,7 @@ export class LocalWhisperProvider implements ASRProvider {
         provider: this.name,
         modelVersion: this.modelVersion,
         minMeanConfidence: this.minMeanConfidence,
-        hasRealTimestamps: true,
+        hasRealTimestamps: result.timed !== false,
       };
     } finally {
       this.inProgress--;

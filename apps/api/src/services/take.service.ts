@@ -33,12 +33,14 @@ export interface TakeView {
    */
   status: "graded" | "pending" | "ungraded";
   durationSec: number;
-  wpm: number;
+  /** Null: not measured. */
+  wpm: number | null;
   fillers: number;
-  pauses: number;
+  /** Null: not measured. */
+  pauses: number | null;
   contentBand: Band | null;
   structureBand: Band | null;
-  deliveryBand: Band;
+  deliveryBand: Band | null;
   actionItem: string;
   transcript: string;
   /** False once the raw audio has been deleted (30 days) or was never stored. */
@@ -87,7 +89,7 @@ const COUNTED: TakeStatus[] = ["graded", "pending"];
 
 
 export function toTakeView(take: Take): TakeView {
-  if ((take.status !== "graded" && take.status !== "pending") || !take.deliveryBand) {
+  if (take.status !== "graded" && take.status !== "pending") {
     throw new Error(`Take ${take.id} has no grade`);
   }
   const graded = take.status === "graded" && take.contentBand && take.structureBand;
@@ -99,9 +101,9 @@ export function toTakeView(take: Take): TakeView {
     createdAt: take.createdAt.toISOString(),
     status: graded ? "graded" : take.gradeAttempts >= MAX_HELD_ATTEMPTS ? "ungraded" : "pending",
     durationSec: take.durationSec,
-    wpm: take.wpm ?? 0,
+    wpm: take.wpm,
     fillers: take.fillers ?? 0,
-    pauses: take.pauses ?? 0,
+    pauses: take.pauses,
     contentBand: graded ? take.contentBand : null,
     structureBand: graded ? take.structureBand : null,
     deliveryBand: take.deliveryBand,
@@ -276,7 +278,10 @@ async function submitNew(db: DB, input: SubmitInput, now: Date): Promise<SubmitT
 
   const words = capWords(asr.words);
   const transcript = words.map((w) => w.word).join(" ");
-  const stats = computeDeliveryStats(words, durationMs, asr.pauseWords);
+  const stats = computeDeliveryStats(words, durationMs, asr.pauseWords, {
+    pace: asr.hasRealTimestamps,
+    pauses: asr.hasRealTimestamps && asr.pausesMeasured !== false,
+  });
 
   // Content and structure. When no free model can answer, the take is held:
   // the rep counts now, delivery is shown now, and the rest follows later.

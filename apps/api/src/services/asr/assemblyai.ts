@@ -179,6 +179,8 @@ export class AssemblyAIProvider implements ASRProvider {
       words,
       // AssemblyAI's word edges are loose: on a real rep they made 3 long pauses out of shorter gaps.
       pauseWords: local.value.words,
+      pausesMeasured: local.value.hasRealTimestamps,
+      hasRealTimestamps: true, // AssemblyAI's own, good enough for the pace
       // The noise limit was set on the local model's scale, so its confidence is what is compared.
       meanConfidence: meanConfidence(local.value.words),
       provider: this.name,
@@ -196,7 +198,8 @@ export class AssemblyAIProvider implements ASRProvider {
 
   private cloudOnly(cloud: { words: ASRWord[]; transcript: string; durationMs: number }): ASRResult {
     // AssemblyAI was told the answer is English, so it cannot say what language it heard.
-    return { ...cloud, language: "unknown", provider: this.name, modelVersion: ASSEMBLYAI_MODEL, hasRealTimestamps: true };
+    // Its loose word edges make up long pauses, so those are not measured.
+    return { ...cloud, pausesMeasured: false, language: "unknown", provider: this.name, modelVersion: ASSEMBLYAI_MODEL, hasRealTimestamps: true };
   }
 }
 

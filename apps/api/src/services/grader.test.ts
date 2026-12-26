@@ -128,6 +128,11 @@ describe("mergeGrade", () => {
     expect(merged.actionItem).toMatch(/60 words a minute/);
   });
 
+  it("leaves delivery out when it was not measured, and never makes it the weakest", () => {
+    expect(mergeGrade({ ...llm, contentBand: "strong" }, stats({ wpm: null, pauses: null }))).toMatchObject({ deliveryBand: null, actionItem: ACTION });
+    expect(heldActionItem(stats({ wpm: null, pauses: null }))).toMatch(/on its way/);
+  });
+
   it("outputs exactly 3 bands and one action item, with no score field", () => {
     const merged = mergeGrade(llm, stats());
     expect(Object.keys(merged).sort()).toEqual(["actionItem", "contentBand", "deliveryBand", "structureBand"]);

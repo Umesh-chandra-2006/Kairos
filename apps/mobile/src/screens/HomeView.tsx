@@ -84,7 +84,7 @@ function LessonRow({ lesson, isToday, onStart }: { lesson: PathLesson; isToday: 
         <Row>
           <BandChip label="Content" band={lesson.latest.contentBand} />
           <BandChip label="Structure" band={lesson.latest.structureBand} />
-          <BandChip label="Delivery" band={lesson.latest.deliveryBand} />
+          <BandChip label="Delivery" band={lesson.latest.deliveryBand} missing="not measured" />
         </Row>
       )}
       {!locked && <Button small label={lesson.status === "done" ? "Try again" : "Start"} onPress={onStart} />}

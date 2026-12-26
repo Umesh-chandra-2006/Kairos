@@ -72,7 +72,7 @@ function TakeCard({ title, take, unitId }: { title: string; take: TakeView; unit
       <Row>
         <BandChip label="Content" band={take.contentBand} />
         <BandChip label="Structure" band={take.structureBand} />
-        <BandChip label="Delivery" band={take.deliveryBand} />
+        <BandChip label="Delivery" band={take.deliveryBand} missing="not measured" />
       </Row>
       <T variant="hint">{deliveryFacts(take).join(" · ")}</T>
     </Card>

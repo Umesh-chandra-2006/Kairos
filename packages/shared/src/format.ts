@@ -22,9 +22,9 @@ export function missingBand(status: TakeView["status"]): string {
 /** The three delivery facts shown under the delivery band. Plain numbers, never a score. */
 export function deliveryFacts(take: Pick<TakeView, "wpm" | "fillers" | "pauses">): string[] {
   return [
-    `${Math.round(take.wpm)} words a minute`,
+    take.wpm === null ? "pace not measured" : `${Math.round(take.wpm)} words a minute`,
     `${take.fillers} filler ${take.fillers === 1 ? "word" : "words"}`,
-    `${take.pauses} long ${take.pauses === 1 ? "pause" : "pauses"}`,
+    take.pauses === null ? "pauses not measured" : `${take.pauses} long ${take.pauses === 1 ? "pause" : "pauses"}`,
   ];
 }
 

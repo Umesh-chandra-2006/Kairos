@@ -13,7 +13,7 @@ export function TakeResultCard({ take, footer }: { take: TakeView; footer?: Reac
       <T variant="heading">{take.status === "graded" ? "Your result" : "Your rep counts"}</T>
       <BandBar label="Content" band={take.contentBand} missing={missingBand(take.status)} />
       <BandBar label="Structure" band={take.structureBand} missing={missingBand(take.status)} />
-      <BandBar label="Delivery" band={take.deliveryBand} />
+      <BandBar label="Delivery" band={take.deliveryBand} missing="not measured" />
       {pending && (
         <T variant="hint">
           The AI graders are busy, so feedback on what you said (content and structure) is on its way. It usually comes within a few

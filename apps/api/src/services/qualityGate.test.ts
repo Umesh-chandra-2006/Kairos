@@ -102,8 +102,8 @@ describe("checkQuality", () => {
     expect(checkQuality(asr({ text: "मैं एक छात्र हूँ", durationMs: 4_000 }))).toMatchObject({ ok: false, reason: "non_english" });
   });
 
-  it("asks for a retry when word timestamps are not real", () => {
-    expect(checkQuality(asr({ hasRealTimestamps: false }))).toMatchObject({ ok: false, reason: "no_timestamps" });
+  it("lets an answer through when its words could not be timed", () => {
+    expect(checkQuality(asr({ hasRealTimestamps: false }))).toEqual({ ok: true });
   });
 
   it("always gives the user a message and never a grade", () => {

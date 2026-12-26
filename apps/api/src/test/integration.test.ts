@@ -547,6 +547,17 @@ describe.skipIf(!ready)("API with database", () => {
     expect(await send("tomorrow")).toBe(today);
   });
 
+  it("grades an answer whose words could not be timed, with pace and pauses not measured", async () => {
+    const { token } = await register();
+    await onboard(token);
+    const res = await postTake(token, lessonIds[0]!, Buffer.from(JSON.stringify({ mockAsr: { hasRealTimestamps: false } })));
+    expect(res.body.status).toBe("graded");
+    expect(res.body.take).toMatchObject({ wpm: null, pauses: null, deliveryBand: null, fillers: 0 });
+    expect(res.body.take.contentBand).toBeTruthy();
+    const home = await request(app).get("/api/path").set("Authorization", `Bearer ${token}`);
+    expect(home.body.units[0].lessons[0].latest).toMatchObject({ deliveryBand: null });
+  });
+
   it("treats the same recording sent twice as one take", async () => {
     const { token, id } = await register();
     await onboard(token);

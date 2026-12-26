@@ -47,6 +47,14 @@ describe("AssemblyAIProvider", () => {
     expect(cloud).toHaveBeenCalledWith(audio, ["Anurag University"]);
   });
 
+  it("does not measure pauses when the local model could not time the words", async () => {
+    const timed = await provider().asr.transcribe(audio, "audio/mp4", allowed);
+    expect(timed.pausesMeasured).toBe(true);
+    const local = async () => ({ ...localResult, hasRealTimestamps: false });
+    const result = await provider({ local }).asr.transcribe(audio, "audio/mp4", allowed);
+    expect(result).toMatchObject({ hasRealTimestamps: true, pausesMeasured: false });
+  });
+
   it("sends nothing out without the user's consent", async () => {
     const { asr, cloud } = provider();
     expect(await asr.transcribe(audio, "audio/mp4", { terms: ["Arcanis"] })).toBe(localResult);
@@ -69,7 +77,7 @@ describe("AssemblyAIProvider", () => {
     ]) {
       const result = await provider({ local }).asr.transcribe(audio, "audio/mp4", allowed);
       expect(text(result)).toBe("I study um, at Anurag University.");
-      expect(result).toMatchObject({ language: "unknown", modelVersion: "assemblyai-stt-3-7", hasRealTimestamps: true });
+      expect(result).toMatchObject({ language: "unknown", modelVersion: "assemblyai-stt-3-7", hasRealTimestamps: true, pausesMeasured: false });
     }
   });
 

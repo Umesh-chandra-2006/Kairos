@@ -126,3 +126,19 @@ describe("pauses timed by another model", () => {
     expect(computeDeliveryStats(loose, 10_000, tight)).toMatchObject({ pauses: 0, wordCount: 2, fillers: 1 });
   });
 });
+
+describe("words that could not be timed", () => {
+  const words = wordsFromText("um " + Array.from({ length: 30 }, () => "word").join(" "), 60_000);
+
+  it("reports no pace and no pauses instead of numbers from made-up times, and gives no band", () => {
+    const s = computeDeliveryStats(words, 60_000, undefined, { pace: false, pauses: false });
+    expect(s).toMatchObject({ wpm: null, pauses: null, fillers: 1, wordCount: 30 });
+    expect(bandDelivery(s)).toBeNull();
+  });
+
+  it("judges pace and fillers when only the pauses could not be measured", () => {
+    const s = computeDeliveryStats(words, 60_000, undefined, { pace: true, pauses: false });
+    expect(s).toMatchObject({ wpm: 30, pauses: null });
+    expect(bandDelivery(stats({ pauses: null }))).toBe("strong");
+  });
+});

@@ -57,7 +57,7 @@ export async function gradeHeldTakes(db: DB, now: () => Date = () => new Date())
         transcript: take.transcript,
       });
       // The stored action item of a held take is its delivery instruction.
-      const grade = mergeBands(llm.grade, take.deliveryBand!, take.actionItem ?? "");
+      const grade = mergeBands(llm.grade, take.deliveryBand, take.actionItem ?? "");
       const gradedAt = now();
       const [result] = await db
         .update(takes)

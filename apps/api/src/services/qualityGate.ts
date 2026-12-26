@@ -7,6 +7,7 @@ import { checkLanguage } from "./language";
  * a bad grade (PRD design rule). Runs after speech-to-text and before the LLM.
  */
 
+/** "no_timestamps" is no longer given: such a rep is graded, with pace and pauses "not measured". Old rows have it. */
 export const RETRY_REASONS = ["silent", "too_short", "noisy", "non_english", "no_timestamps"] as const;
 export type RetryReason = (typeof RETRY_REASONS)[number];
 
@@ -30,7 +31,6 @@ export function checkQuality(asr: ASRResult, options: { nonEnglishMinProb?: numb
   const words = capWords(asr.words);
 
   if (words.length === 0 || asr.transcript.trim().length === 0) return fail("silent");
-  if (!asr.hasRealTimestamps) return fail("no_timestamps");
 
   // Language before length: a short answer in Hindi should hear "English only".
   if (!checkLanguage(asr.transcript, asr.language, asr.languageProbability, options.nonEnglishMinProb).english) {

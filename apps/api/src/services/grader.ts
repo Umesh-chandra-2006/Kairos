@@ -29,7 +29,8 @@ export const gradeSchema = z
   .object({
     contentBand: z.enum(BANDS),
     structureBand: z.enum(BANDS),
-    deliveryBand: z.enum(BANDS),
+    /** Null when the pace could not be measured. */
+    deliveryBand: z.enum(BANDS).nullable(),
     actionItem: z.string().min(1).max(400),
   })
   .strict();
@@ -168,8 +169,8 @@ export function mergeGrade(llm: LLMGrade, stats: DeliveryStats): Grade {
 }
 
 /** The same merge when only the stored delivery band and instruction are at hand (a held take). */
-export function mergeBands(llm: LLMGrade, deliveryBand: Band, deliveryAction: string): Grade {
-  const deliveryIsWeakest = RANK[deliveryBand] < Math.min(RANK[llm.contentBand], RANK[llm.structureBand]);
+export function mergeBands(llm: LLMGrade, deliveryBand: Band | null, deliveryAction: string): Grade {
+  const deliveryIsWeakest = deliveryBand !== null && RANK[deliveryBand] < Math.min(RANK[llm.contentBand], RANK[llm.structureBand]);
   return gradeSchema.parse({
     contentBand: llm.contentBand,
     structureBand: llm.structureBand,
@@ -183,7 +184,9 @@ export function mergeBands(llm: LLMGrade, deliveryBand: Band, deliveryAction: st
  * instruction now: the delivery one, unless delivery was already strong.
  */
 export function heldActionItem(stats: DeliveryStats): string {
-  if (bandDelivery(stats) === "strong") {
+  const band = bandDelivery(stats);
+  if (band === null) return "Your rep is saved and counts. Feedback on what you said is on its way.";
+  if (band === "strong") {
     return "Your delivery was steady. Keep the same pace next rep; feedback on what you said is on its way.";
   }
   return deliveryActionItem(stats);

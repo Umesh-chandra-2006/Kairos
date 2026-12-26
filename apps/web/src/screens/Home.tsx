@@ -98,7 +98,7 @@ function LessonRow({ lesson, isToday, onStart }: { lesson: PathLesson; isToday: 
         <div className="chips">
           <BandChip label="Content" band={lesson.latest.contentBand} />
           <BandChip label="Structure" band={lesson.latest.structureBand} />
-          <BandChip label="Delivery" band={lesson.latest.deliveryBand} />
+          <BandChip label="Delivery" band={lesson.latest.deliveryBand} missing="not measured" />
         </div>
       )}
       {!locked && (
