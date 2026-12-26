@@ -142,3 +142,14 @@ describe("words that could not be timed", () => {
     expect(bandDelivery(stats({ pauses: null }))).toBe("strong");
   });
 });
+
+describe("the filler tip", () => {
+  const tip = (text: string) => deliveryActionItem(computeDeliveryStats(wordsFromText(text, 30_000), 30_000));
+  const rest = Array.from({ length: 60 }, () => "word").join(" ");
+
+  it("names the fillers that were said, and no others", () => {
+    expect(tip(`Um umm uhm uh um ${rest}`)).toMatch(/^You used 5 filler words, mostly "um" and "uh"\./);
+    expect(tip(`actually actually actually actually ${rest}`)).toMatch(/4 filler words, mostly "actually"\./);
+    expect(tip(`Um um um um ${rest}`)).not.toContain("basically");
+  });
+});

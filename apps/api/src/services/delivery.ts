@@ -30,6 +30,8 @@ export interface DeliveryStats {
   wpm: number | null;
   /** Count of filler words and phrases. */
   fillers: number;
+  /** The one or two fillers said most. */
+  topFillers?: string[];
   /** Count of gaps between words longer than 2 seconds. Null when they could not be measured. */
   pauses: number | null;
   longestPauseMs: number;
@@ -49,28 +51,47 @@ export function capWords(words: ASRWord[]): ASRWord[] {
   return words.filter((w) => w.startMs < MAX_TAKE_MS).sort((a, b) => a.startMs - b.startMs);
 }
 
+/** One spelling for each hesitation sound, however long it was drawn out. */
+function fillerName(token: string): string {
+  if (!HESITATION.test(token)) return token;
+  if (token.startsWith("u")) return token.endsWith("m") ? "um" : "uh";
+  return token.startsWith("a") ? "ah" : token.startsWith("e") ? "er" : "hmm";
+}
+
 export function countFillers(words: ASRWord[]): number {
+  return findFillers(words).length;
+}
+
+/** Every filler that was said, in order. */
+export function findFillers(words: ASRWord[]): string[] {
   const spoken = words.filter((w) => normalizeWord(w.word));
   const tokens = spoken.map((w) => normalizeWord(w.word));
   const comma = (i: number) => /,$/.test(spoken[i]?.word.trim() ?? "");
-  let count = 0;
+  const found: string[] = [];
   for (let i = 0; i < tokens.length; i++) {
     if (HESITATION.test(tokens[i]!) || FILLER_WORDS.has(tokens[i]!)) {
-      count++;
+      found.push(fillerName(tokens[i]!));
       continue;
     }
     // "so, you know, I left" has a filler; "do you know Python" does not.
     if (tokens[i] === "you" && tokens[i + 1] === "know" && (comma(i + 1) || comma(i - 1))) {
-      count++;
+      found.push("you know");
       i++;
       continue;
     }
     if (FILLER_PHRASES.some(([a, b]) => tokens[i] === a && tokens[i + 1] === b)) {
-      count++;
+      found.push(`${tokens[i]} ${tokens[i + 1]}`);
       i++;
     }
   }
-  return count;
+  return found;
+}
+
+/** The one or two fillers said most, for the tip. */
+function mostUsed(fillers: string[]): string[] {
+  const counts = new Map<string, number>();
+  for (const f of fillers) counts.set(f, (counts.get(f) ?? 0) + 1);
+  return [...counts].sort((a, b) => b[1] - a[1]).slice(0, 2).map(([name]) => name);
 }
 
 /**
@@ -90,6 +111,7 @@ export function computeDeliveryStats(
     return { durationSec, wordCount: 0, wpm: 0, fillers: 0, pauses: 0, longestPauseMs: 0 };
   }
 
+  const fillers = findFillers(clean);
   const wordCount = clean.filter((w) => !isHesitation(w.word)).length;
   let pauses = 0;
   let longestPauseMs = 0;
@@ -106,7 +128,8 @@ export function computeDeliveryStats(
     durationSec,
     wordCount,
     wpm: measured.pace ? round(wordCount / (cappedMs / 60_000), 1) : null,
-    fillers: countFillers(clean),
+    fillers: fillers.length,
+    topFillers: mostUsed(fillers),
     pauses: measured.pauses ? pauses : null,
     longestPauseMs,
   };
@@ -156,7 +179,8 @@ export function deliveryActionItem(stats: DeliveryStats): string {
     return `You stopped for more than 2 seconds ${pauses} times. Next rep, note three points in the prep time and move to the next one when you get stuck.`;
   }
   if (fillersPerMin > 6) {
-    return `You used ${stats.fillers} filler words like "um" and "basically". Next rep, stay silent for a moment when you need to think, instead of filling the gap.`;
+    const names = (stats.topFillers ?? []).map((f) => `"${f}"`).join(" and ");
+    return `You used ${stats.fillers} filler words${names ? `, mostly ${names}` : ""}. Next rep, stay silent for a moment when you need to think, instead of filling the gap.`;
   }
   if (pauses > 1) {
     return `You stopped for more than 2 seconds ${pauses} times. Next rep, decide your closing line before you start so you always know where you are going.`;
