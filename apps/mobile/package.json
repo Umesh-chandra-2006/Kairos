@@ -10,9 +10,7 @@
     "test": "echo mobile:no-tests"
   },
   "dependencies": {
-    "@expo-google-fonts/ibm-plex-mono": "^0.4.1",
     "@expo-google-fonts/inter": "^0.4.2",
-    "@expo-google-fonts/playfair-display": "^0.4.2",
     "@kairos/shared": "workspace:*",
     "expo": "~54.0.0",
     "expo-audio": "~1.0.13",
