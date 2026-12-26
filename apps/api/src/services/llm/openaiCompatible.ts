@@ -95,6 +95,11 @@ export function rateLimitOf(err: unknown): RateLimit | null {
   return { scope, retryAfterMs };
 }
 
+/** 404: the provider knows no such model, or nobody serves it at the moment. */
+export function isNotServedError(err: unknown): boolean {
+  return err instanceof OpenAI.APIError && err.status === 404;
+}
+
 /** A short, key-free description of a provider error for logs. */
 export function describeLLMError(err: unknown): string {
   if (err instanceof OpenAI.APIError) return `HTTP ${err.status ?? "?"}: ${(err.message ?? "").slice(0, 200)}`;

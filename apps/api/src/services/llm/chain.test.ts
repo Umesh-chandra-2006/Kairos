@@ -1,6 +1,6 @@
 import OpenAI from "openai";
 import { describe, expect, it } from "vitest";
-import { GraderChain, MemoryQuotaStore, type ChainTarget } from "./chain";
+import { GraderChain, MemoryQuotaStore, NOT_SERVED_MS, type ChainTarget } from "./chain";
 import { rateLimitOf } from "./openaiCompatible";
 import { LLMUnavailableError, type ChatJSONProvider, type ChatJSONRequest } from "./types";
 
@@ -58,6 +58,27 @@ describe("GraderChain", () => {
       { provider: d, quotaKey: "groq:m3", dailyLimit: 100 },
     ]);
     expect((await c.completeJSON(REQ)).model).toBe("groq:m3");
+  });
+
+  it("does not ask a model that answered 404 again until later", async () => {
+    const missing = OpenAI.APIError.generate(404, { error: { message: "Provider returned error" } }, "Provider returned error", new Headers());
+    const a = fake("openrouter", "m1", [missing]);
+    const b = fake("groq", "m2", [GOOD]);
+    const targets = [
+      { provider: a, quotaKey: "openrouter", dailyLimit: 50 },
+      { provider: b, quotaKey: "groq:m2", dailyLimit: 100 },
+    ];
+    const { c, quota, clock } = chain(targets);
+    for (let i = 0; i < 3; i++) expect((await c.completeJSON(REQ)).model).toBe("groq:m2");
+    expect(a.calls).toHaveLength(1);
+    expect(quota.counts.get("2026-12-20|openrouter")).toEqual({ requests: 1, failures: 1 });
+    clock.t += NOT_SERVED_MS;
+    await c.completeJSON(REQ);
+    expect(a.calls).toHaveLength(2);
+
+    // With no other model it is a failed try, not "busy", so a held rep does not wait for ever.
+    const alone = chain([targets[0]!]);
+    for (let i = 0; i < 2; i++) await expect(alone.c.completeJSON(REQ)).rejects.toMatchObject({ reason: "failed" });
   });
 
   it("never goes past a daily limit, and counts across models that share one", async () => {

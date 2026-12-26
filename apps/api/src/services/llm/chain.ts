@@ -1,5 +1,5 @@
 import { logger } from "../../lib/logger";
-import { describeLLMError, rateLimitOf } from "./openaiCompatible";
+import { describeLLMError, isNotServedError, rateLimitOf } from "./openaiCompatible";
 import { LLMUnavailableError, type ChatJSONProvider, type ChatJSONRequest, type ChatJSONResponse } from "./types";
 
 /** Counts requests per quota per UTC day, so free-plan daily limits are never exceeded. */
@@ -25,6 +25,8 @@ export interface ChainOptions {
 /** Below this much time left, starting another model is pointless. */
 const MIN_CALL_MS = 8_000;
 const DEFAULT_MINUTE_COOLDOWN_MS = 60_000;
+/** A model that answers "not found" is not being served: leave it alone this long before asking again. */
+export const NOT_SERVED_MS = 6 * 60 * 60_000;
 
 export function utcDay(ms: number): string {
   return new Date(ms).toISOString().slice(0, 10);
@@ -44,6 +46,7 @@ function msUntilNextUtcDay(ms: number): number {
 export class GraderChain implements ChatJSONProvider {
   readonly name = "chain";
   private readonly cooldownUntil = new Map<string, number>();
+  private readonly notServedUntil = new Map<string, number>();
   private readonly now: () => number;
 
   constructor(
@@ -61,11 +64,15 @@ export class GraderChain implements ChatJSONProvider {
 
   /** True when at least one model is not cooling down (its daily quota may still be used up). */
   hasAvailableTarget(): boolean {
-    return this.targets.some((t) => !this.isCooling(t));
+    return this.targets.some((t) => !this.isCooling(t) && !this.isNotServed(t));
   }
 
   private targetId(t: ChainTarget): string {
     return `${t.provider.name}:${t.provider.modelVersion}`;
+  }
+
+  private isNotServed(t: ChainTarget): boolean {
+    return (this.notServedUntil.get(this.targetId(t)) ?? 0) > this.now();
   }
 
   private isCooling(t: ChainTarget): boolean {
@@ -80,6 +87,11 @@ export class GraderChain implements ChatJSONProvider {
 
     for (const target of this.targets) {
       const id = this.targetId(target);
+      // A failure, not a limit: waiting for it would hold a rep for ever if no other model answers.
+      if (this.isNotServed(target)) {
+        failures.push(`${id}: not served`);
+        continue;
+      }
       if (this.isCooling(target)) {
         limited++;
         continue;
@@ -117,6 +129,7 @@ export class GraderChain implements ChatJSONProvider {
           const key = limit.scope === "day" && target.quotaKey === "openrouter" ? `quota:${target.quotaKey}` : id;
           this.cooldownUntil.set(key, this.now() + Math.max(wait, 5_000));
         }
+        if (isNotServedError(err)) this.notServedUntil.set(id, this.now() + NOT_SERVED_MS);
         failures.push(`${id}: ${describeLLMError(err)}`);
         logger.warn({ model: id, error: describeLLMError(err), rateLimited: Boolean(limit) }, "LLM grader call failed");
       }
