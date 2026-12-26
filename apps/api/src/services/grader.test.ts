@@ -3,6 +3,7 @@ import { AppError } from "../lib/http";
 import type { DeliveryStats } from "./delivery";
 import {
   buildUserPrompt,
+  firstAskOnly,
   gradeContentAndStructure,
   GraderUnavailableError,
   gradeSchema,
@@ -137,6 +138,34 @@ describe("mergeGrade", () => {
     const merged = mergeGrade(llm, stats());
     expect(Object.keys(merged).sort()).toEqual(["actionItem", "contentBand", "deliveryBand", "structureBand"]);
     expect(gradeSchema.safeParse({ ...merged, score: 8 }).success).toBe(false);
+  });
+});
+
+describe("one action item", () => {
+  it("keeps the first of two instructions (tips from real reps)", () => {
+    expect(
+      firstAskOnly("Add a clear closing sentence that states what you want to do next, linking it to the role you're applying for, and include a specific detail about one project or internship."),
+    ).toBe("Add a clear closing sentence that states what you want to do next, linking it to the role you're applying for.");
+    expect(
+      firstAskOnly("Include one concrete detail about a specific project (e.g., what you built, its impact or result) and clearly state how that experience leads to the role."),
+    ).toBe("Include one concrete detail about a specific project (e.g., what you built, its impact or result).");
+  });
+
+  it("leaves a single instruction alone", () => {
+    for (const one of [
+      "Add a concise closing sentence that explicitly states the role you're targeting and how your experience prepares you for it.",
+      "Pick one project and explain what you built.",
+      "Say what you built, how you built it, and what changed for the people who used it.",
+    ]) {
+      expect(firstAskOnly(one)).toBe(one);
+    }
+  });
+
+  it("applies to every grade", () => {
+    const actionItem = "End with one line on why you want this role at this company, and also mention a number.";
+    expect(parseLLMGrade({ contentBand: "solid", structureBand: "solid", actionItem })?.actionItem).toBe(
+      "End with one line on why you want this role at this company.",
+    );
   });
 });
 
