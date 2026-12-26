@@ -482,6 +482,35 @@ describe.skipIf(!ready)("API with database", () => {
     expect(logged.find((e) => e.type === "grade")!.meta).toMatchObject({ held: true });
   });
 
+  it("spreads the tries at a held grade over two days, then says it has no grade", async () => {
+    const { token } = await register();
+    await onboard(token);
+    let tries = 0;
+    setLLMProvider({
+      ...busyGrader,
+      async completeJSON() {
+        tries++;
+        throw new LLMUnavailableError("failed", "every answer was unusable");
+      },
+    });
+    const { body } = await postTake(token, lessonIds[0]!);
+    expect(tries).toBe(1);
+    const after = (minutes: number) => gradeHeldTakes(getDb(), () => new Date(Date.now() + minutes * 60_000));
+    await after(1); // too soon for the second try
+    expect(tries).toBe(1);
+    for (const minutes of [11, 12, 61, 6 * 60 + 1, 24 * 60 + 1]) await after(minutes);
+    expect(tries).toBe(5);
+    const view = async () => (await request(app).get(`/api/takes/${body.take.id}`).set("Authorization", `Bearer ${token}`)).body.take;
+    expect((await view()).status).toBe("pending");
+    expect(await after(48 * 60 + 1)).toEqual({ graded: 0, remaining: 0 });
+    expect(await view()).toMatchObject({ status: "ungraded", contentBand: null });
+    const home = await request(app).get("/api/path").set("Authorization", `Bearer ${token}`);
+    expect(home.body.heldTakes[0].status).toBe("ungraded");
+    expect(home.body.progress.xp).toBe(10);
+    await after(72 * 60);
+    expect(tries).toBe(6);
+  });
+
   it("treats the same recording sent twice as one take", async () => {
     const { token, id } = await register();
     await onboard(token);

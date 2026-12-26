@@ -11,6 +11,7 @@ import { getAudioStorage, newAudioKey } from "./audioStorage";
 import { bandDelivery, capWords, computeDeliveryStats, MAX_TAKE_MS } from "./delivery";
 import { logEvent } from "./events.service";
 import { gradeContentAndStructure, GraderUnavailableError, heldActionItem, mergeGrade, type LLMGrade } from "./grader";
+import { MAX_HELD_ATTEMPTS } from "./heldLimits";
 import { getLLMProvider } from "./llm";
 import type { LLMUsage } from "./llm/types";
 import { getOrCreateProgress, pathService } from "./path.service";
@@ -28,8 +29,9 @@ export interface TakeView {
   /**
    * "pending": the rep counted and delivery is measured, but content and
    * structure are still waiting for an AI grader; their bands are null until then.
+   * "ungraded": every try at grading them failed, so they stay null. The rep still counts.
    */
-  status: "graded" | "pending";
+  status: "graded" | "pending" | "ungraded";
   durationSec: number;
   wpm: number;
   fillers: number;
@@ -83,8 +85,6 @@ export const HISTORY_PAGE_MAX = 50;
 export const HEATMAP_DAYS = 126;
 const COUNTED: TakeStatus[] = ["graded", "pending"];
 
-/** Held takes stop being retried after this many attempts where a model answered unusably. */
-export const MAX_HELD_ATTEMPTS = 6;
 
 export function toTakeView(take: Take): TakeView {
   if ((take.status !== "graded" && take.status !== "pending") || !take.deliveryBand) {
@@ -97,7 +97,7 @@ export function toTakeView(take: Take): TakeView {
     unitId: take.unitId,
     date: take.date,
     createdAt: take.createdAt.toISOString(),
-    status: graded ? "graded" : "pending",
+    status: graded ? "graded" : take.gradeAttempts >= MAX_HELD_ATTEMPTS ? "ungraded" : "pending",
     durationSec: take.durationSec,
     wpm: take.wpm ?? 0,
     fillers: take.fillers ?? 0,
@@ -485,7 +485,7 @@ export const takeService = {
   ): Promise<void> {
     const user = await getUser(db, userId);
     const take = await this.getOwnTake(db, userId, input.takeId);
-    if (take.status !== "graded") throw AppError.validation("This rep is still being graded");
+    if (take.status !== "graded") throw AppError.validation("This rep has no full grade to rate");
     await logEvent(db, {
       userId,
       type: "survey_answer",

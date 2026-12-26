@@ -19,7 +19,7 @@ import { events, llmUsage, takes, users } from "@kairos/db/schema";
 import { median } from "../src/services/metrics";
 import { authService } from "../src/services/auth.service";
 import { chainTargets } from "../src/services/llm";
-import { MAX_HELD_ATTEMPTS } from "../src/services/take.service";
+import { MAX_HELD_ATTEMPTS } from "../src/services/heldLimits";
 import { logger } from "../src/lib/logger";
 
 const db = getDb();

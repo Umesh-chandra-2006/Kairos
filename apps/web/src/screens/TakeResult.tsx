@@ -1,4 +1,4 @@
-import { deliveryFacts, type TakeView } from "@kairos/shared";
+import { deliveryFacts, missingBand, UNGRADED_TEXT, type TakeView } from "@kairos/shared";
 import { BandChip } from "./Home";
 
 /** The three bands, the delivery facts and the one action item. Used after a rep and when opening a past one. */
@@ -6,10 +6,10 @@ export function TakeResult({ take, footer }: { take: TakeView; footer?: React.Re
   const pending = take.status === "pending";
   return (
     <section className="card stack">
-      <h2>{pending ? "Your rep counts" : "Your result"}</h2>
+      <h2>{take.status === "graded" ? "Your result" : "Your rep counts"}</h2>
       <div className="bands">
-        <BandChip label="Content" band={take.contentBand} />
-        <BandChip label="Structure" band={take.structureBand} />
+        <BandChip label="Content" band={take.contentBand} missing={missingBand(take.status)} />
+        <BandChip label="Structure" band={take.structureBand} missing={missingBand(take.status)} />
         <BandChip label="Delivery" band={take.deliveryBand} />
       </div>
       {pending && (
@@ -18,6 +18,7 @@ export function TakeResult({ take, footer }: { take: TakeView; footer?: React.Re
           hours; you will see it on the home screen. Your streak and XP are already counted.
         </p>
       )}
+      {take.status === "ungraded" && <p className="hint">{UNGRADED_TEXT}</p>}
       <p className="hint">{deliveryFacts(take).join(" · ")}</p>
       <div className="action">
         <p className="eyebrow">Do this next</p>

@@ -117,14 +117,14 @@ export function Tag({ label }: { label: string }) {
 const BAND_FILL: Record<Band, `${number}%`> = { needs_work: "33%", solid: "67%", strong: "100%" };
 
 /** One line of the result: what was graded, its band in words, and a bar in thirds. */
-export function BandBar({ label, band }: { label: string; band: Band | null }) {
+export function BandBar({ label, band, missing = "on its way" }: { label: string; band: Band | null; missing?: string }) {
   const t = useTheme();
   const color = band ? t.bands[band].fg : t.muted;
   return (
     <View style={{ gap: 7 }}>
       <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
         <T strong>{label}</T>
-        <Text style={{ fontFamily: fonts.mono, fontSize: 13, lineHeight: 22, color }}>{band ? BAND_LABELS[band] : "on its way"}</Text>
+        <Text style={{ fontFamily: fonts.mono, fontSize: 13, lineHeight: 22, color }}>{band ? BAND_LABELS[band] : missing}</Text>
       </View>
       <View style={{ height: 6, borderRadius: 4, backgroundColor: t.surface2 }}>
         {band && <View style={{ height: 6, borderRadius: 4, width: BAND_FILL[band], backgroundColor: color }} />}
@@ -194,9 +194,9 @@ export function Field({ label, hint, ...props }: TextInputProps & { label: strin
 
 /**
  * A band is always shown as its label. There is no numeric score anywhere.
- * `null`: a held grade whose content or structure feedback is still on its way.
+ * `null`: no band, or not yet; `missing` says which.
  */
-export function BandChip({ label, band }: { label: string; band: Band | null }) {
+export function BandChip({ label, band, missing = "on its way" }: { label: string; band: Band | null; missing?: string }) {
   const t = useTheme();
   const colors = band ? t.bands[band] : { fg: t.muted, bg: "transparent" };
   return (
@@ -208,7 +208,7 @@ export function BandChip({ label, band }: { label: string; band: Band | null }) 
       ]}
     >
       <Text style={[styles.chipText, { color: colors.fg }]}>
-        {label}: {band ? BAND_LABELS[band] : "on its way"}
+        {label}: {band ? BAND_LABELS[band] : missing}
       </Text>
     </View>
   );

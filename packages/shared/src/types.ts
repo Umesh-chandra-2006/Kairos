@@ -62,12 +62,12 @@ export interface ProgressView {
   freezesRemaining: number;
 }
 
-/** A rep that was held because no AI grader was free; "graded" once its content grade arrived. */
+/** A rep that was held because no AI grader was free; "graded" once its content grade arrived, "ungraded" if it never will. */
 export interface HeldTake {
   takeId: number;
   lessonId: number;
   date: string;
-  status: "pending" | "graded";
+  status: "pending" | "graded" | "ungraded";
 }
 
 export interface PathView {
@@ -85,8 +85,8 @@ export interface TakeView {
   unitId: number;
   date: string;
   createdAt: string;
-  /** "pending": the rep counted and delivery is in; content and structure are still being graded. */
-  status: "graded" | "pending";
+  /** "pending": the rep counted and delivery is in; content and structure are still being graded. "ungraded": grading them failed for good. */
+  status: "graded" | "pending" | "ungraded";
   durationSec: number;
   wpm: number;
   fillers: number;

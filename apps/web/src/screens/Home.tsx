@@ -13,11 +13,11 @@ interface Props {
   onReload: () => Promise<void>;
 }
 
-/** A band, or "on its way" while a held grade waits for the AI graders. */
-export function BandChip({ label, band }: { label: string; band: Band | null }) {
+/** A band, or `missing` when there is none (yet). */
+export function BandChip({ label, band, missing = "on its way" }: { label: string; band: Band | null; missing?: string }) {
   return (
     <span className={`chip band-${band ?? "pending"}`}>
-      {label}: {band ? BAND_LABELS[band] : "on its way"}
+      {label}: {band ? BAND_LABELS[band] : missing}
     </span>
   );
 }

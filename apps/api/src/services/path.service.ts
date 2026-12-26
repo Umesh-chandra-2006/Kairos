@@ -3,6 +3,7 @@ import type { DB } from "@kairos/db/client";
 import { courses, lessons, progress, takes, units, type Band, type Progress } from "@kairos/db/schema";
 import { AppError } from "../lib/http";
 import { localDateStr } from "../lib/dates";
+import { MAX_HELD_ATTEMPTS } from "./heldLimits";
 import { visibleStreak } from "./streak";
 import { getUser } from "./user.service";
 
@@ -50,9 +51,9 @@ export interface PathView {
   };
   /**
    * Takes held in the last 3 days because no AI grader was free, newest first.
-   * "pending" ones are still waiting; "graded" ones have their full grade now.
+   * "pending" ones are still waiting; "graded" ones have their full grade now; "ungraded" ones will not get it.
    */
-  heldTakes: Array<{ takeId: number; lessonId: number; date: string; status: "pending" | "graded" }>;
+  heldTakes: Array<{ takeId: number; lessonId: number; date: string; status: "pending" | "graded" | "ungraded" }>;
 }
 
 interface LessonRow {
@@ -165,6 +166,11 @@ async function loadState(db: DB, userId: number, courseId: number, today: string
   };
 }
 
+function heldStatus(t: { status: string; attempts: number }): "graded" | "ungraded" | "pending" {
+  if (t.status === "graded") return "graded";
+  return t.attempts >= MAX_HELD_ATTEMPTS ? "ungraded" : "pending";
+}
+
 export const pathService = {
   async getPath(db: DB, userId: number, now: Date = new Date()): Promise<PathView> {
     const user = await getUser(db, userId);
@@ -174,7 +180,7 @@ export const pathService = {
     const { state, unitRows } = await loadState(db, userId, course.id, today);
     const visible = visibleStreak(prog, today);
     const held = await db
-      .select({ takeId: takes.id, lessonId: takes.lessonId, date: takes.date, status: takes.status })
+      .select({ takeId: takes.id, lessonId: takes.lessonId, date: takes.date, status: takes.status, attempts: takes.gradeAttempts })
       .from(takes)
       .where(and(eq(takes.userId, userId), isNotNull(takes.heldAt), gte(takes.heldAt, new Date(now.getTime() - 3 * 86_400_000))))
       .orderBy(asc(takes.heldAt));
@@ -211,7 +217,7 @@ export const pathService = {
       },
       heldTakes: held
         .reverse()
-        .map((t) => ({ takeId: t.takeId, lessonId: t.lessonId, date: t.date, status: t.status === "graded" ? ("graded" as const) : ("pending" as const) })),
+        .map((t) => ({ takeId: t.takeId, lessonId: t.lessonId, date: t.date, status: heldStatus(t) })),
     };
   },
 

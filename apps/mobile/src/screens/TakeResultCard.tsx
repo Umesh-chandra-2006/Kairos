@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { View } from "react-native";
-import { deliveryFacts, type TakeView } from "@kairos/shared";
+import { deliveryFacts, missingBand, UNGRADED_TEXT, type TakeView } from "@kairos/shared";
 import { BandBar, Card, T, useTheme } from "../ui";
 
 /** The three bands, the delivery facts and the one action item. Used after a rep and when opening a past one. */
@@ -10,9 +10,9 @@ export function TakeResultCard({ take, footer }: { take: TakeView; footer?: Reac
   return (
     <Card>
       <T variant="eyebrow">Feedback</T>
-      <T variant="heading">{pending ? "Your rep counts" : "Your result"}</T>
-      <BandBar label="Content" band={take.contentBand} />
-      <BandBar label="Structure" band={take.structureBand} />
+      <T variant="heading">{take.status === "graded" ? "Your result" : "Your rep counts"}</T>
+      <BandBar label="Content" band={take.contentBand} missing={missingBand(take.status)} />
+      <BandBar label="Structure" band={take.structureBand} missing={missingBand(take.status)} />
       <BandBar label="Delivery" band={take.deliveryBand} />
       {pending && (
         <T variant="hint">
@@ -20,6 +20,7 @@ export function TakeResultCard({ take, footer }: { take: TakeView; footer?: Reac
           hours; you will see it on the home screen. Your streak and XP are already counted.
         </T>
       )}
+      {take.status === "ungraded" && <T variant="hint">{UNGRADED_TEXT}</T>}
       <T variant="hint">{deliveryFacts(take).join(" · ")}</T>
       <View style={{ borderLeftWidth: 3, borderLeftColor: t.primary, paddingLeft: 12, gap: 4 }}>
         <T variant="eyebrow">Do this next</T>

@@ -11,6 +11,14 @@ export function formatClock(totalSeconds: number): string {
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 }
 
+export const UNGRADED_TEXT =
+  "Kairos could not grade what you said this time (content and structure). That is our fault, not yours: your streak and XP count.";
+
+/** What to show where a band is missing. */
+export function missingBand(status: TakeView["status"]): string {
+  return status === "ungraded" ? "not graded" : "on its way";
+}
+
 /** The three delivery facts shown under the delivery band. Plain numbers, never a score. */
 export function deliveryFacts(take: Pick<TakeView, "wpm" | "fillers" | "pauses">): string[] {
   return [

@@ -1,7 +1,7 @@
 import { useCallback, useState } from "react";
 import { ActivityIndicator, Pressable, View } from "react-native";
 import { useRouter } from "expo-router";
-import type { TakeHistoryItem } from "@kairos/shared";
+import { missingBand, type TakeHistoryItem } from "@kairos/shared";
 import { api, errorMessage } from "../../src/api";
 import { BandChip, Button, Card, Chevron, fonts, Row, Screen, T, useTheme } from "../../src/ui";
 import { useOnFocus } from "../../src/useOnFocus";
@@ -36,8 +36,8 @@ function HistoryRow({ take, onPress }: { take: TakeHistoryItem; onPress: () => v
           {take.prompt}
         </T>
         <Row>
-          <BandChip label="Content" band={take.contentBand} />
-          <BandChip label="Structure" band={take.structureBand} />
+          <BandChip label="Content" band={take.contentBand} missing={missingBand(take.status)} />
+          <BandChip label="Structure" band={take.structureBand} missing={missingBand(take.status)} />
           <BandChip label="Delivery" band={take.deliveryBand} />
         </Row>
       </View>
