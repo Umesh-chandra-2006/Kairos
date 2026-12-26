@@ -14,6 +14,8 @@ export function formatClock(totalSeconds: number): string {
 export const UNGRADED_TEXT =
   "Kairos could not grade what you said this time (content and structure). That is our fault, not yours: your streak and XP count.";
 
+export const TRANSCRIPT_NOTE = "This is the text Kairos graded. A computer wrote it down, so a word or a name can be wrong.";
+
 /** What to show where a band is missing. */
 export function missingBand(status: TakeView["status"]): string {
   return status === "ungraded" ? "not graded" : "on its way";

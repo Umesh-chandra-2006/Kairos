@@ -575,6 +575,15 @@ describe.skipIf(!ready)("API with database", () => {
     expect(d.body.take.id).not.toBe(a.body.take.id);
   });
 
+  it("gives the user the text of their own answer, after the rep and in the history", async () => {
+    const { token } = await register();
+    await onboard(token);
+    const auth = { Authorization: `Bearer ${token}` };
+    const res = await postTake(token, lessonIds[0]!);
+    expect(res.body.take.transcript).toBe(GOOD_ANSWER);
+    expect((await request(app).get(`/api/takes/${res.body.take.id}`).set(auth)).body.take.transcript).toBe(GOOD_ANSWER);
+  });
+
   it("tells the phone whether a recording has arrived", async () => {
     const owner = await register();
     const other = await register("ravi@example.com");
