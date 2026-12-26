@@ -161,6 +161,14 @@ describe("one action item", () => {
     }
   });
 
+  it("keeps the quote marks of an example, and drops only marks around the whole tip", () => {
+    const tip = 'Start with one sentence that says who you are, e.g., "I am Umesh, a computer science student."';
+    expect(tidyActionItem(tip)).toBe(tip);
+    expect(tidyActionItem('"End with one line on why you want this role."')).toBe("End with one line on why you want this role.");
+    const both = '"I built this" is a strong opening, so say it before "I am a student."';
+    expect(tidyActionItem(both)).toBe(both);
+  });
+
   it("applies to every grade", () => {
     const actionItem = "End with one line on why you want this role at this company, and also mention a number.";
     expect(parseLLMGrade({ contentBand: "solid", structureBand: "solid", actionItem })?.actionItem).toBe(
