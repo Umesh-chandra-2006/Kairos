@@ -1,17 +1,12 @@
 ## Now
 D:\Kairos is the only Kairos codebase (user decision, 2026-12-25). Work is on branch one-kairos (from word-for-word); master is unchanged until the user says to merge. Nothing is pushed.
 - [ ] Group A fixes done 2026-12-25 on one-kairos (1 logs, 3 app closed while grading, 2 server restart during sign-in renewal, 9 recordings left on the device); to be seen working on the phone
-- [ ] Phone test (vivo V2047, Android 14). App installed; checks 1 and 2 done 2026-12-26, paused before 3 (see progress.md). One check at a time, waiting for the user after each; write problems down, fix nothing until all five are done:
-  1. Sign up, 18+ box ticked, optional reading box off
-  2. One full 90-second rep with 3 or 4 deliberate ums: show transcript, um count, grade, how long the user waited
-  3. Close the app during grading, reopen: the rep is still there and counts once
+- [ ] Phone test (vivo V2047, Android 14), one check at a time. Checks 1, 2 and 3 done 2026-12-26 (3 passed on the server, but Today wrongly said "Not sent yet"; fixed). On the new APK (v3): check 3 again, then
   4. Internet off mid-rep, finish, internet back on: the recording sends and counts once
-  5. Sign out: no recording left on the phone
-  Then show the problem list and start Group B only after the user's yes
-- [ ] Phone app: design A, sign-in screen and tabs (Today, Progress, History, Profile) built 2026-12-26; to be seen on the phone (new APK needed)
+  5. Sign out, sign in: history is there and no recording is left on the phone
 - [ ] Speech-to-text: AssemblyAI for the words plus the local model for ums and pauses, with a names list; text approved and switched on locally 2026-12-26; to be seen in a real rep on the phone
-- [ ] Group B fixes, after the phone test, in this order: 4 (stuck "waiting"), 5 (late rep counts for its own day, up to 3 days, no future times, one rep a day for streak and weekly number), 8 (failed word timing: pace and pauses "not measured"), 6 (one Hindi word), 7 (offline start), then what the phone test finds
-- [ ] After Group B: all tests, then the Docker setup once from start to finish (ask the user before starting Docker)
+- [ ] New today, to be seen on the phone (APK v3): "What you said" (the transcript) under the feedback, one-part tips, filler names in the tip, "can't reach Kairos" when opened offline
+- [ ] The Docker setup once from start to finish (ask the user before starting Docker)
 - [ ] Terms and privacy: hosting, contact email and date still open; no invites before they are filled in (LAUNCH.md)
 - [ ] Delete-one-recording button before inviting the 100; until then by hand within 7 days of an email
 - [ ] Word-for-word speech-to-text: built and tried on real models; all tests pass, database tests included; waits on the user's live rep with ums (planned 2026-12-26) and their ears for the um count
@@ -75,6 +70,9 @@ Stack (keep v0.2 choices): pnpm 10 workspaces, Node 22, TypeScript, Express 4, z
 - [ ] Cohort recruitment: user-run (college, batch groups, working freshers)
 
 ## Done
+- [x] Group B fixes 4, 5, 8, 6, 7 and the phone-test findings (not sent yet, filler names, two-part tips, app_open counted several times, OpenRouter 404), one commit and test each (2026-12-26)
+- [x] Transcript of the user's own answer after a rep and from History, phone and web (user's request) (2026-12-26)
+- [x] Phone app: design A, sign-in screen and tabs, seen on the phone (2026-12-26)
 - [x] L3 Speech-to-text worker: one long-lived faster-whisper process, model loaded once, queue with timeout and restart, 95 s trim, English transcription with non-English flagged only at detector certainty >= 0.8; take 1 runs in 18 s after a 5 s one-time load (2026-12-20)
 - [x] L4 Clients (web and mobile): invite code at sign-up, held-grade screens and Feedback-ready card, change password and forgot-password help, privacy text, Idempotency-Key uploads, unsent recordings kept, noise-check fixes, mobile cache cleanup; web checked end to end in headless Chrome with a fake microphone (2026-12-20)
 - [x] L5 Admin and ops scripts: admin.cjs report/users/reset-password/exclude/include/invite-codes, metrics.cjs kill-gate table, bundled in the build (2026-12-20)
