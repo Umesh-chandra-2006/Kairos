@@ -81,7 +81,7 @@ export default function TabsLayout() {
         },
         tabBarActiveTintColor: t.primary,
         tabBarInactiveTintColor: t.muted,
-        tabBarLabelStyle: { fontFamily: fonts.mono, fontSize: 9, letterSpacing: 0.5, textTransform: "uppercase", marginTop: 2 },
+        tabBarLabelStyle: { fontFamily: fonts.label, fontSize: 9, letterSpacing: 0.5, textTransform: "uppercase", marginTop: 2 },
       }}
     >
       {TABS.map((tab) => (

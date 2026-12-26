@@ -149,7 +149,7 @@ function Countdown({ done }: { done: boolean }) {
   const seconds = useSecondsLeftToday();
   const two = (n: number) => String(Math.floor(n)).padStart(2, "0");
   return (
-    <Text style={{ fontFamily: fonts.mono, fontSize: 10, lineHeight: 16, letterSpacing: 0.8, color: t.muted }}>
+    <Text style={{ fontVariant: ["tabular-nums"], fontFamily: fonts.label, fontSize: 10, lineHeight: 16, letterSpacing: 0.8, color: t.muted }}>
       {done ? "NEXT REP" : "RESETS"} {two(seconds / 3600)}:{two((seconds / 60) % 60)}:{two(seconds % 60)}
     </Text>
   );

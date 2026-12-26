@@ -41,7 +41,7 @@ export function SkillRadar({ skills }: { skills: ProgressOverview["skills"] }) {
               <SvgText x={corner.x} y={y} textAnchor="middle" fontFamily={fonts.bodySemi} fontSize={12} fill={t.text}>
                 {SKILL_LABELS[skill]}
               </SvgText>
-              <SvgText x={corner.x} y={y + 14} textAnchor="middle" fontFamily={fonts.mono} fontSize={10} fill={band ? t.bands[band].fg : t.muted}>
+              <SvgText x={corner.x} y={y + 14} textAnchor="middle" fontFamily={fonts.label} fontSize={10} fill={band ? t.bands[band].fg : t.muted}>
                 {band ? BAND_LABELS[band] : "–"}
               </SvgText>
             </Fragment>

@@ -78,8 +78,8 @@ export function Stat({ value, label, gold }: { value: number | string; label: st
   const t = useTheme();
   return (
     <Card style={{ flex: 1, alignItems: "center", padding: 12, gap: 0 }}>
-      <T variant="heading" style={{ fontFamily: fonts.mono, color: gold ? t.primary : t.text }}>{value}</T>
-      <T variant="hint" style={{ fontFamily: fonts.mono, fontSize: 9, letterSpacing: 0.8, textTransform: "uppercase" }}>{label}</T>
+      <T variant="heading" style={{ fontFamily: fonts.label, color: gold ? t.primary : t.text }}>{value}</T>
+      <T variant="hint" style={{ fontFamily: fonts.label, fontSize: 9, letterSpacing: 0.8, textTransform: "uppercase" }}>{label}</T>
     </Card>
   );
 }
@@ -99,7 +99,7 @@ export function Pill({ children }: { children: ReactNode }) {
   const t = useTheme();
   return (
     <View style={[styles.pill, { backgroundColor: t.surface2, borderColor: t.line }]}>
-      <Text style={{ fontFamily: fonts.mono, fontSize: 12, color: t.muted }}>{children}</Text>
+      <Text style={{ fontFamily: fonts.label, fontSize: 12, color: t.muted }}>{children}</Text>
     </View>
   );
 }
@@ -109,7 +109,7 @@ export function Tag({ label }: { label: string }) {
   const t = useTheme();
   return (
     <View style={[styles.tag, { borderColor: `${t.primary}55`, backgroundColor: `${t.primary}18` }]}>
-      <Text style={{ fontFamily: fonts.mono, fontSize: 10, letterSpacing: 0.8, textTransform: "uppercase", color: t.primary }}>{label}</Text>
+      <Text style={{ fontFamily: fonts.label, fontSize: 10, letterSpacing: 0.8, textTransform: "uppercase", color: t.primary }}>{label}</Text>
     </View>
   );
 }
@@ -124,7 +124,7 @@ export function BandBar({ label, band, missing = "on its way" }: { label: string
     <View style={{ gap: 7 }}>
       <View style={{ flexDirection: "row", justifyContent: "space-between" }}>
         <T strong>{label}</T>
-        <Text style={{ fontFamily: fonts.mono, fontSize: 13, lineHeight: 22, color }}>{band ? BAND_LABELS[band] : missing}</Text>
+        <Text style={{ fontFamily: fonts.label, fontSize: 13, lineHeight: 22, color }}>{band ? BAND_LABELS[band] : missing}</Text>
       </View>
       <View style={{ height: 6, borderRadius: 4, backgroundColor: t.surface2 }}>
         {band && <View style={{ height: 6, borderRadius: 4, width: BAND_FILL[band], backgroundColor: color }} />}
@@ -229,11 +229,11 @@ export const styles = StyleSheet.create({
   body: { fontFamily: fonts.body, fontSize: 15, lineHeight: 22 },
   muted: { fontFamily: fonts.body, fontSize: 15, lineHeight: 22 },
   hint: { fontFamily: fonts.body, fontSize: 13, lineHeight: 19 },
-  eyebrow: { fontFamily: fonts.mono, fontSize: 10.5, lineHeight: 16, letterSpacing: 1.5, textTransform: "uppercase" },
+  eyebrow: { fontFamily: fonts.label, fontSize: 10.5, lineHeight: 16, letterSpacing: 1.5, textTransform: "uppercase" },
   error: { fontFamily: fonts.body, fontSize: 15, lineHeight: 22 },
   prompt: { fontFamily: fonts.displaySemi, fontSize: 20, lineHeight: 27 },
-  timer: { fontFamily: fonts.mono, fontSize: 40, lineHeight: 50, textAlign: "center" },
-  label: { fontFamily: fonts.mono, fontSize: 10.5, letterSpacing: 1.5, textTransform: "uppercase" },
+  timer: { fontVariant: ["tabular-nums"], fontFamily: fonts.label, fontSize: 40, lineHeight: 50, textAlign: "center" },
+  label: { fontFamily: fonts.label, fontSize: 10.5, letterSpacing: 1.5, textTransform: "uppercase" },
   pill: { borderWidth: 1, borderRadius: 999, paddingHorizontal: 11, paddingVertical: 5, alignSelf: "flex-start" },
   tag: { borderWidth: 1, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 4 },
   button: { minHeight: 50, borderRadius: 7, paddingHorizontal: 16, paddingVertical: 10, alignItems: "center", justifyContent: "center" },
@@ -245,7 +245,7 @@ export const styles = StyleSheet.create({
   input: { fontFamily: fonts.body, borderWidth: 1, borderRadius: 7, paddingHorizontal: 14, minHeight: 50, fontSize: 15 },
   inputMultiline: { minHeight: 84, paddingVertical: 12, lineHeight: 21, textAlignVertical: "top" },
   chip: { borderRadius: 999, paddingHorizontal: 10, paddingVertical: 3 },
-  chipText: { fontFamily: fonts.mono, fontSize: 11 },
+  chipText: { fontFamily: fonts.label, fontSize: 11 },
 });
 
 /** A checkbox with its label; the whole row can be tapped. */

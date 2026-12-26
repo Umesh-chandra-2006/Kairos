@@ -55,14 +55,15 @@ const lightTheme = palette({
   success: "#2F7547",
 });
 
-/** Loaded in app/_layout.tsx. Android needs the exact family for each weight, so never set fontWeight. */
+/** One typeface for everything, numbers included. Loaded in app/_layout.tsx. Android needs the exact family for each weight, so never set fontWeight. */
 export const fonts = {
-  display: "PlayfairDisplay_700Bold",
-  displaySemi: "PlayfairDisplay_600SemiBold",
+  display: "Inter_700Bold",
+  displaySemi: "Inter_600SemiBold",
   body: "Inter_400Regular",
   bodySemi: "Inter_600SemiBold",
   bodyBold: "Inter_700Bold",
-  mono: "IBMPlexMono_600SemiBold",
+  /** Small labels and numbers. */
+  label: "Inter_600SemiBold",
 };
 
 export type Appearance = "system" | "light" | "dark";

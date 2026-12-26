@@ -8,7 +8,7 @@ import { useOnFocus } from "../../src/useOnFocus";
 
 function HistoryRow({ take, onPress }: { take: TakeHistoryItem; onPress: () => void }) {
   const t = useTheme();
-  const small = { fontFamily: fonts.mono, fontSize: 10, letterSpacing: 0.3, textTransform: "uppercase" as const };
+  const small = { fontFamily: fonts.label, fontSize: 10, letterSpacing: 0.3, textTransform: "uppercase" as const };
   return (
     <Pressable
       accessibilityRole="button"
