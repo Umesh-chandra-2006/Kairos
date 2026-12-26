@@ -1,12 +1,15 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { AppState } from "react-native";
-import { needsSetup, type PathView, type PublicUser } from "@kairos/shared";
+import { needsSetup, restoreSession, type PathView, type PublicUser } from "@kairos/shared";
 import { api, clearAudioCache, errorMessage, onSignedOut } from "./api";
 import { cancelReminders, scheduleDailyReminders } from "./reminders";
 
 interface Session {
   /** True until the stored session has been checked. */
   loading: boolean;
+  /** Set when the user is signed in but Kairos could not be reached at start. */
+  unreachable: string | null;
+  retry: () => Promise<void>;
   user: PublicUser | null;
   path: PathView | null;
   pathError: string | null;
@@ -20,6 +23,7 @@ const SessionContext = createContext<Session | null>(null);
 
 export function SessionProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true);
+  const [unreachable, setUnreachable] = useState<string | null>(null);
   const [user, setUser] = useState<PublicUser | null>(null);
   const [path, setPath] = useState<PathView | null>(null);
   const [pathError, setPathError] = useState<string | null>(null);
@@ -52,22 +56,30 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     [clear],
   );
 
+  const restore = useCallback(async () => {
+    const found = await restoreSession(api);
+    setUnreachable(found.state === "unreachable" ? found.message : null);
+    if (found.state === "signed_in") setUser(found.user);
+    setLoading(false);
+  }, []);
+
+  // Coming back to the app after switching the internet on tries again by itself.
+  useEffect(() => {
+    if (!unreachable) return;
+    const sub = AppState.addEventListener("change", (state) => {
+      if (state === "active") void restore();
+    });
+    return () => sub.remove();
+  }, [unreachable, restore]);
+
   // Restore the stored session once.
   useEffect(() => {
     // Replay downloads and half-made recordings left behind if the app was closed.
     void clearAudioCache();
     const unsubscribe = onSignedOut(clear);
-    void (async () => {
-      try {
-        if (await api.hasSession()) setUser(await api.me());
-      } catch {
-        // No valid session: the app shows the sign-in screen.
-      } finally {
-        setLoading(false);
-      }
-    })();
+    void restore();
     return unsubscribe;
-  }, [clear]);
+  }, [clear, restore]);
 
   // Log every app open (cold start and return from background) and refresh the path.
   const onboarded = user !== null && !needsSetup(user);
@@ -93,8 +105,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   }, [onboarded, reminderTime, repDone, path]);
 
   const value = useMemo<Session>(
-    () => ({ loading, user, path, pathError, setUser, reloadPath, signOut, deleteAccount }),
-    [loading, user, path, pathError, reloadPath, signOut, deleteAccount],
+    () => ({ loading, unreachable, retry: restore, user, path, pathError, setUser, reloadPath, signOut, deleteAccount }),
+    [loading, unreachable, restore, user, path, pathError, reloadPath, signOut, deleteAccount],
   );
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
 }

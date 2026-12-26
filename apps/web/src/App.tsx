@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { needsSetup, type PathView, type PublicUser } from "@kairos/shared";
+import { needsSetup, restoreSession, type PathView, type PublicUser } from "@kairos/shared";
 import { api, errorMessage, onSignedOut } from "./api";
 import { AuthScreen } from "./screens/Auth";
 import { HomeScreen } from "./screens/Home";
@@ -23,6 +23,7 @@ export function App() {
   const [path, setPath] = useState<PathView | null>(null);
   const [screen, setScreen] = useState<Screen>({ name: "home" });
   const [loading, setLoading] = useState(true);
+  const [unreachable, setUnreachable] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const signOut = useCallback(() => {
@@ -40,20 +41,19 @@ export function App() {
     }
   }, []);
 
+  const restore = useCallback(async () => {
+    const found = await restoreSession(api);
+    setUnreachable(found.state === "unreachable" ? found.message : null);
+    if (found.state === "signed_in") setUser(found.user);
+    setLoading(false);
+  }, []);
+
   // Restore the session on load.
   useEffect(() => {
     const unsubscribe = onSignedOut(signOut);
-    void (async () => {
-      try {
-        if (await api.hasSession()) setUser(await api.me());
-      } catch {
-        // No valid session: show the sign-in screen.
-      } finally {
-        setLoading(false);
-      }
-    })();
+    void restore();
     return unsubscribe;
-  }, [signOut]);
+  }, [signOut, restore]);
 
   const setUp = user !== null && !needsSetup(user);
   // Once signed in and onboarded: log the open and load the path.
@@ -67,6 +67,17 @@ export function App() {
   if (window.location.pathname === "/privacy") return <PrivacyScreen />;
   if (window.location.pathname === "/terms") return <TermsScreen />;
   if (loading) return <main className="page center muted">Loading…</main>;
+  if (!user && unreachable) {
+    return (
+      <main className="page center">
+        <h2>Can&apos;t reach Kairos</h2>
+        <p className="muted">{unreachable}</p>
+        <button className="btn" onClick={() => void restore()}>
+          Try again
+        </button>
+      </main>
+    );
+  }
   if (!user) return <AuthScreen onSignedIn={setUser} />;
   if (!setUp) return <OnboardingScreen user={user} onDone={setUser} />;
 
