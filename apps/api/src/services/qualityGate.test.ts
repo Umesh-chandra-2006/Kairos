@@ -33,6 +33,18 @@ describe("checkLanguage", () => {
     expect(checkLanguage(`${ENGLISH} matlab it worked yaar`, "en").english).toBe(true);
   });
 
+  it("lets an English answer through when a word or two came out in another script", () => {
+    expect(checkLanguage(`${ENGLISH} मतलब it worked`, "en")).toEqual({ detectedLanguage: "en", english: true, reason: null });
+    expect(checkLanguage(`${ENGLISH} at अनुराग విశ్వవిద్యాలయం`, "en").english).toBe(true);
+    expect(checkQuality(asr({ text: `${ENGLISH} हाँ` }))).toEqual({ ok: true });
+  });
+
+  it("flags an answer that mixes in a lot of Hindi, whichever script it is in", () => {
+    expect(checkLanguage("मैं final year student हूँ और I like coding", "en").english).toBe(false);
+    const mixed = "I built the app और yeh project mein hum ne kaam kiya toh it was good लेकिन deadline ka issue tha aur nahi hua";
+    expect(checkLanguage(mixed, "en").english).toBe(false);
+  });
+
   it("flags Devanagari and other non-Latin scripts", () => {
     expect(checkLanguage("मैं एक छात्र हूँ", "hi").english).toBe(false);
     expect(checkLanguage("நான் ஒரு மாணவன்", "ta").english).toBe(false);
