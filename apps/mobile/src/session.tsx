@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { AppState } from "react-native";
-import { needsSetup, restoreSession, type PathView, type PublicUser } from "@kairos/shared";
+import { createOpenCounter, needsSetup, restoreSession, type PathView, type PublicUser } from "@kairos/shared";
 import { api, clearAudioCache, errorMessage, onSignedOut } from "./api";
 import { cancelReminders, scheduleDailyReminders } from "./reminders";
 
@@ -18,6 +18,8 @@ interface Session {
   signOut: () => Promise<void>;
   deleteAccount: (password: string) => Promise<void>;
 }
+
+const countsAsOpen = createOpenCounter();
 
 const SessionContext = createContext<Session | null>(null);
 
@@ -81,12 +83,13 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     return unsubscribe;
   }, [clear, restore]);
 
-  // Log every app open (cold start and return from background) and refresh the path.
+  // Log each visit once and refresh the path on every return to the app.
+  const userId = user?.id;
   const onboarded = user !== null && !needsSetup(user);
   useEffect(() => {
-    if (!onboarded) return;
+    if (!onboarded || userId === undefined) return;
     const opened = () => {
-      void api.logEvent("app_open", { client: "mobile" });
+      if (countsAsOpen(userId)) void api.logEvent("app_open", { client: "mobile" });
       void reloadPath();
     };
     opened();
@@ -94,7 +97,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       if (state === "active") opened();
     });
     return () => sub.remove();
-  }, [onboarded, user?.id, reloadPath]);
+  }, [onboarded, userId, reloadPath]);
 
   // Keep the next 7 days of reminders in step with the reminder time and today's rep.
   const reminderTime = user?.reminderTime ?? null;

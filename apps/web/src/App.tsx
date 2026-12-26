@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { needsSetup, restoreSession, type PathView, type PublicUser } from "@kairos/shared";
+import { createOpenCounter, needsSetup, restoreSession, type PathView, type PublicUser } from "@kairos/shared";
 import { api, errorMessage, onSignedOut } from "./api";
 import { AuthScreen } from "./screens/Auth";
 import { HomeScreen } from "./screens/Home";
@@ -17,6 +17,8 @@ type Screen =
   | { name: "replay"; unitId: number }
   | { name: "take"; takeId: number }
   | { name: "settings" };
+
+const countsAsOpen = createOpenCounter();
 
 export function App() {
   const [user, setUser] = useState<PublicUser | null>(null);
@@ -56,12 +58,13 @@ export function App() {
   }, [signOut, restore]);
 
   const setUp = user !== null && !needsSetup(user);
+  const userId = user?.id;
   // Once signed in and onboarded: log the open and load the path.
   useEffect(() => {
-    if (!setUp) return;
-    void api.logEvent("app_open", { client: "web" });
+    if (!setUp || userId === undefined) return;
+    if (countsAsOpen(userId)) void api.logEvent("app_open", { client: "web" });
     void loadPath();
-  }, [user?.id, setUp, loadPath]);
+  }, [userId, setUp, loadPath]);
 
   // Both are public, so they can be linked from invite messages.
   if (window.location.pathname === "/privacy") return <PrivacyScreen />;
