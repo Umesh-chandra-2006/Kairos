@@ -66,7 +66,7 @@ async function main(): Promise<void> {
       [
         "",
         `Users counted: ${all.users} (A ${result.groups[0]!.users}, B ${result.groups[1]!.users}, no group ${all.users - result.groups[0]!.users - result.groups[1]!.users}), of them deleted accounts: ${deleted.length}. Left out as test accounts: ${excluded}.`,
-        `Active users (at least one rep): ${all.activeUsers}. Median reps per active week, including retakes: ${all.medianRepsPerActiveWeek ?? "-"}.`,
+        `Active users (at least one rep): ${all.activeUsers}. Median reps per week, including retakes: ${all.medianRepsPerWeek ?? "-"}.`,
         "Replay and grade trust use events, which are removed with an account, so deleted accounts add to the active users but not to those two counts.",
         "",
       ].join("\n"),

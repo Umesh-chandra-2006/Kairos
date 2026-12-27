@@ -51,8 +51,8 @@ pip install faster-whisper kaldi-native-fbank onnxruntime    # verbatim
 python apps/api/scripts/transcribe_verbatim.py --download    # verbatim: about 1.2 GB, once, before the first rep
 ```
 
-`KAIROS_ASR_MODELS` and `HF_HOME` choose where the models are kept. FastConformer is CC-BY-4.0: credit NVIDIA in
-the app before `verbatim` goes live.
+`KAIROS_ASR_MODELS` and `HF_HOME` choose where the models are kept. FastConformer (NVIDIA's
+`stt_en_fastconformer_hybrid_large_pc`) is CC-BY-4.0: the credit is `SPEECH_CREDIT`, shown in the settings of both apps.
 
 ## Test
 
@@ -70,7 +70,7 @@ The API's end-to-end tests need a MySQL database whose name ends in `_test`. The
 pnpm metrics > metrics.csv
 ```
 
-Prints D1, D7 and D28 voice-rep retention per group, median reps per active week, replay usage, grade trust,
+Prints D1, D7 and D28 voice-rep retention per group, median days per week with a rep, replay usage, grade trust,
 grading latency and mean LLM cost per rep.
 
 ## Grading rules

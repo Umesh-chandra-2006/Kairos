@@ -182,7 +182,16 @@ export const PRIVACY_SUMMARY = [
 /** The question before one recording is deleted, worded once for both apps. */
 export const DELETE_TAKE_TITLE = "Delete this recording?";
 export const DELETE_TAKE_TEXT =
-  "The audio, transcript and grade will be removed and you cannot get them back. Backup copies of the text are gone after about 16 days. Your streak and XP stay.";
+  "The audio, transcript and grade will be removed and you cannot get them back. Backup copies of the text are gone after about 16 days. Text already sent to the AI grading services cannot be taken back; they may keep it. Your streak and XP stay.";
+
+/** Required by the licence of the model that times the words. Shown in the settings of both apps. */
+export const SPEECH_CREDIT = {
+  text: "Word timing uses STT En FastConformer Hybrid Large PC by NVIDIA, under the CC BY 4.0 licence.",
+  changes:
+    "The model was changed: Kairos uses a copy converted by the sherpa-onnx project, which keeps only its CTC part and stores it in a smaller 8-bit form. NVIDIA does not endorse Kairos.",
+  modelUrl: "https://huggingface.co/nvidia/stt_en_fastconformer_hybrid_large_pc",
+  licenceUrl: "https://creativecommons.org/licenses/by/4.0/",
+} as const;
 
 export interface OnboardingInput {
   consent?: true;

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Linking, View } from "react-native";
 import { useRouter } from "expo-router";
-import { GRADER_REVIEW_LABEL, PRIVACY_SUMMARY } from "@kairos/shared";
+import { GRADER_REVIEW_LABEL, PRIVACY_SUMMARY, SPEECH_CREDIT } from "@kairos/shared";
 import { api, errorMessage, PRIVACY_URL } from "../src/api";
 import { ensureReminderPermission } from "../src/reminders";
 import { deviceTimezone, TIME_PATTERN, TIME_PRESETS } from "../src/screens/OnboardingView";
@@ -159,6 +159,15 @@ export default function SettingsScreen() {
             <Button kind="link" label="Cancel" onPress={() => setConfirming(false)} />
           </>
         )}
+      </Card>
+
+      <Card>
+        <T variant="heading">Credits</T>
+        <T variant="hint">
+          {SPEECH_CREDIT.text} {SPEECH_CREDIT.changes}
+        </T>
+        <Button kind="link" label="The model" onPress={() => void Linking.openURL(SPEECH_CREDIT.modelUrl)} />
+        <Button kind="link" label="The CC BY 4.0 licence" onPress={() => void Linking.openURL(SPEECH_CREDIT.licenceUrl)} />
       </Card>
 
       {error && <T variant="error">{error}</T>}

@@ -35,9 +35,9 @@ services:
       GROQ_DAILY_LIMIT_PER_MODEL: ${GROQ_DAILY_LIMIT_PER_MODEL:-100}
       HELD_GRADE_RETRY_MINUTES: ${HELD_GRADE_RETRY_MINUTES:-10}
       AI_PROVIDER: auto
-      # Speech-to-text, on this server.
-      ASR_PROVIDER: ${ASR_PROVIDER:-localwhisper}
-      # assemblyai only. Its recordings go to AssemblyAI's European servers.
+      # Speech-to-text. assemblyai: AssemblyAI's European servers write the words; the model on this
+      # server counts ums and pauses and is the backup. The API will not start without the key.
+      ASR_PROVIDER: ${ASR_PROVIDER:-assemblyai}
       ASSEMBLYAI_API_KEY: ${ASSEMBLYAI_API_KEY:-}
       ASSEMBLYAI_TIMEOUT_MS: ${ASSEMBLYAI_TIMEOUT_MS:-30000}
       STT_LOCAL_WAIT_MS: ${STT_LOCAL_WAIT_MS:-20000}

@@ -45,18 +45,20 @@ export function PrivacyScreen({ onBack }: { onBack?: () => void }) {
             rented from <Decide>the hosting company and region, for example Oracle Cloud, Mumbai</Decide>.
           </li>
           <li>
-            <strong>How long they are kept:</strong> {days} days, then deleted automatically. A recording that could not be graded
-            (too short, too noisy, not in English) is not stored on the server at all.
+            <strong>How long they are kept:</strong> {days} days, then deleted automatically. If a recording could not be graded
+            (too short, too noisy, not in English), the audio is not stored. The text is kept until you delete your account.
           </li>
           <li>
             <strong>On your device:</strong> a copy stays on your phone or browser until the server has answered, so a lost
             connection does not lose your answer. It is deleted when the answer arrives, when you delete it, when you sign out or
-            delete your account, or, after 3 days, the next time you open Kairos.
+            delete your account, or, after 3 days, the next time you open Kairos. If the app closes while your answer is being graded, a copy can stay on your
+            phone until you next open Kairos online.
           </li>
           <li>
             <strong>How to delete them sooner:</strong> Open the answer in History and tap Delete this recording. The audio, its
             transcript, stats and grade are removed from the live server straight away and cannot be brought back. Your streak and XP
-            stay, and Kairos keeps only a note that you practised that day. Settings, Delete my account removes every recording.
+            stay, and Kairos keeps only a note that you practised that day. If you told us whether the grade felt fair, that answer stays. Text already sent to the AI
+            grading services cannot be taken back; they may keep it. Settings, Delete my account removes every recording.
           </li>
         </ul>
       </section>

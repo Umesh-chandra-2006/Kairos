@@ -49,13 +49,13 @@ export interface GroupMetrics {
   d7: RetentionCell;
   d28: RetentionCell;
   /**
-   * The weekly-frequency gate: days with at least one rep, per user-week.
-   * Weeks run from signup (days 0-6, 7-13, ...), only finished weeks count,
-   * and only weeks with at least one rep (an "active" week).
+   * The weekly-frequency gate, "days per week" (user decision 2026-12-27): days with at least one
+   * finished rep, per user-week. Weeks run from signup (days 0-6, 7-13, ...). Only finished weeks
+   * count, and a finished week with no rep counts as 0. Active users only: at least one rep ever.
    */
-  medianRepDaysPerActiveWeek: number | null;
+  medianDaysPerWeek: number | null;
   /** Same weeks, counting every rep including retakes. Context only. */
-  medianRepsPerActiveWeek: number | null;
+  medianRepsPerWeek: number | null;
   replayUsers: number;
   replayPct: number | null;
   surveyAnswers: number;
@@ -132,21 +132,23 @@ function groupMetrics(
   const groupEvents = events.filter((e) => ids.has(e.userId));
 
   const repDates = new Map<MetricsUser["id"], Set<string>>();
-  const repsPerUserWeek = new Map<string, number>();
-  const repDaysPerUserWeek = new Map<string, Set<string>>();
   for (const t of groupTakes) {
     if (!repDates.has(t.userId)) repDates.set(t.userId, new Set());
     repDates.get(t.userId)!.add(t.date);
+  }
 
-    const { day0, today } = days.get(t.userId)!;
-    const week = Math.floor(daysBetween(day0, t.date) / 7);
-    if (week < 0) continue;
-    const weekEnd = addDaysStr(day0, week * 7 + 6);
-    if (daysBetween(weekEnd, today) <= 0) continue; // the week has not finished yet
-    const key = `${t.userId}:${week}`;
-    repsPerUserWeek.set(key, (repsPerUserWeek.get(key) ?? 0) + 1);
-    if (!repDaysPerUserWeek.has(key)) repDaysPerUserWeek.set(key, new Set());
-    repDaysPerUserWeek.get(key)!.add(t.date);
+  // One entry per active user per finished week, zeros included.
+  const daysPerWeek: number[] = [];
+  const repsPerWeek: number[] = [];
+  for (const [userId, dates] of repDates) {
+    const { day0, today } = days.get(userId)!;
+    const finishedWeeks = Math.floor(daysBetween(day0, today) / 7);
+    const weekOf = (date: string) => Math.floor(daysBetween(day0, date) / 7);
+    const own = groupTakes.filter((t) => t.userId === userId);
+    for (let week = 0; week < finishedWeeks; week++) {
+      daysPerWeek.push([...dates].filter((d) => weekOf(d) === week).length);
+      repsPerWeek.push(own.filter((t) => weekOf(t.date) === week).length);
+    }
   }
 
   const activeUsers = repDates.size;
@@ -161,8 +163,8 @@ function groupMetrics(
     d1: retention(users, days, repDates, 1),
     d7: retention(users, days, repDates, 7),
     d28: retention(users, days, repDates, 28),
-    medianRepDaysPerActiveWeek: median([...repDaysPerUserWeek.values()].map((s) => s.size)),
-    medianRepsPerActiveWeek: median([...repsPerUserWeek.values()]),
+    medianDaysPerWeek: median(daysPerWeek),
+    medianRepsPerWeek: median(repsPerWeek),
     replayUsers,
     replayPct: pct(replayUsers, activeUsers),
     surveyAnswers: answers.length,
@@ -195,7 +197,7 @@ export function metricsToCsv(result: MetricsResult): string {
     "d1_eligible", "d1_pct", "d1_on_or_after_pct",
     "d7_eligible", "d7_pct", "d7_on_or_after_pct",
     "d28_eligible", "d28_pct", "d28_on_or_after_pct",
-    "median_rep_days_per_active_week", "median_reps_per_active_week",
+    "median_days_per_week", "median_reps_per_week",
     "replay_users", "replay_pct", "survey_answers", "grade_trust_pct",
   ];
   const cell = (v: number | null) => (v === null ? "" : String(v));
@@ -205,7 +207,7 @@ export function metricsToCsv(result: MetricsResult): string {
       g.d1.eligible, cell(g.d1.exactPct), cell(g.d1.onOrAfterPct),
       g.d7.eligible, cell(g.d7.exactPct), cell(g.d7.onOrAfterPct),
       g.d28.eligible, cell(g.d28.exactPct), cell(g.d28.onOrAfterPct),
-      cell(g.medianRepDaysPerActiveWeek), cell(g.medianRepsPerActiveWeek),
+      cell(g.medianDaysPerWeek), cell(g.medianRepsPerWeek),
       g.replayUsers, cell(g.replayPct), g.surveyAnswers, cell(g.gradeTrustPct),
     ].join(","),
   );
@@ -243,14 +245,14 @@ function gate(metric: string, group: GroupMetrics["group"], value: number | null
 export function killGates(result: MetricsResult): GateRow[] {
   const by = (g: GroupMetrics["group"]) => result.groups.find((x) => x.group === g)!;
   const [a, b, all] = [by("A"), by("B"), by("all")];
-  const activeWeeks = (g: GroupMetrics) => (g.medianRepDaysPerActiveWeek === null ? 0 : g.activeUsers);
+  const usersWithWeeks = (g: GroupMetrics) => (g.medianDaysPerWeek === null ? 0 : g.activeUsers);
   return [
     gate("D7 retention, % (rep on day 7)", "A", a.d7.exactPct, 40, a.d7.eligible),
     gate("D7 retention, % (rep on day 7)", "B", b.d7.exactPct, 40, b.d7.eligible),
     gate("D7 retention, % (rep on day 7)", "all", all.d7.exactPct, 40, all.d7.eligible),
     gate("D28 retention, % (rep on day 28)", "A", a.d28.exactPct, 25, a.d28.eligible),
     gate("D28 retention, % (rep on day 28)", "B", b.d28.exactPct, 20, b.d28.eligible),
-    gate("Median rep days per active user per week", "all", all.medianRepDaysPerActiveWeek, 4, activeWeeks(all)),
+    gate("Days per week, median per active user", "all", all.medianDaysPerWeek, 4, usersWithWeeks(all)),
     gate("Replay usage, % of active users", "all", all.replayPct, 30, all.activeUsers),
     gate("Grade trust, % agree", "all", all.gradeTrustPct, 70, all.surveyAnswers),
   ];

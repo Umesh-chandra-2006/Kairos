@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import { GRADER_REVIEW_LABEL, parseNames, PRIVACY_SUMMARY, type PublicUser } from "@kairos/shared";
+import { GRADER_REVIEW_LABEL, parseNames, PRIVACY_SUMMARY, SPEECH_CREDIT, type PublicUser } from "@kairos/shared";
 import { api, errorMessage } from "../api";
 import { NamesInput } from "./Onboarding";
 
@@ -207,6 +207,19 @@ export function SettingsScreen({ user, onUser, onBack, onSignedOut }: Props) {
             </button>
           </form>
         )}
+      </section>
+
+      <section className="card stack">
+        <h2>Credits</h2>
+        <p className="hint">
+          {SPEECH_CREDIT.text} {SPEECH_CREDIT.changes}
+        </p>
+        <a className="link" href={SPEECH_CREDIT.modelUrl} target="_blank" rel="noreferrer">
+          The model
+        </a>
+        <a className="link" href={SPEECH_CREDIT.licenceUrl} target="_blank" rel="noreferrer">
+          The CC BY 4.0 licence
+        </a>
       </section>
 
       {error && <p className="error">{error}</p>}

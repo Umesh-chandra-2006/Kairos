@@ -52,12 +52,12 @@ describe("computeMetrics", () => {
     expect(computeMetrics([user(9, "A")], [], [], new Date("2026-10-08T20:00:00Z")).groups[0]!.d7.eligible).toBe(0);
   });
 
-  it("measures weekly frequency in rep days, so retakes on one day count once", () => {
+  it("measures days per week, so retakes on one day count once", () => {
     // Week 0 is 2026-10-01..07. User 1 does 3 reps on one day, user 2 does 1 rep.
     const takes = [take(1, "2026-10-03"), take(1, "2026-10-03"), take(1, "2026-10-03"), take(2, "2026-10-04")];
-    const a = computeMetrics(users, takes, [], at("2026-10-15")).groups.find((g) => g.group === "A")!;
-    expect(a.medianRepsPerActiveWeek).toBe(2);
-    expect(a.medianRepDaysPerActiveWeek).toBe(1);
+    const a = computeMetrics(users, takes, [], at("2026-10-08")).groups.find((g) => g.group === "A")!;
+    expect(a.medianRepsPerWeek).toBe(2);
+    expect(a.medianDaysPerWeek).toBe(1);
   });
 
   it("uses weeks counted from signup and skips the week still in progress", () => {
@@ -68,8 +68,24 @@ describe("computeMetrics", () => {
       take(1, "2026-10-15"),
     ];
     const a = computeMetrics(users, takes, [], at("2026-10-16")).groups.find((g) => g.group === "A")!;
-    expect(a.medianRepDaysPerActiveWeek).toBe(4);
-    expect(computeMetrics(users, takes, [], at("2026-10-16")).groups.find((g) => g.group === "B")!.medianRepDaysPerActiveWeek).toBeNull();
+    expect(a.medianDaysPerWeek).toBe(4);
+    // Nobody in B ever did a rep: no active user, so nothing to measure rather than 0.
+    expect(computeMetrics(users, takes, [], at("2026-10-16")).groups.find((g) => g.group === "B")!.medianDaysPerWeek).toBeNull();
+  });
+
+  it("counts a finished week with no reps as 0 days", () => {
+    // User 1 practises on 5 days of week 0, then stops: weeks 0 to 2 are 5, 0 and 0.
+    const takes = ["01", "02", "03", "04", "05"].map((d) => take(1, `2026-10-${d}`));
+    const daysPerWeek = (date: string) => computeMetrics(users, takes, [], at(date)).groups.find((g) => g.group === "A")!.medianDaysPerWeek;
+    expect(daysPerWeek("2026-10-07")).toBeNull(); // week 0 still has a day to run
+    expect(daysPerWeek("2026-10-08")).toBe(5);
+    expect(daysPerWeek("2026-10-14")).toBe(5); // the empty week 1 is not over yet
+    expect(daysPerWeek("2026-10-15")).toBe(2.5);
+    expect(daysPerWeek("2026-10-22")).toBe(0);
+
+    // Empty weeks before a first rep count too.
+    const late = computeMetrics(users, [take(3, "2026-10-15")], [], at("2026-10-22")).groups.find((g) => g.group === "B")!;
+    expect(late.medianDaysPerWeek).toBe(0);
   });
 
   it("computes replay usage over active users and grade trust over answers", () => {
@@ -108,6 +124,7 @@ describe("computeMetrics", () => {
     const csv = metricsToCsv(computeMetrics(users, [take(1, "2026-10-02")], [], at("2026-10-15")));
     const lines = csv.trim().split("\n");
     expect(lines[0]).toMatch(/^group,users,active_users,d1_eligible,d1_pct,d1_on_or_after_pct/);
+    expect(lines[0]).toContain(",median_days_per_week,median_reps_per_week,");
     expect(lines.slice(1, 4).map((l) => l.split(",")[0])).toEqual(["A", "B", "all"]);
   });
 });
@@ -123,6 +140,7 @@ describe("killGates", () => {
     expect(find(/^D28/, "A")).toMatchObject({ status: "not yet" });
     expect(find(/^D28/, "B")).toMatchObject({ passLine: 20 });
     expect(find(/trust/, "all")).toMatchObject({ status: "not yet" });
+    expect(find(/^Days per week/, "all")).toMatchObject({ value: 0.5, passLine: 4, status: "fail" });
     expect(find(/Replay/, "all")).toMatchObject({ value: 0, status: "fail" });
     expect(killGateReport(computeMetrics(users, takes, [], at("2026-10-15")))).toMatch(/PASS +D7 retention/);
   });

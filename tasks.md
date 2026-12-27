@@ -3,12 +3,13 @@ D:\Kairos is the only Kairos codebase (user decision, 2026-12-25). Work is on br
 - [ ] The Docker setup once from start to finish (ask the user before starting Docker)
 - [ ] Terms and privacy: hosting, contact email and date still open; no invites before they are filled in (LAUNCH.md)
 - [ ] Delete-one-recording button (both apps): code and tests written 2026-12-27, NOT run; needs the user's go for typecheck, tests, migration 0004 and a look in both apps
-- [ ] Privacy wording gaps found 2026-12-27 (progress.md): wait on the user's approval
-- [ ] Deploy guide: Oracle's free ARM server is now 2 cores and 12 GB, not 4 and 24; ASR_PROVIDER on the server must be assemblyai to match the privacy page
+- [ ] Written 2026-12-27, NOT run, on the user's go: approved wording, NVIDIA credit in both settings screens, "days per week" metric and its tests, AssemblyAI as the server default, backup clean-up first
+- [ ] Phone check of held grade, Hindi word, offline opening, "not measured", delete button: needs a new APK and migration 0004
+- [ ] Test a restore on the server before the first invite (deploy/README.md)
+- [ ] Deploy guide: Oracle's free ARM server is now 2 cores and 12 GB, not 4 and 24
 - [ ] Word-for-word speech-to-text: built and tried on real models; all tests pass, database tests included; waits on the user's live rep with ums (planned 2026-12-26) and their ears for the um count
 - [ ] Ten-transcript test (ums in and out, do bands move): needs the user's OK, uses 20 of the 50 daily OpenRouter requests
 - [ ] Delivery filler limits (2 and 6 a minute) were set for Whisper, which drops ums; re-tune on real reps
-- [ ] Credit NVIDIA (FastConformer, CC-BY-4.0) in both apps before verbatim goes live
 Launch work, started 2026-12-20 ("fix everything, make it ready to launch"). User decisions that day: Oracle Cloud free ARM server; Android APK through EAS; free AI models only, OpenRouter free plus Groq free plan, and held grades past all caps; kill gate uses a rep on exactly day N; MySQL97 start/stop, local commits, installs, model downloads and local Docker allowed.
 - [ ] L6 Deployment for the Oracle free ARM server: files written, NOT committed, image NOT yet built (local test build stopped mid-way at session end): Dockerfile (unprivileged user, pinned Python venv), apps/api/requirements-stt.txt, deploy/docker-compose.prod.yml, Caddyfile, backup.sh, setup-server.sh, update.sh, deploy/README.md, .env examples
 - [ ] L8 Launch docs: LAUNCH.md and the /privacy page written, NOT committed; also uncommitted: STT busy limit (STT_MAX_QUEUE), privacy links in both apps, mobile "built without server address" message
@@ -37,7 +38,7 @@ Stack (keep v0.2 choices): pnpm 10 workspaces, Node 22, TypeScript, Express 4, z
 - [ ] Recruit ~100 users: 50 Group A (final-year, placement season), 50 Group B (juniors + working freshers); invite codes per group
 - [ ] Launch cohort; monitor errors, STT failures, retry rate, grading latency daily
 - [ ] Week 1 check: D7 retention vs 40% pass line; if missed, fix onboarding and first unit, rerun once
-- [ ] Week 4: compute all kill-gate metrics (D7 >= 40%, D28 A >= 25%, D28 B >= 20%, median reps/week >= 4, replay >= 30%, grade trust >= 70%)
+- [ ] Week 4: compute all kill-gate metrics (D7 >= 40%, D28 A >= 25%, D28 B >= 20%, days per week, median >= 4, replay >= 30%, grade trust >= 70%)
 - [ ] Week-4 decision, logged in progress.md: B passes -> Phase 1 consumer build; only A passes -> B2B path; neither -> shelve or rethink the core rep
 
 ## Later (gated: start only after the gate before it passes)

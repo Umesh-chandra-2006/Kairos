@@ -105,7 +105,8 @@ Forgotten passwords: people message the contact in `SUPPORT_CONTACT`; you run
 
 `k exec api node apps/api/dist/metrics.cjs` prints the kill-gate table: PASS, FAIL or NOT YET
 for each gate, with how many people each figure is based on. Retention counts a person on day N
-only if they did a rep on exactly day N after sign-up, in their own time zone.
+only if they did a rep on exactly day N after sign-up, in their own time zone. Days per week counts days
+with at least one finished rep, in weeks from sign-up; a finished week with no rep counts as 0.
 
 ## The week-4 decision (from the PRD)
 
@@ -114,7 +115,7 @@ only if they did a rep on exactly day N after sign-up, in their own time zone.
 | D7 retention, voice reps (both groups) | 40% |
 | D28 retention, Group A | 25% |
 | D28 retention, Group B | 20% |
-| Median rep days per active user per week | 4 |
+| Days per week, median per active user | 4 |
 | Replay usage | 30% of active users |
 | Grade trust ("the grade felt fair") | 70% agree |
 

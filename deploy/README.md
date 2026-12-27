@@ -1,10 +1,11 @@
 # Putting Kairos on an Oracle Cloud server
 
-One server runs everything: the API with the web app, speech-to-text (faster-whisper), MySQL, and
+One server runs everything: the API with the web app, the speech-to-text model that counts ums, MySQL, and
 Caddy for HTTPS. It fits Oracle Cloud's Always Free tier: an Ampere A1 machine with 4 cores and
-24 GB of memory. The AI grader uses free OpenRouter and Groq models. Nothing here costs money.
+24 GB of memory. The AI grader uses free OpenRouter and Groq models. AssemblyAI, which writes down the words, is paid once its
+free credit is used up.
 
-You need: the Oracle account, an OpenRouter key and/or a Groq key, and this laptop with the repo.
+You need: the Oracle account, an AssemblyAI key, an OpenRouter key and/or a Groq key, and this laptop with the repo.
 Steps 1 to 3 are in the Oracle web console; the rest is typed into a terminal.
 
 ## 1. Create the server
@@ -72,7 +73,7 @@ openssl rand -hex 48   # JWT_SECRET
 nano deploy/.env
 ```
 
-Fill in `DOMAIN` (step 3), the two database passwords, `JWT_SECRET`, `OPENROUTER_API_KEY` and/or
+Fill in `DOMAIN` (step 3), the two database passwords, `JWT_SECRET`, `ASSEMBLYAI_API_KEY`, `OPENROUTER_API_KEY` and/or
 `GROQ_API_KEY`, the invite codes (`INVITE_CODES_A`, `INVITE_CODES_B`, for example `pilot-a` and
 `pilot-b`) and `SUPPORT_CONTACT`. Save with Ctrl+O, Enter, Ctrl+X. The file never leaves the server.
 
@@ -90,7 +91,7 @@ docker compose -f deploy/docker-compose.prod.yml --env-file deploy/.env logs -f 
 ```
 
 Wait for `Kairos API listening` and then `Speech-to-text worker ready` (the first start
-downloads the speech-to-text model, about 500 MB). Ctrl+C stops watching; the server keeps
+downloads the speech-to-text models, about 1.2 GB). Ctrl+C stops watching; the server keeps
 running. Check from the laptop: open `https://<DOMAIN>/health`; it should show `{"ok":true,...}`.
 
 ## 7. Try it before inviting anyone
@@ -127,6 +128,24 @@ On the laptop: `git bundle create kairos.bundle master`, then `scp` it to the se
 On the server: `sh /srv/kairos/deploy/update.sh ~/kairos.bundle`. It backs up the database first,
 rebuilds and restarts. Database changes are applied when the API starts.
 
+## Testing a restore
+
+Do this once before inviting anyone, then monthly. It loads the newest backup into a throwaway
+database next to the real one and never touches the real one:
+
+```sh
+cd /srv/kairos
+alias k='docker compose -f /srv/kairos/deploy/docker-compose.prod.yml --env-file /srv/kairos/deploy/.env'
+F=$(ls -t /srv/kairos-backups/kairos-*.sql.gz | head -1); echo "$F"
+k exec -T mysql sh -c 'mysql -uroot -p"$MYSQL_ROOT_PASSWORD" -e "CREATE DATABASE kairos_restore_test"'
+gunzip -c "$F" | k exec -T mysql sh -c 'mysql -uroot -p"$MYSQL_ROOT_PASSWORD" kairos_restore_test'
+k exec -T mysql sh -c 'mysql -uroot -p"$MYSQL_ROOT_PASSWORD" -e "SELECT (SELECT COUNT(*) FROM kairos_restore_test.users) AS users_backup, (SELECT COUNT(*) FROM kairos.users) AS users_now, (SELECT COUNT(*) FROM kairos_restore_test.takes) AS takes_backup, (SELECT COUNT(*) FROM kairos.takes) AS takes_now"'
+k exec -T mysql sh -c 'mysql -uroot -p"$MYSQL_ROOT_PASSWORD" -e "DROP DATABASE kairos_restore_test"'
+```
+
+It worked if no step shows an error (a password warning is normal) and the backup's counts are the
+same as now, or a little lower. Always run the last line: the throwaway copy holds personal data.
+
 ## Restoring a backup
 
 ```sh
@@ -134,7 +153,8 @@ cd /srv/kairos
 gunzip -c /srv/kairos-backups/kairos-<date>.sql.gz | docker compose -f deploy/docker-compose.prod.yml --env-file deploy/.env exec -T mysql sh -c 'mysql -ukairos -p"$MYSQL_PASSWORD" kairos'
 ```
 
-This replaces the current data with the backup's. Make a fresh backup first (`sh deploy/backup.sh`).
+This replaces the current data with the backup's. The text of recordings people deleted since that
+backup comes back, so delete it again. Make a fresh backup first (`sh deploy/backup.sh`).
 
 ## Things to know
 
@@ -144,8 +164,9 @@ This replaces the current data with the backup's. Make a fresh backup first (`sh
   Oracle's current Always Free page before deciding.
 - **Backups hold personal data** (emails, transcripts). Keep `/srv/kairos-backups` private. Copy
   one off the server now and then: `scp -i $HOME\.ssh\kairos.key ubuntu@<IP>:/srv/kairos-backups/<file> .`
-- **Speed.** Speech-to-text takes about a third of the answer's length with the `small` model on
-  4 cores, one recording at a time. `/health` shows `sttQueue`; if it stays above 3, reps wait.
+  Delete that copy before it is 16 days old: the privacy page promises it.
+- **Speed.** Recordings go through this server's speech-to-text model one at a time. On the laptop a
+  54-second answer took 11 to 13 s; it has not been timed on a server. `/health` shows `sttQueue`; if it stays above 3, reps wait.
 - **AI quota.** Without bought credits OpenRouter allows 50 grading requests a day in total, and
   each Groq model 100. When all are used up, reps are held: they still count, delivery shows at
   once, and content and structure arrive later. The daily report shows the quota used.
