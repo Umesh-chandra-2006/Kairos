@@ -360,3 +360,23 @@ Checks: typecheck clean in all 6 packages; 229 tests pass, 34 of them on kairos_
 Decisions: Docker was started, then stopped before the build: free RAM fell from 2.86 GB to 0.72 GB, under the user's 1.5 GB limit.
 Broken/blocked: 31 ParikshaHub containers start by themselves with Docker, a Cloudflare tunnel among them; they ran for a few minutes and stopped with Docker. What to do with them waits on the user. kairos_v3 is still without migration 0004.
 Next: On the user's decision about those containers: start Docker, check free RAM, build the image, run it against kairos_test with mock speech and grading, check /health, stop Docker.
+
+## 2026-12-27 20:46
+Done: Committed 41b82dc. The full Docker image builds (kairos:phase0-test, 1.06 GB) and ran once against kairos_test with mock speech and grading: /health 200, web page served. Docker shut down.
+Checks: no .env file and none of the 13 secret values from .env in the image or its settings. Lowest free RAM in the build 0.78 GB; build about 11 minutes.
+Decisions: The 31 ParikshaHub containers were stopped and set to --restart=no (user); old policies (all unless-stopped) are in D:\kairos-backup\parikshahub-restart-policies.txt. Nothing deleted: containers kairos-image-scan and kairos-phase0-test remain, stopped.
+Broken/blocked: ParikshaHub's Postgres did not stop in 20 seconds and was killed; check it at its next start. Not tried: deploy/docker-compose.prod.yml, sign-up, a recording, the real speech worker in the image. kairos_v3 is still without migration 0004.
+Next: On the user's yes: back up kairos_v3, then pnpm db:migrate.
+
+## 2026-12-27 20:57
+Done: kairos_v3 backed up to D:\kairos-backup\kairos_v3-before-0004-2026-12-27.sql (34,735 bytes, ends with "Dump completed", no CREATE DATABASE or USE line). No other file changed.
+Decisions: Stopped at the first failure, as the user asked. No other database was used in place of the scratch one.
+Broken/blocked: The restore is NOT proven and 0004 is NOT on kairos_v3: the kairos MySQL account may not create kairos_restore_check. The user has to create it and give the kairos account rights on it, as root. The backup holds no audio (.data/audio, 6 files, 1.3 MB). mysqldump also printed a denied read of MySQL's masking-policy table; to be judged by the restore test.
+Next: Once kairos_restore_check exists: restore into it, compare tables and rows, apply 0004 there, then on kairos_v3 with pnpm db:migrate, compare again, drop kairos_restore_check, commit progress.md and tasks.md.
+
+## 2026-12-27 21:03
+Done: Migration 0004 is on kairos_v3 (pnpm db:migrate). Before that the backup was restored into kairos_restore_check: same 11 tables, row counts and table checksums as kairos_v3; 0004 ran there first with no rows lost. The user created that database; it is dropped again. Recordings copied to D:\kairos-backup\audio-2026-12-27 (6 files, hashes match).
+Checks: kairos_v3 has the same row counts before and after; only the migration list grew, from 4 to 5.
+Decisions: The masking-policy message from mysqldump did not matter: the restore is complete.
+Broken/blocked: Both backups hold personal data and are not covered by the 16-day deletion; delete them by hand when no longer needed.
+Next: Build test app v5 (Docker off, server stopped, 3 GB free), install it with the user, then the five phone checks.

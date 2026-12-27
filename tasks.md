@@ -1,10 +1,10 @@
 ## Now
 D:\Kairos is the only Kairos codebase (user decision, 2026-12-25). Work is on branch one-kairos (from word-for-word); master is unchanged until the user says to merge. Nothing is pushed.
-- [ ] The Docker setup once from start to finish: image not built 2026-12-27, too little free RAM because 31 ParikshaHub containers start with Docker; needs the user's decision about them
+- [ ] Docker: image builds and passes /health on kairos_test with stub speech and grading (2026-12-27); still untried: the full deploy setup (compose, MySQL container, Caddy), sign-up, a recording, the real speech worker
 - [ ] Terms and privacy: hosting, contact email and date still open; no invites before they are filled in (LAUNCH.md)
-- [ ] Delete-one-recording button (both apps): typecheck and tests pass 2026-12-27; needs migration 0004 on kairos_v3 (backup first) and a look in both apps
+- [ ] Delete-one-recording button (both apps): typecheck and tests pass 2026-12-27; migration 0004 is on kairos_v3; needs a look in both apps
 - [ ] Typecheck and tests pass 2026-12-27, not yet seen running: approved wording, NVIDIA credit in both settings screens, "days per week" metric and its tests, AssemblyAI as the server default, backup clean-up first
-- [ ] Phone check of held grade, Hindi word, offline opening, "not measured", delete button: needs a new APK and migration 0004
+- [ ] Phone check of held grade, Hindi word, offline opening, "not measured", delete button: needs a new APK (migration 0004 is applied)
 - [ ] Test a restore on the server before the first invite (deploy/README.md)
 - [ ] Deploy guide: Oracle's free ARM server is now 2 cores and 12 GB, not 4 and 24
 - [ ] Word-for-word speech-to-text: built and tried on real models; all tests pass, database tests included; waits on the user's live rep with ums (planned 2026-12-26) and their ears for the um count
