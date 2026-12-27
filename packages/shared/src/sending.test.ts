@@ -158,6 +158,13 @@ describe("checkWaiting", () => {
     expect(device).toEqual(["b"]);
   });
 
+  it("quietly removes the copy of a recording the user deleted", async () => {
+    const { device, arrived, run } = kept(["a", "b"], async (key) => (key === "a" ? { state: "deleted" } : { state: "none" }));
+    expect(await run()).toEqual({ state: "unsent", recording: { clientKey: "b" } });
+    expect(arrived).toEqual([]);
+    expect(device).toEqual(["b"]);
+  });
+
   it("keeps the recording while the server grades it, and when the server cannot be asked", async () => {
     const grading = kept(["a"], async () => ({ state: "grading" }));
     expect((await grading.run()).state).toBe("grading");

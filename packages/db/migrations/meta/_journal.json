@@ -29,6 +29,13 @@
       "when": 1798278046925,
       "tag": "0003_speech_names",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "5",
+      "when": 1798365600000,
+      "tag": "0004_delete_recording",
+      "breakpoints": true
     }
   ]
 }

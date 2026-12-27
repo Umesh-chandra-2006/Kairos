@@ -54,8 +54,9 @@ export function PrivacyScreen({ onBack }: { onBack?: () => void }) {
             delete your account, or, after 3 days, the next time you open Kairos.
           </li>
           <li>
-            <strong>How to delete them sooner:</strong> Settings, Delete my account removes every recording straight away. There is
-            no button yet to delete just one: email us and we will delete it within 7 days.
+            <strong>How to delete them sooner:</strong> Open the answer in History and tap Delete this recording. The audio, its
+            transcript, stats and grade are removed from the live server straight away and cannot be brought back. Your streak and XP
+            stay, and Kairos keeps only a note that you practised that day. Settings, Delete my account removes every recording.
           </li>
         </ul>
       </section>
@@ -100,7 +101,7 @@ export function PrivacyScreen({ onBack }: { onBack?: () => void }) {
         <h2>How long it is kept</h2>
         <ul className="privacy">
           <li>Raw audio is deleted after {days} days.</li>
-          <li>Transcripts, stats and grades are kept until you delete your account, so you can see your progress.</li>
+          <li>Transcripts, stats and grades are kept until you delete that recording or your account, so you can see your progress.</li>
           <li>
             Deleting your account (Settings, Delete my account) removes all of it from the live server straight away. For the
             pilot&apos;s numbers, Kairos keeps only a note of your group, time zone, sign-up time and the days you practised, with no
@@ -108,7 +109,7 @@ export function PrivacyScreen({ onBack }: { onBack?: () => void }) {
           </li>
           <li>
             Nightly backups hold account details and transcripts, never audio. Each one is deleted after about 16 days, so a deleted
-            account can remain in them until then.
+            account, or the text of a deleted recording, can remain in them until then.
           </li>
         </ul>
       </section>

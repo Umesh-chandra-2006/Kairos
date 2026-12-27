@@ -27,8 +27,7 @@ whether a bigger speech-to-text model is worth its slower speed on Indian-accent
 Decided on 2026-12-25: run by Umesh Chandra Tirumani, an individual, Hyderabad; 18 and over, confirmed at sign-up;
 Hyderabad courts; answers are read only to check the grader, and only for users with `graderReviewAt` set.
 
-One recording is deleted by hand within 7 days of an email, for the first 5 testers. **Build a delete button before
-inviting the 100.**
+People delete one recording themselves: History, open the answer, Delete this recording.
 
 Both texts were written by Claude from what the code does. They are not legal advice: have someone who knows
 India's data protection law read them.
@@ -130,5 +129,5 @@ the first unit, and rerun once.
   default reminder is 19:00, so that hour is the busiest.
 - The free AI quota covers roughly 250 to 350 grades a day. Past that, reps are held and graded
   later; they still count for the streak.
-- Raw audio is deleted after 30 days; transcripts and grades stay until an account is deleted.
+- Raw audio is deleted after 30 days; transcripts and grades stay until the recording or the account is deleted.
 - Kairos is for people aged 18 and over (privacy notice).

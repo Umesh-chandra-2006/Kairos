@@ -1,19 +1,42 @@
 import { useEffect, useState } from "react";
-import { ActivityIndicator, View } from "react-native";
+import { ActivityIndicator, Alert, View } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import type { TakeView } from "@kairos/shared";
-import { api, errorMessage } from "../../src/api";
+import { DELETE_TAKE_TEXT, DELETE_TAKE_TITLE, type TakeView } from "@kairos/shared";
+import { api, deleteTake, errorMessage } from "../../src/api";
 import { TakeResultCard } from "../../src/screens/TakeResultCard";
+import { useSession } from "../../src/session";
 import { markHeldTakeSeen } from "../../src/unsent";
 import { Button, Screen, T } from "../../src/ui";
 
-/** One past rep: opened from "Feedback ready" or after sending a saved recording. */
+/** One past rep: opened from History, from "Feedback ready" or after sending a saved recording. */
 export default function TakeScreen() {
   const router = useRouter();
   const params = useLocalSearchParams<{ takeId: string }>();
   const takeId = Number(params.takeId);
   const [take, setTake] = useState<TakeView | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const { reloadPath } = useSession();
+
+  async function remove() {
+    setDeleting(true);
+    setError(null);
+    try {
+      await deleteTake(takeId);
+      void reloadPath();
+      router.back();
+    } catch (err) {
+      setError(errorMessage(err));
+      setDeleting(false);
+    }
+  }
+
+  function askToDelete() {
+    Alert.alert(DELETE_TAKE_TITLE, DELETE_TAKE_TEXT, [
+      { text: "Cancel", style: "cancel" },
+      { text: "Delete", style: "destructive", onPress: () => void remove() },
+    ]);
+  }
 
   useEffect(() => {
     let live = true;
@@ -40,6 +63,7 @@ export default function TakeScreen() {
       {!take && !error && <ActivityIndicator />}
       {take && <TakeResultCard take={take} />}
       <Button kind="primary" label="Done" onPress={() => router.back()} />
+      {take && <Button kind="danger" label="Delete this recording" busy={deleting} onPress={askToDelete} />}
     </Screen>
   );
 }

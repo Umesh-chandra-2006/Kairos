@@ -258,6 +258,15 @@ export function apiRouter(): Router {
       res.json({ take: toTakeView(take) });
     }),
   );
+  router.delete(
+    "/takes/:id",
+    requireAuth,
+    validate(idParam, "params"),
+    asyncHandler(async (req, res) => {
+      await takeService.deleteOwnTake(getDb(), userIdOf(req), Number(req.params.id));
+      res.status(204).end();
+    }),
+  );
   router.get(
     "/takes/:id/audio",
     requireAuth,

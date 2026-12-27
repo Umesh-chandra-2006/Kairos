@@ -67,6 +67,7 @@ export async function checkWaiting<R extends { clientKey: string }>(steps: {
     if (sent.state === "none") return { state: "unsent", recording };
     last = recording.clientKey;
     await steps.forget(recording.clientKey).catch(() => undefined);
-    steps.onArrived(sent.result);
+    // Deleted by the user, perhaps on another device: this copy goes quietly.
+    if (sent.state === "done") steps.onArrived(sent.result);
   }
 }

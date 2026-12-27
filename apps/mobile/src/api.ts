@@ -108,6 +108,12 @@ export async function downloadTakeAudio(takeId: number): Promise<string> {
   return res.uri;
 }
 
+/** Deletes the recording on the server, then any copy this phone downloaded to play it. */
+export async function deleteTake(takeId: number): Promise<void> {
+  await api.deleteTake(takeId);
+  await deleteFile(`${FileSystem.cacheDirectory}take-${takeId}.m4a`);
+}
+
 /** Deletes a recording file that is no longer needed. Never throws. */
 export async function deleteFile(uri: string | null | undefined): Promise<void> {
   if (uri) await FileSystem.deleteAsync(uri, { idempotent: true }).catch(() => undefined);

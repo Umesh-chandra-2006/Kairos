@@ -228,6 +228,10 @@ export function createApiClient(options: ApiClientOptions) {
     async take(id: number): Promise<TakeView> {
       return (await authedJson<{ take: TakeView }>("GET", `/api/takes/${id}`)).take;
     },
+    /** Deletes the recording, its transcript, stats and grade. The streak and XP stay. */
+    deleteTake(id: number): Promise<void> {
+      return authedJson<void>("DELETE", `/api/takes/${id}`);
+    },
     replay(unitId: number): Promise<ReplayView> {
       return authedJson<ReplayView>("GET", `/api/units/${unitId}/replay`);
     },

@@ -749,6 +749,104 @@ describe.skipIf(!ready)("API with database", () => {
     }
   });
 
+  it("deletes one recording: audio, text, stats and grade go; the day, streak and XP stay", async () => {
+    const { token, id } = await register();
+    await onboard(token);
+    const auth = { Authorization: `Bearer ${token}` };
+    const keep = (await postTake(token, lessonIds[0]!)).body.take.id as number;
+    const gone = (await postTake(token, lessonIds[0]!, goodAudio(), "rep-to-delete")).body.take.id as number;
+    const db = getDb();
+    const before = (await request(app).get("/api/path").set(auth)).body;
+    expect(await fs.readdir(path.join(audioDir, `u${id}`))).toHaveLength(2);
+
+    await request(app).delete(`/api/takes/${gone}`).set(auth).expect(204);
+
+    expect(await fs.readdir(path.join(audioDir, `u${id}`))).toHaveLength(1);
+    const [row] = await db.select().from(takes).where(eq(takes.id, gone));
+    expect(row).toMatchObject({
+      transcript: "",
+      durationSec: 0,
+      wpm: null,
+      fillers: null,
+      pauses: null,
+      contentBand: null,
+      structureBand: null,
+      deliveryBand: null,
+      actionItem: null,
+      audioKey: null,
+      gradeMs: null,
+      date: localDateStr("Asia/Kolkata"),
+    });
+    expect(row!.deletedAt).toBeTruthy();
+    const grades = await db.select().from(events).where(eq(events.takeId, gone));
+    expect(grades.map((e) => [e.type, e.meta])).toEqual([["grade", null]]);
+
+    // It is gone everywhere the user could meet it, and deleting it again finds nothing.
+    await request(app).get(`/api/takes/${gone}`).set(auth).expect(404);
+    await request(app).get(`/api/takes/${gone}/audio`).set(auth).expect(404);
+    await request(app).delete(`/api/takes/${gone}`).set(auth).expect(404);
+    await request(app).post("/api/survey").set(auth).send({ takeId: gone, answer: "agree" }).expect(404);
+    const history = (await request(app).get("/api/takes").set(auth)).body.takes as Array<{ id: number }>;
+    expect(history.map((t) => t.id)).toEqual([keep]);
+    const replay = (await request(app).get(`/api/units/${unitIds[0]}/replay`).set(auth)).body;
+    expect(replay.first.id).toBe(keep);
+    expect(replay.latest).toBeNull();
+
+    // A copy left on a device cannot bring it back.
+    expect((await request(app).get("/api/takes/sent/rep-to-delete").set(auth)).body).toEqual({ state: "deleted" });
+    expect((await postTake(token, lessonIds[0]!, goodAudio(), "rep-to-delete")).status).toBe(404);
+    expect(await db.select().from(takes).where(eq(takes.userId, id))).toHaveLength(2);
+
+    // Even with every recording deleted, the day still counts.
+    await request(app).delete(`/api/takes/${keep}`).set(auth).expect(204);
+    const after = (await request(app).get("/api/path").set(auth)).body;
+    expect(after.progress).toEqual(before.progress);
+    expect(after.today).toEqual(before.today);
+    expect(after.units[0].lessons[0]).toMatchObject({ status: "done", latest: null });
+    expect(after.units[0].gradedTakes).toBe(0);
+    const overview = (await request(app).get("/api/progress").set(auth)).body;
+    expect(overview.activeDates).toEqual([localDateStr("Asia/Kolkata")]);
+    expect(overview.skills.content.band).toBeNull();
+    // The next rep works the streak out again from the rows: the deleted day must still be in it.
+    const next = await postTake(token, lessonIds[0]!);
+    expect(next.body.progress).toMatchObject({ xp: before.progress.xp + 10, streak: 1 });
+  });
+
+  it("lets nobody delete another user's recording", async () => {
+    const owner = await register();
+    await onboard(owner.token);
+    const other = await register("ravi@example.com");
+    await onboard(other.token);
+    const takeId = (await postTake(owner.token, lessonIds[0]!)).body.take.id as number;
+    const db = getDb();
+    const [before] = await db.select().from(takes).where(eq(takes.id, takeId));
+
+    // The same answer as for a recording that does not exist, so ids cannot be probed.
+    const theirs = await request(app).delete(`/api/takes/${takeId}`).set("Authorization", `Bearer ${other.token}`);
+    const missing = await request(app).delete("/api/takes/999999999").set("Authorization", `Bearer ${other.token}`);
+    expect(theirs.status).toBe(404);
+    expect(theirs.body).toEqual(missing.body);
+    await request(app).delete(`/api/takes/${takeId}`).expect(401);
+    await request(app).delete("/api/takes/abc").set("Authorization", `Bearer ${owner.token}`).expect(400);
+
+    const [after] = await db.select().from(takes).where(eq(takes.id, takeId));
+    expect(after).toEqual(before);
+    expect(await fs.readdir(path.join(audioDir, `u${owner.id}`))).toHaveLength(1);
+    await request(app).get(`/api/takes/${takeId}/audio`).set("Authorization", `Bearer ${owner.token}`).expect(200);
+  });
+
+  it("never grades a held recording after it was deleted", async () => {
+    const { token } = await register();
+    await onboard(token);
+    setLLMProvider(busyGrader);
+    const takeId = (await postTake(token, lessonIds[0]!)).body.take.id as number;
+    const auth = { Authorization: `Bearer ${token}` };
+    await request(app).delete(`/api/takes/${takeId}`).set(auth).expect(204);
+    setLLMProvider(null);
+    expect(await gradeHeldTakes(getDb())).toEqual({ graded: 0, remaining: 0 });
+    expect((await request(app).get("/api/path").set(auth)).body.heldTakes).toEqual([]);
+  });
+
   it("deletes an account with its audio, takes, events and tokens", async () => {
     const { token, id } = await register();
     await onboard(token);

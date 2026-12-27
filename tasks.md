@@ -2,7 +2,9 @@
 D:\Kairos is the only Kairos codebase (user decision, 2026-12-25). Work is on branch one-kairos (from word-for-word); master is unchanged until the user says to merge. Nothing is pushed.
 - [ ] The Docker setup once from start to finish (ask the user before starting Docker)
 - [ ] Terms and privacy: hosting, contact email and date still open; no invites before they are filled in (LAUNCH.md)
-- [ ] Delete-one-recording button before inviting the 100; until then by hand within 7 days of an email
+- [ ] Delete-one-recording button (both apps): code and tests written 2026-12-27, NOT run; needs the user's go for typecheck, tests, migration 0004 and a look in both apps
+- [ ] Privacy wording gaps found 2026-12-27 (progress.md): wait on the user's approval
+- [ ] Deploy guide: Oracle's free ARM server is now 2 cores and 12 GB, not 4 and 24; ASR_PROVIDER on the server must be assemblyai to match the privacy page
 - [ ] Word-for-word speech-to-text: built and tried on real models; all tests pass, database tests included; waits on the user's live rep with ums (planned 2026-12-26) and their ears for the um count
 - [ ] Ten-transcript test (ums in and out, do bands move): needs the user's OK, uses 20 of the 50 daily OpenRouter requests
 - [ ] Delivery filler limits (2 and 6 a minute) were set for Whisper, which drops ums; re-tune on real reps
@@ -15,6 +17,7 @@ Launch work, started 2026-12-20 ("fix everything, make it ready to launch"). Use
 - [ ] Grade-trust survey not yet seen working in a browser (needs 3 graded reps on one account)
 
 ## Next
+- [ ] Web app in the phone app's look, Inter and tabs: not before January 2027 (user, 2026-12-27); preview first
 Build from scratch in D:\Kairos. "D:\Kairos-archive\kairos (3)" (v0.2) is read-only reference: copy useful pieces, never edit it.
 Stack (keep v0.2 choices): pnpm 10 workspaces, Node 22, TypeScript, Express 4, zod, MySQL 8 + Drizzle, custom JWT (jose) + bcryptjs, Expo 54 mobile, Vite + React web fallback, OpenRouter via openai SDK, faster-whisper (local python) for STT, vitest.
 

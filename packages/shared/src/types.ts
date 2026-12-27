@@ -148,7 +148,7 @@ export interface AppConfig {
 }
 
 /** Whether the server has a recording this device sent. */
-export type SentState = { state: "none" } | { state: "grading" } | { state: "done"; result: SubmitTakeResult };
+export type SentState = { state: "none" } | { state: "grading" } | { state: "deleted" } | { state: "done"; result: SubmitTakeResult };
 
 export interface ReplayView {
   first: TakeView | null;
@@ -176,8 +176,13 @@ export const PRIVACY_SUMMARY = [
   "Your voice recording is sent to the Kairos server and stored there. In the app, only you can play it. It is deleted after 30 days.",
   "To turn it into text, Kairos sends a copy of the recording, your name and the names you list to AssemblyAI, a speech-to-text company. It goes to their European servers, where AssemblyAI says files are not used to train its models. Kairos asks AssemblyAI to delete the copy as soon as the text is ready.",
   "To grade content and structure, the text of your answer (not the audio) is sent to an AI model through OpenRouter or Groq. That includes your name if you say it. Their free services may keep the text and use it to improve their models, so do not say anything private in a rep.",
-  "We keep your transcripts, delivery stats and grades so you can see your progress. To delete them and your recordings sooner, use Settings, Delete my account. Backup copies of the text are gone after about 16 days.",
+  "We keep your transcripts, delivery stats and grades so you can see your progress. You can delete one recording from History, or everything with Settings, Delete my account. Backup copies of the text are gone after about 16 days.",
 ] as const;
+
+/** The question before one recording is deleted, worded once for both apps. */
+export const DELETE_TAKE_TITLE = "Delete this recording?";
+export const DELETE_TAKE_TEXT =
+  "The audio, transcript and grade will be removed and you cannot get them back. Backup copies of the text are gone after about 16 days. Your streak and XP stay.";
 
 export interface OnboardingInput {
   consent?: true;

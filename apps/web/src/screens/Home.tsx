@@ -18,6 +18,7 @@ interface Props {
   path: PathView;
   onStartRep: (lessonId: number) => void;
   onReplay: (unitId: number) => void;
+  onHistory: () => void;
   onSettings: () => void;
   onOpenTake: (takeId: number) => void;
   onReload: () => Promise<void>;
@@ -155,7 +156,7 @@ function LessonRow({ lesson, isToday, onStart }: { lesson: PathLesson; isToday: 
   );
 }
 
-export function HomeScreen({ user, path, onStartRep, onReplay, onSettings, onOpenTake, onReload }: Props) {
+export function HomeScreen({ user, path, onStartRep, onReplay, onHistory, onSettings, onOpenTake, onReload }: Props) {
   const today = path.today.lessonId ? findLesson(path, path.today.lessonId) : null;
   const [notice, setNotice] = useState<string | null>(null);
   const [arrived, setArrived] = useState<number | null>(null);
@@ -167,9 +168,14 @@ export function HomeScreen({ user, path, onStartRep, onReplay, onSettings, onOpe
     <main className="page">
       <header className="topbar">
         <h1 className="brand small">Kairos</h1>
-        <button className="link" onClick={onSettings}>
-          Settings
-        </button>
+        <div>
+          <button className="link" onClick={onHistory}>
+            History
+          </button>{" "}
+          <button className="link" onClick={onSettings}>
+            Settings
+          </button>
+        </div>
       </header>
 
       <section className="stats">

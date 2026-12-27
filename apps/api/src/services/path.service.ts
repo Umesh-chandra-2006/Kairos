@@ -116,6 +116,7 @@ async function loadState(db: DB, userId: number, courseId: number, today: string
       structureBand: takes.structureBand,
       deliveryBand: takes.deliveryBand,
       status: takes.status,
+      deletedAt: takes.deletedAt,
     })
     .from(takes)
     .where(and(eq(takes.userId, userId), inArray(takes.status, ["graded", "pending"])))
@@ -131,7 +132,7 @@ async function loadState(db: DB, userId: number, courseId: number, today: string
     const first = firstDone.get(t.lessonId);
     if (first === undefined || t.date < first) firstDone.set(t.lessonId, t.date);
     lastDone.set(t.lessonId, t.createdAt);
-    if (t.status === "graded") gradedPerUnit.set(t.unitId, (gradedPerUnit.get(t.unitId) ?? 0) + 1);
+    if (t.status === "graded" && !t.deletedAt) gradedPerUnit.set(t.unitId, (gradedPerUnit.get(t.unitId) ?? 0) + 1);
     if (t.date === today) gradedToday = true;
     if (t.contentBand && t.structureBand) {
       latestBands.set(t.lessonId, {

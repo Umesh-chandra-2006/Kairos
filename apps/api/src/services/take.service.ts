@@ -1,4 +1,4 @@
-import { and, asc, count, desc, eq, gte, inArray, lt, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, gte, inArray, isNull, lt, sql } from "drizzle-orm";
 import { getEnv } from "@kairos/config";
 import type { DB } from "@kairos/db/client";
 import { events, lessons, progress, takes, units, type Band, type Take, type TakeStatus } from "@kairos/db/schema";
@@ -141,6 +141,8 @@ async function shouldAskSurvey(db: DB, userId: number, today: string): Promise<b
 
 /** The answer for an upload that was already processed (the same recording sent again). */
 async function resultForExisting(db: DB, take: Take, courseId: number, now: Date): Promise<SubmitTakeResult> {
+  // Final, not "try later": the device then drops its copy too.
+  if (take.deletedAt) throw AppError.notFound("You deleted this recording");
   if (take.status === "retry") {
     const reason = (RETRY_REASONS as readonly string[]).includes(take.retryReason ?? "")
       ? (take.retryReason as RetryReason)
@@ -408,13 +410,14 @@ async function submitNew(db: DB, input: SubmitInput, now: Date): Promise<SubmitT
 }
 
 /** Whether a recording has arrived: the phone may have been closed before it heard the answer. */
-export type SentState = { state: "none" } | { state: "grading" } | { state: "done"; result: SubmitTakeResult };
+export type SentState = { state: "none" } | { state: "grading" } | { state: "deleted" } | { state: "done"; result: SubmitTakeResult };
 
 export const takeService = {
   async sent(db: DB, userId: number, clientKey: string, now: Date = new Date()): Promise<SentState> {
     if (inFlight.has(`${userId}:${clientKey}`)) return { state: "grading" };
     const take = await findByClientKey(db, userId, clientKey);
     if (!take) return { state: "none" };
+    if (take.deletedAt) return { state: "deleted" };
     const { unit } = await pathService.getLessonWithUnit(db, take.lessonId);
     return { state: "done", result: await resultForExisting(db, take, unit.courseId, now) };
   },
@@ -444,11 +447,55 @@ export const takeService = {
     return promise;
   },
 
-  /** A graded or held take of this user. */
+  /** A graded or held take of this user, unless they deleted it. */
   async getOwnTake(db: DB, userId: number, takeId: number): Promise<Take> {
     const [take] = await db.select().from(takes).where(and(eq(takes.id, takeId), eq(takes.userId, userId)));
-    if (!take || (take.status !== "graded" && take.status !== "pending")) throw AppError.notFound("Take not found");
+    if (!take || take.deletedAt || (take.status !== "graded" && take.status !== "pending")) throw AppError.notFound("Take not found");
     return take;
+  },
+
+  /**
+   * Deletes one recording of this user: the audio, the transcript, the stats and the grade. What stays
+   * is a blank row, so the streak, XP, lesson and metrics still count the day. The file goes first: if
+   * that fails nothing has changed, and if the database fails the user can simply try again.
+   */
+  async deleteOwnTake(db: DB, userId: number, takeId: number, now: Date = new Date()): Promise<void> {
+    const take = await this.getOwnTake(db, userId, takeId);
+    if (take.audioKey) await getAudioStorage().delete(take.audioKey);
+    await db.transaction(async (tx) => {
+      await tx
+        .update(takes)
+        .set({
+          status: "graded", // a held one must not be sent to a grader any more
+          transcript: "",
+          durationSec: 0,
+          wpm: null,
+          fillers: null,
+          pauses: null,
+          contentBand: null,
+          structureBand: null,
+          deliveryBand: null,
+          actionItem: null,
+          audioKey: null,
+          audioMime: null,
+          audioDeletedAt: take.audioDeletedAt ?? now,
+          asrModel: null,
+          llmModel: null,
+          llmPromptTokens: null,
+          llmCompletionTokens: null,
+          llmCostUsd: null,
+          gradeMs: null,
+          gradedAt: null,
+          heldAt: null,
+          deletedAt: now,
+        })
+        .where(and(eq(takes.id, takeId), eq(takes.userId, userId)));
+      // These events hold a copy of the bands.
+      await tx
+        .update(events)
+        .set({ meta: null })
+        .where(and(eq(events.userId, userId), eq(events.takeId, takeId), inArray(events.type, ["grade", "grade_held"])));
+    });
   },
 
   /** Reps that counted, newest first. Page with `before` = the last id of the previous page. */
@@ -462,7 +509,7 @@ export const takeService = {
       .from(takes)
       .innerJoin(lessons, eq(takes.lessonId, lessons.id))
       .innerJoin(units, eq(takes.unitId, units.id))
-      .where(and(eq(takes.userId, userId), inArray(takes.status, COUNTED), opts.before ? lt(takes.id, opts.before) : undefined))
+      .where(and(eq(takes.userId, userId), inArray(takes.status, COUNTED), isNull(takes.deletedAt), opts.before ? lt(takes.id, opts.before) : undefined))
       .orderBy(desc(takes.id))
       .limit(opts.limit + 1);
     const page = rows.slice(0, opts.limit);
@@ -504,7 +551,7 @@ export const takeService = {
 
   /** Replay: the first and the latest fully graded take on the same unit, side by side. */
   async replayForUnit(db: DB, userId: number, unitId: number): Promise<{ first: TakeView | null; latest: TakeView | null }> {
-    const where = and(eq(takes.userId, userId), eq(takes.unitId, unitId), eq(takes.status, "graded"));
+    const where = and(eq(takes.userId, userId), eq(takes.unitId, unitId), eq(takes.status, "graded"), isNull(takes.deletedAt));
     const [first] = await db.select().from(takes).where(where).orderBy(asc(takes.createdAt), asc(takes.id)).limit(1);
     const [latest] = await db.select().from(takes).where(where).orderBy(desc(takes.createdAt), desc(takes.id)).limit(1);
     if (!first || !latest || first.id === latest.id) {

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { createOpenCounter, needsSetup, restoreSession, type PathView, type PublicUser } from "@kairos/shared";
 import { api, errorMessage, onSignedOut } from "./api";
 import { AuthScreen } from "./screens/Auth";
+import { HistoryScreen } from "./screens/History";
 import { HomeScreen } from "./screens/Home";
 import { OnboardingScreen } from "./screens/Onboarding";
 import { PrivacyScreen } from "./screens/Privacy";
@@ -15,7 +16,8 @@ type Screen =
   | { name: "home" }
   | { name: "rep"; lessonId: number }
   | { name: "replay"; unitId: number }
-  | { name: "take"; takeId: number }
+  | { name: "history" }
+  | { name: "take"; takeId: number; from: "home" | "history" }
   | { name: "settings" };
 
 const countsAsOpen = createOpenCounter();
@@ -130,12 +132,22 @@ export function App() {
     return <ReplayScreen path={path} unitId={screen.unitId} onBack={() => setScreen({ name: "home" })} />;
   }
 
+  if (screen.name === "history") {
+    return (
+      <HistoryScreen
+        onOpenTake={(takeId) => setScreen({ name: "take", takeId, from: "history" })}
+        onBack={() => setScreen({ name: "home" })}
+      />
+    );
+  }
+
   if (screen.name === "take") {
+    const { from } = screen;
     return (
       <TakeScreen
         takeId={screen.takeId}
         onBack={() => {
-          setScreen({ name: "home" });
+          setScreen({ name: from });
           void loadPath();
         }}
       />
@@ -148,8 +160,9 @@ export function App() {
       path={path}
       onStartRep={(lessonId) => setScreen({ name: "rep", lessonId })}
       onReplay={(unitId) => setScreen({ name: "replay", unitId })}
+      onHistory={() => setScreen({ name: "history" })}
       onSettings={() => setScreen({ name: "settings" })}
-      onOpenTake={(takeId) => setScreen({ name: "take", takeId })}
+      onOpenTake={(takeId) => setScreen({ name: "take", takeId, from: "home" })}
       onReload={loadPath}
     />
   );

@@ -186,6 +186,11 @@ export const takes = mysqlTable(
     gradedAt: timestamp("gradedAt"),
     /** Set when the take was held because no AI grader had capacity; kept after it is graded. */
     heldAt: timestamp("heldAt"),
+    /**
+     * Set when the user deleted this recording. Everything they said and every measurement is blanked;
+     * the row stays, as "graded", so the day, the lesson, the streak and the daily maximum still count it.
+     */
+    deletedAt: timestamp("deletedAt"),
     createdAt: timestamp("createdAt").defaultNow().notNull(),
   },
   (t) => [
