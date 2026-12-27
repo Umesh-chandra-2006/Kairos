@@ -119,7 +119,7 @@ Recruit through your college, your batch groups and your network of working fres
 | D7 retention, voice reps (both groups) | 40% or more | Fix onboarding and the first unit, rerun once |
 | D28 retention, Group A | 25% or more | The daily spoken rep is not a habit; stop |
 | D28 retention, Group B | 20% or more | Kairos is seasonal; return to the B2B path |
-| Median reps per active user per week | 4 or more | Sessions feel like work; shorten and simplify |
+| Days per week with a finished rep, median per active user | 4 or more | Sessions feel like work; shorten and simplify |
 | Replay usage | 30% of active users | Progress is not visible enough |
 | Grade trust (survey: "the grade felt fair") | 70% agree | Fix the grader before anything else |
 
@@ -172,7 +172,7 @@ D28 retention on spoken reps is the only number that decides whether Kairos can 
 | D1 retention | 50% or more |
 | D7 retention | 40% or more |
 | D30 retention | 25% or more |
-| Reps per active user per week | 4 or more |
+| Days per week with a finished rep, median per active user | 4 or more |
 | Free to Plus conversion (from Phase 1) | 3% or more of monthly actives |
 
 **Risks**

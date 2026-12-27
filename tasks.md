@@ -1,9 +1,9 @@
 ## Now
 D:\Kairos is the only Kairos codebase (user decision, 2026-12-25). Work is on branch one-kairos (from word-for-word); master is unchanged until the user says to merge. Nothing is pushed.
-- [ ] The Docker setup once from start to finish (ask the user before starting Docker)
+- [ ] The Docker setup once from start to finish: image not built 2026-12-27, too little free RAM because 31 ParikshaHub containers start with Docker; needs the user's decision about them
 - [ ] Terms and privacy: hosting, contact email and date still open; no invites before they are filled in (LAUNCH.md)
-- [ ] Delete-one-recording button (both apps): code and tests written 2026-12-27, NOT run; needs the user's go for typecheck, tests, migration 0004 and a look in both apps
-- [ ] Written 2026-12-27, NOT run, on the user's go: approved wording, NVIDIA credit in both settings screens, "days per week" metric and its tests, AssemblyAI as the server default, backup clean-up first
+- [ ] Delete-one-recording button (both apps): typecheck and tests pass 2026-12-27; needs migration 0004 on kairos_v3 (backup first) and a look in both apps
+- [ ] Typecheck and tests pass 2026-12-27, not yet seen running: approved wording, NVIDIA credit in both settings screens, "days per week" metric and its tests, AssemblyAI as the server default, backup clean-up first
 - [ ] Phone check of held grade, Hindi word, offline opening, "not measured", delete button: needs a new APK and migration 0004
 - [ ] Test a restore on the server before the first invite (deploy/README.md)
 - [ ] Deploy guide: Oracle's free ARM server is now 2 cores and 12 GB, not 4 and 24

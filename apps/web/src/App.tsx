@@ -147,7 +147,7 @@ export function App() {
       <TakeScreen
         takeId={screen.takeId}
         onBack={() => {
-          setScreen({ name: from });
+          setScreen(from === "history" ? { name: "history" } : { name: "home" });
           void loadPath();
         }}
       />

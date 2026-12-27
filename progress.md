@@ -353,3 +353,10 @@ Checks: NOTHING RUN except a syntax check of backup.sh (user: code only). No typ
 Decisions: Days per week = days with at least one finished rep (graded or held), per finished week from sign-up; a finished week without reps is 0 (user). Kept to people with at least one rep ever, as the PRD says "per active user". The PRD still says "Median reps per active user per week" (lines 122 and 175): conflict logged, PRD not edited. The timing model is NVIDIA's stt_en_fastconformer_hybrid_large_pc, read from the model file itself and sherpa-onnx's export script; it was changed (CTC part only, ONNX, 8-bit). Old backups used to stay whenever the nightly dump failed; now they go first, so 16 days of failed dumps would leave none.
 Broken/blocked: MySQL97's change log is on (my.ini, log-bin) and was not touched. No server exists, so no backup or restore has ever run. Oracle size in deploy/README.md still out of date.
 Next: On the user's go: pnpm -r typecheck, then the tests with the database, then migration 0004 on the dev database, then (server stopped, Arcanis finished) a new APK for the phone checks. Docker on its own yes.
+
+## 2026-12-27 20:18
+Done: Typecheck and all tests run on the user's go. One type error fixed (apps/web/src/App.tsx, going back from an opened answer). Migration 0004 applied to kairos_test by the tests. PRD lines 122 and 175 now say days per week (user). tasks.md updated. Nothing committed.
+Checks: typecheck clean in all 6 packages; 229 tests pass, 34 of them on kairos_test, none skipped. Docker image NOT built, container NOT run.
+Decisions: Docker was started, then stopped before the build: free RAM fell from 2.86 GB to 0.72 GB, under the user's 1.5 GB limit.
+Broken/blocked: 31 ParikshaHub containers start by themselves with Docker, a Cloudflare tunnel among them; they ran for a few minutes and stopped with Docker. What to do with them waits on the user. kairos_v3 is still without migration 0004.
+Next: On the user's decision about those containers: start Docker, check free RAM, build the image, run it against kairos_test with mock speech and grading, check /health, stop Docker.
