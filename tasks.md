@@ -1,5 +1,5 @@
 ## Now
-D:\Kairos is the only Kairos codebase (user decision, 2026-12-25). Work is on branch main, the default since 2026-12-30 (user); one-kairos was merged into main and master that day. Nothing is pushed; there is no remote.
+D:\Kairos is the only Kairos codebase (user decision, 2026-12-25). Work is on branch main, the default since 2026-12-30 (user); one-kairos was merged into main and master that day. Pushed to the public GitHub repository Umesh-chandra-2006/Kairos on 2026-12-30 (user); the older project's main is kept there as old-main.
 - [ ] Docker: image builds and passes /health on kairos_test with stub speech and grading (2026-12-27); still untried: the full deploy setup (compose, MySQL container, Caddy), sign-up, a recording, the real speech worker
 - [ ] Terms and privacy: hosting, contact email and date still open; no invites before they are filled in (LAUNCH.md)
 - [ ] Typecheck and tests pass 2026-12-27, not yet seen running: approved wording, NVIDIA credit in both settings screens, "days per week" metric and its tests, AssemblyAI as the server default, backup clean-up first

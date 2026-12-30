@@ -521,3 +521,10 @@ Checks: Both merges were fast-forwards (master had no commits of its own).
 Decisions: main is the working branch (user).
 Broken/blocked: Logo not chosen; no phone build before it. No GitHub repository yet; pushing needs the user's yes. The server's privacy page still names Expo until the next update.
 Next: Logo, icon files, then the build.
+
+## 2026-12-30 15:04
+Done: main pushed to GitHub (Umesh-chandra-2006/Kairos), replacing the older project's main, which is kept there as old-main. The other four branches and pull request 1 are unchanged.
+Checks: Every version of every file on main scanned for secrets, including the real key values: none. GitHub's main equals the local one at baa26b5.
+Decisions: The repository stays public (user, after hearing that the work log, questions and grading instructions can be read by anyone).
+Broken/blocked: Logo not chosen; no phone build before it. The first push failed with HTTP 401 during upload; it worked with -c http.postBuffer=33554432.
+Next: Logo, icon files, then the build.
