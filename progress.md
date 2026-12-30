@@ -576,3 +576,10 @@ Checks: Rule: longest unbroken stretch of voice where the timing model hears no 
 Decisions: none yet; proposed limit 1.5 s, delivery then Solid at most.
 Broken/blocked: Not tested: laughs, real singing with words, other people's long ums. All waits on the user's yes.
 Next: On the user's yes, build in the order of the brief, starting with the radar (6).
+
+## 2026-12-30 17:38
+Done: Update 3.1, server and web part, built and committed locally (11e8795). Humming note and Delivery limit; playback from the first answer; five-tab web app in the phone look; tour; 25 rep names; message on locked reps; radar average; server setting LATEST_APP_VERSION for the phone's update message. Migration 0007 (4 new columns).
+Checks: 265 tests pass, typecheck clean in all packages. Web app driven in Chrome with made-up users at phone and computer size, dark and light: recording with a fake microphone, result, playback, comparison, tour, locked rep, settings; no page errors. That test found and fixed a crash on changing tabs. Migration tried on a copy of kairos_v3: all rows kept. Complete speech worker: take 9 has 2.05 s of humming at 0:02, a clean 186-word answer 0.33 s.
+Decisions: User approved names, screens, and humming as a limit plus a note. Limit 1.5 s, then Delivery is Solid at most. Radar: average of the last 5, a tie goes to the newest answer. The pilot's replay number still counts only the first-vs-latest comparison; other playback is counted apart. The tour opens after the first result, once per account. New dependency @fontsource/inter: Inter as small files from our own site, no outside font server.
+Broken/blocked: Not in the live app yet: nothing pushed, deployed or published. Phone app not built yet. Humming untested on laughs, singing with words and other people's long ums.
+Next: The user tests the web app on http://localhost:4000; then the phone app, the update message and the APK.

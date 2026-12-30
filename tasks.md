@@ -21,14 +21,14 @@ Launch work, started 2026-12-20 ("fix everything, make it ready to launch"). Use
 
 ## Next
 ### Update 3.1 (user, 2026-12-30; full brief: D:\Kairos-tools\prompts\next-session-update-3.1.md)
-- [ ] Notice humming and other voiced sound that is not words; take 9 on the server was hummed and got Delivery Strong
-- [ ] Playback from the first answer, in the result and in History
-- [ ] Short first-time tour, like Arcanis
-- [ ] A name for each of the 25 reps (user sees the list first); a friendly message on a locked rep; still one new rep a day
-- [ ] Skill radar: average instead of the lower middle band; clearer look
-- [ ] "Update available" message in the phone app, linking to the newest release (user, 2026-12-30)
-- [ ] Fifth tab, Practice: units, reps, try again, playback
-- [ ] Web app in the phone app's look with the same tabs; preview first (user, 2026-12-30, replaces 'not before January 2027')
+- [ ] Notice humming: built on the server and web 2026-12-30, phone to do
+- [ ] Playback from the first answer: web built 2026-12-30, phone to do
+- [ ] Short first-time tour: web built 2026-12-30, phone to do
+- [ ] Rep names (approved by the user) and message on a locked rep: web built 2026-12-30, phone to do
+- [ ] Skill radar average and clearer look: web built 2026-12-30, phone to do
+- [ ] "Update available" message in the phone app: server setting built 2026-12-30, phone to do
+- [ ] Fifth tab, Practice: web built 2026-12-30, phone to do
+- [ ] Web app in the phone app's look: built 2026-12-30, waiting for the user's test
 
 Build from scratch in D:\Kairos. "D:\Kairos-archive\kairos (3)" (v0.2) is read-only reference: copy useful pieces, never edit it.
 Stack (keep v0.2 choices): pnpm 10 workspaces, Node 22, TypeScript, Express 4, zod, MySQL 8 + Drizzle, custom JWT (jose) + bcryptjs, Expo 54 mobile, Vite + React web fallback, OpenRouter via openai SDK, faster-whisper (local python) for STT, vitest.
