@@ -39,25 +39,14 @@ India's data protection law read them.
 
 ## Building the Android app (APK)
 
-Expo builds the APK in its cloud for free; you get a download link to share. You need a free
-Expo account (https://expo.dev/signup).
+Built on this PC and shared as a file (user, 2026-12-30); no Expo account. With 2.5 GB of memory free and no Kairos server
+running here: `sh D:/Kairos-tools/build-test-apk.sh https://kairos.subspace.codes`. The app talks only to that address.
 
-1. In `apps/mobile/eas.json`, replace `https://SET-THE-SERVER-ADDRESS.sslip.io` with the web
-   address from `deploy/README.md` step 3. The app talks only to that address.
-2. In PowerShell:
+**Keep `D:\Kairos-tools\signing` safe and copy it somewhere private.** Android accepts an update only if it is signed with
+that same key; without it everyone has to uninstall and install again. Never send it to anyone or commit it.
 
-   ```powershell
-   cd D:\Kairos\apps\mobile
-   npx eas-cli login
-   npx eas-cli init
-   npx eas-cli build --platform android --profile preview
-   ```
-
-   `init` links the app to your Expo account (it adds a project id to `app.json`; commit that).
-   When the build asks to generate an Android keystore, say yes: Expo keeps it for you.
-3. When it finishes, the command prints a link to the APK. Install it on your own phone first and
-   do one rep. People installing it must allow "Install unknown apps" for their browser; Android
-   asks the first time.
+It runs on 64-bit Android phones (almost all from the last years). People installing it must allow "Install unknown apps" for
+the app they open the file with; Android asks the first time.
 
 People without Android use the web app at `https://<DOMAIN>` in Chrome; it works the same way.
 

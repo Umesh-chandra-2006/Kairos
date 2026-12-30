@@ -507,3 +507,10 @@ Checks: First backup on MySQL 8.4 written without error (database still empty). 
 Decisions: The user leaves the expected bands to Claude.
 Broken/blocked: ASSEMBLYAI_API_KEY, CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN are empty on the server, so the API and Caddy are not started. At 109 neurons a free day holds about 92 grades, not 116. "KrishiMitra" was heard as "KriShimitra" and the tip repeated it.
 Next: Keys on the server, start, measure memory, try one rep over HTTPS, test a restore; then the user build through Expo.
+
+## 2026-12-30 14:44
+Done: Kairos runs at https://kairos.subspace.codes (server at 1973060). The user's three API keys copied there with their yes. User build of the app prepared: own signing key (D:\Kairos-tools\signing), HTTPS only, not debuggable, no overlay permission. No Expo account (user): built here and shared as a file; Expo removed from the privacy page. The user approved the 80 s wait.
+Checks: Live over HTTPS: sign-up refused without a code; one answer 10.3 s, five at once 10.3 to 47.5 s, all with um and pause counts; 6 of 6 graded in 159 s, 109 neurons on average; lowest free memory 5.0 GB with everything running. Restore of a backup into a throwaway database: same counts and text. Test account deleted with delete-account: no files, no text left, nothing waiting at AssemblyAI.
+Decisions: Fixed on the way: empty REGISTRATION_MODE stopped the server (now invite by default there); the model download needed a newer Python than the image has; Caddy's error log held visitors' addresses (now left out).
+Broken/blocked: ALERT_URL empty: nobody is told when grades wait. The build waits for 2.5 GB of free memory. The server still shows the privacy page with the Expo line until the next update.
+Next: Build, check the APK, offer it for download, update the server; then backup steps for the user and their final test.

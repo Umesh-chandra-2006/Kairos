@@ -91,10 +91,6 @@ export function PrivacyScreen({ onBack }: { onBack?: () => void }) {
             backups, are stored there.
           </li>
           <li>
-            <strong>Expo</strong> (United States) hosts the download of the Android app, so it sees that a device downloads it and from
-            which internet address. It gets nothing you record or type in Kairos.
-          </li>
-          <li>
             <strong>Google</strong> runs the mailbox behind our contact address, so it receives what you write to us there.
           </li>
         </ul>
