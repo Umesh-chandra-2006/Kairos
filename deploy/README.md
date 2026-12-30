@@ -43,7 +43,7 @@ on secure pages, and Android blocks plain-HTTP requests from the app.
 On the laptop, in PowerShell, from `D:\Kairos`:
 
 ```powershell
-git bundle create kairos.bundle one-kairos
+git bundle create kairos.bundle main
 scp -i $HOME\.ssh\kairos.pem kairos.bundle kairosuser@<IP>:~/
 ssh -i $HOME\.ssh\kairos.pem kairosuser@<IP>
 ```
@@ -52,7 +52,7 @@ Now on the server:
 
 ```sh
 sudo mkdir -p /srv/kairos && sudo chown kairosuser:kairosuser /srv/kairos
-git clone -b one-kairos ~/kairos.bundle /srv/kairos
+git clone -b main ~/kairos.bundle /srv/kairos
 sh /srv/kairos/deploy/setup-server.sh
 exit
 ```
@@ -123,7 +123,7 @@ Raw audio is deleted after 30 days by the API itself. The database backup runs e
 
 ## Updating
 
-On the laptop: `git bundle create kairos.bundle one-kairos`, then `scp` it to the server as in step 4.
+On the laptop: `git bundle create kairos.bundle main`, then `scp` it to the server as in step 4.
 On the server: `sh /srv/kairos/deploy/update.sh ~/kairos.bundle`. It backs up the database first,
 rebuilds and restarts. Database changes are applied when the API starts.
 

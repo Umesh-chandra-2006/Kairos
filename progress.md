@@ -514,3 +514,10 @@ Checks: Live over HTTPS: sign-up refused without a code; one answer 10.3 s, five
 Decisions: Fixed on the way: empty REGISTRATION_MODE stopped the server (now invite by default there); the model download needed a newer Python than the image has; Caddy's error log held visitors' addresses (now left out).
 Broken/blocked: ALERT_URL empty: nobody is told when grades wait. The build waits for 2.5 GB of free memory. The server still shows the privacy page with the Expo line until the next update.
 Next: Build, check the APK, offer it for download, update the server; then backup steps for the user and their final test.
+
+## 2026-12-30 14:59
+Done: User stopped the build: the app icon was still Expo's placeholder. Four logo options drawn (D:\Kairos-tools\logo\options.png). At the user's word one-kairos merged into master and a new main branch; main is the default. Deploy guide and update.sh use main.
+Checks: Both merges were fast-forwards (master had no commits of its own).
+Decisions: main is the working branch (user).
+Broken/blocked: Logo not chosen; no phone build before it. No GitHub repository yet; pushing needs the user's yes. The server's privacy page still names Expo until the next update.
+Next: Logo, icon files, then the build.
