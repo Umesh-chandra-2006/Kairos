@@ -500,3 +500,10 @@ Checks: Cohere worker with a 90 s clip (the user's 66 s recording, repeated to 9
 Decisions: none.
 Broken/blocked: With five at once, answers 2 to 5 probably wait longer than STT_LOCAL_WAIT_MS (20 s after AssemblyAI), so they get AssemblyAI's um count and no pause count; not changed, waits on the user. Memory with MySQL and the app running not measured. Real recordings: scripts A, B, C given, expected bands of Claude saved in D:\Kairos-stt-samples\browser-2026-12-30.
 Next: User's recordings and expected bands; on the user's yes, put the full app on the server; then the user build of the app.
+
+## 2026-12-30 14:31
+Done: With the user's yes: code (one-kairos at 809f482) on the server in /srv/kairos, setup script run, deploy/.env made there with random passwords and invite codes, image built on Arm, MySQL started. Server waits up to 80 s for the um and pause count. The user's four recordings graded on this PC under a separate test account (left out of the metrics).
+Checks: First backup on MySQL 8.4 written without error (database still empty). Recordings, content / structure: A Strong/Strong, B Solid/Solid, C Needs Work/Needs Work, all as predicted before the grades; own words Solid/Solid, not predicted. By the rubric its content looks like Needs Work: the internship and projects have no concrete detail. 62 to 128 neurons a grade, 109 on average.
+Decisions: The user leaves the expected bands to Claude.
+Broken/blocked: ASSEMBLYAI_API_KEY, CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN are empty on the server, so the API and Caddy are not started. At 109 neurons a free day holds about 92 grades, not 116. "KrishiMitra" was heard as "KriShimitra" and the tip repeated it.
+Next: Keys on the server, start, measure memory, try one rep over HTTPS, test a restore; then the user build through Expo.
