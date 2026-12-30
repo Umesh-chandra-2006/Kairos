@@ -8,6 +8,10 @@ const base = {
   JWT_SECRET: "0123456789abcdef0123456789abcdef", // exactly 32 characters
   OPENROUTER_API_KEY: "",
   GROQ_API_KEY: "",
+  GROQ_MODELS: "",
+  CLOUDFLARE_ACCOUNT_ID: "",
+  CLOUDFLARE_API_TOKEN: "",
+  CLOUDFLARE_MODELS: "",
   AI_PROVIDER: "auto",
   ASR_PROVIDER: "auto",
   INVITE_CODES_A: "",
@@ -33,11 +37,18 @@ describe("loadEnv", () => {
     expect(env.AUDIO_RETENTION_DAYS).toBe(7);
   });
 
-  it("requires OPENROUTER_API_KEY in production", () => {
-    expect(() => loadEnv({ ...base, NODE_ENV: "production", OPENROUTER_API_KEY: "" })).toThrow(
-      /OPENROUTER_API_KEY.*required in production/,
-    );
-    expect(loadEnv({ ...base, NODE_ENV: "production", OPENROUTER_API_KEY: "sk-x" }).NODE_ENV).toBe("production");
+  it("needs a grader in production: Cloudflare with an account, a token and a model, or Groq", () => {
+    const prod = { ...base, NODE_ENV: "production" };
+    const cloudflare = { CLOUDFLARE_ACCOUNT_ID: "acc", CLOUDFLARE_API_TOKEN: "tok", CLOUDFLARE_MODELS: "a-model" };
+    expect(() => loadEnv(prod)).toThrow(/AI grader is required in production/);
+    expect(loadEnv({ ...prod, ...cloudflare }).NODE_ENV).toBe("production");
+    for (const key of Object.keys(cloudflare)) expect(() => loadEnv({ ...prod, ...cloudflare, [key]: "" })).toThrow(/AI grader/);
+  });
+
+  it("refuses OpenRouter in production even next to a good grader, so no answer reaches the free Nemotron", () => {
+    const prod = { ...base, NODE_ENV: "production", GROQ_API_KEY: "gsk-x", GROQ_MODELS: "a-model", OPENROUTER_API_KEY: "sk-x" };
+    expect(() => loadEnv(prod)).toThrow(/OpenRouter is not allowed in production/);
+    expect(() => loadEnv({ ...prod, OPENROUTER_MODEL: "some/other-model" })).toThrow(/OpenRouter is not allowed/);
   });
 
   it("needs a key for AssemblyAI, and uses its European servers", () => {
@@ -46,7 +57,7 @@ describe("loadEnv", () => {
     expect(env.ASSEMBLYAI_BASE_URL).toBe("https://api.eu.assemblyai.com/v2");
   });
 
-  it("accepts a Groq key instead of an OpenRouter key in production", () => {
+  it("accepts Groq as the grader in production", () => {
     expect(loadEnv({ ...base, NODE_ENV: "production", OPENROUTER_API_KEY: "", GROQ_API_KEY: "gsk-x", GROQ_MODELS: "a-model" }).GROQ_API_KEY).toBe("gsk-x");
   });
 
@@ -56,7 +67,7 @@ describe("loadEnv", () => {
   });
 
   it("refuses placeholder JWT secrets and mock providers in production", () => {
-    const prod = { ...base, NODE_ENV: "production", OPENROUTER_API_KEY: "sk-x" };
+    const prod = { ...base, NODE_ENV: "production", GROQ_API_KEY: "gsk-x", GROQ_MODELS: "a-model" };
     expect(() => loadEnv({ ...prod, JWT_SECRET: "change-me-generate-a-48-byte-random-hex-string" })).toThrow(/placeholder/);
     expect(() => loadEnv({ ...prod, JWT_SECRET: "a".repeat(40) })).toThrow(/placeholder/);
     expect(() => loadEnv({ ...prod, AI_PROVIDER: "mock" })).toThrow(/not allowed in production/);

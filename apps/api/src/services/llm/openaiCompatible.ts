@@ -12,9 +12,11 @@ export interface OpenAICompatibleOptions {
   timeoutMs: number;
   /** Extra request fields this provider understands, e.g. { reasoning_effort: "low" }. */
   extraBody?: Record<string, unknown>;
+  /** For a provider whose errors need translating first. */
+  fetch?: typeof fetch;
 }
 
-/** One model behind an OpenAI-compatible chat API (OpenRouter, Groq). One request per call; no retries here. */
+/** One model behind an OpenAI-compatible chat API (Cloudflare, OpenRouter, Groq). One request per call; no retries here. */
 export class OpenAICompatibleProvider implements ChatJSONProvider {
   readonly name: string;
   readonly modelVersion: string;
@@ -27,7 +29,7 @@ export class OpenAICompatibleProvider implements ChatJSONProvider {
     this.modelVersion = opts.model;
     this.timeoutMs = opts.timeoutMs;
     this.extraBody = opts.extraBody ?? {};
-    this.client = new OpenAI({ apiKey: opts.apiKey, baseURL: opts.baseURL, timeout: opts.timeoutMs, maxRetries: 0 });
+    this.client = new OpenAI({ apiKey: opts.apiKey, baseURL: opts.baseURL, timeout: opts.timeoutMs, maxRetries: 0, fetch: opts.fetch });
   }
 
   async completeJSON(req: ChatJSONRequest): Promise<ChatJSONResponse> {
@@ -78,7 +80,7 @@ function header(headers: unknown, name: string): string | null {
   return typeof value === "string" ? value : null;
 }
 
-/** Reads a 429 from OpenRouter or Groq. Returns null for any other error. */
+/** Reads a 429 from Cloudflare, OpenRouter or Groq. Returns null for any other error. */
 export function rateLimitOf(err: unknown): RateLimit | null {
   if (!(err instanceof OpenAI.APIError) || err.status !== 429) return null;
   const text = `${err.message ?? ""} ${JSON.stringify(err.error ?? {})}`.toLowerCase();

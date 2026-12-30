@@ -1,6 +1,7 @@
 import OpenAI from "openai";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { GraderChain, MemoryQuotaStore, NOT_SERVED_MS, type ChainTarget } from "./chain";
+import { cloudflareProvider } from "./cloudflare";
 import { openRouterExtras } from "./openrouter";
 import { rateLimitOf } from "./openaiCompatible";
 import { LLMUnavailableError, type ChatJSONProvider, type ChatJSONRequest } from "./types";
@@ -159,5 +160,47 @@ describe("OpenRouter data rules", () => {
   it("sends paid models only to companies that keep nothing; free ones cannot ask for that", () => {
     expect(openRouterExtras("nvidia/nemotron-3-ultra-550b-a55b")).toEqual({ provider: { zdr: true, data_collection: "deny" } });
     expect(openRouterExtras("nvidia/nemotron-3-ultra-550b-a55b:free")).toEqual({});
+  });
+});
+
+describe("Cloudflare", () => {
+  afterEach(() => vi.unstubAllGlobals());
+  const refusal = (code: number, message: string) =>
+    Response.json({ result: null, success: false, errors: [{ code, message }], messages: [] }, { status: 429, headers: { "retry-after": "30" } });
+  const usedUp = () => refusal(3036, "You have used up your daily free allocation of 10,000 neurons. Please upgrade");
+  const cloudflare = () => cloudflareProvider("acc", "tok", "m", 1000);
+  const good = () => Response.json({ choices: [{ message: { content: '{"ok":true}' } }] });
+
+  it("tells a used-up day from a busy minute", async () => {
+    vi.stubGlobal("fetch", async () => usedUp());
+    expect(rateLimitOf(await cloudflare().completeJSON(REQ).catch((e) => e))).toEqual({ scope: "day", retryAfterMs: null });
+    vi.stubGlobal("fetch", async () => refusal(3040, "Capacity temporarily exceeded, please try again."));
+    expect(rateLimitOf(await cloudflare().completeJSON(REQ).catch((e) => e))).toEqual({ scope: "minute", retryAfterMs: 30_000 });
+  });
+
+  it("holds grades when the day's neurons are gone and asks again after 5:30 am in India", async () => {
+    let calls = 0;
+    vi.stubGlobal("fetch", async () => (++calls === 1 ? usedUp() : good()));
+    const { c, clock } = chain([{ provider: cloudflare(), quotaKey: "cloudflare", dailyLimit: 0 }], { t: Date.parse("2026-12-30T10:00:00Z") });
+    await expect(c.completeJSON(REQ)).rejects.toMatchObject({ reason: "capacity" });
+    clock.t = Date.parse("2026-12-31T05:29:00+05:30");
+    await expect(c.completeJSON(REQ)).rejects.toMatchObject({ reason: "capacity" });
+    expect(calls).toBe(1);
+    clock.t = Date.parse("2026-12-31T05:32:00+05:30");
+    await expect(c.completeJSON(REQ)).resolves.toMatchObject({ model: "cloudflare:m" });
+  });
+
+  it("is called directly, not through AI Gateway", async () => {
+    let url = "";
+    let headers = new Headers();
+    vi.stubGlobal("fetch", async (u: unknown, init: RequestInit) => {
+      url = String(u);
+      headers = new Headers(init.headers);
+      return Response.json({ choices: [{ message: { content: '{"a":1}' } }], usage: { prompt_tokens: 9, completion_tokens: 3 } });
+    });
+    const res = await cloudflareProvider("acc", "tok", "@cf/google/x", 1000).completeJSON({ system: "s", user: "u" });
+    expect(url).toBe("https://api.cloudflare.com/client/v4/accounts/acc/ai/v1/chat/completions");
+    expect([...headers.keys()].filter((k) => k.startsWith("cf-aig"))).toEqual([]);
+    expect(res).toMatchObject({ model: "cloudflare:@cf/google/x", usage: { promptTokens: 9, completionTokens: 3 } });
   });
 });

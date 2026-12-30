@@ -3,6 +3,7 @@ import { getDb } from "@kairos/db/client";
 import { logger } from "../../lib/logger";
 import { DbQuotaStore } from "../llmUsage";
 import { GraderChain, type ChainTarget } from "./chain";
+import { cloudflareProvider } from "./cloudflare";
 import { groqProvider } from "./groq";
 import { MockLLMProvider } from "./mock";
 import { openRouterProvider } from "./openrouter";
@@ -15,11 +16,20 @@ export const LLM_TOTAL_BUDGET_MS = 60_000;
 
 let cached: ChatJSONProvider | null = null;
 
-/** The free models in the order they are tried: OpenRouter first, then each Groq model. */
+/** The free models in the order they are tried: Cloudflare, then OpenRouter (never in production), then Groq. */
 export function chainTargets(): ChainTarget[] {
   const env = getEnv();
   const targets: ChainTarget[] = [];
-  if (env.OPENROUTER_API_KEY) {
+  if (env.CLOUDFLARE_ACCOUNT_ID && env.CLOUDFLARE_API_TOKEN) {
+    for (const model of splitList(env.CLOUDFLARE_MODELS)) {
+      targets.push({
+        provider: cloudflareProvider(env.CLOUDFLARE_ACCOUNT_ID, env.CLOUDFLARE_API_TOKEN, model, env.CLOUDFLARE_TIMEOUT_MS),
+        quotaKey: "cloudflare",
+        dailyLimit: env.CLOUDFLARE_DAILY_LIMIT,
+      });
+    }
+  }
+  if (env.OPENROUTER_API_KEY && env.NODE_ENV !== "production") {
     for (const model of [env.OPENROUTER_MODEL, ...splitList(env.OPENROUTER_FALLBACK_MODELS)]) {
       targets.push({
         provider: openRouterProvider(env.OPENROUTER_API_KEY, model, env.OPENROUTER_TIMEOUT_MS),
@@ -55,10 +65,10 @@ export function getLLMProvider(): ChatJSONProvider {
     cached = new GraderChain(targets, new DbQuotaStore(getDb()), { totalBudgetMs: LLM_TOTAL_BUDGET_MS });
     logger.info({ models: targets.map((t) => `${t.provider.name}:${t.provider.modelVersion}`) }, "AI grader models");
   } else if (env.AI_PROVIDER === "auto" && env.NODE_ENV === "development") {
-    logger.warn({}, "No OPENROUTER_API_KEY or GROQ_API_KEY; using the mock grader. Content and structure bands are fake.");
+    logger.warn({}, "No AI grader is set up; using the mock grader. Content and structure bands are fake.");
     cached = new MockLLMProvider();
   } else {
-    throw new Error("OPENROUTER_API_KEY or GROQ_API_KEY is required for the LLM grader");
+    throw new Error("No AI grader is set up: set CLOUDFLARE_MODELS or GROQ_MODELS with their keys");
   }
   return cached;
 }

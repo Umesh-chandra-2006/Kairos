@@ -11,7 +11,7 @@ export interface QuotaStore {
 
 export interface ChainTarget {
   provider: ChatJSONProvider;
-  /** What the daily limit applies to: "openrouter" for the whole account, or "groq:<model>". */
+  /** What the daily limit applies to: "cloudflare" or "openrouter" for the whole account, or "groq:<model>". */
   quotaKey: string;
   dailyLimit: number;
 }
@@ -125,8 +125,8 @@ export class GraderChain implements ChatJSONProvider {
           limited++;
           const wait =
             limit.retryAfterMs ?? (limit.scope === "day" ? msUntilNextUtcDay(this.now()) : DEFAULT_MINUTE_COOLDOWN_MS);
-          // OpenRouter's free allowance is account-wide; Groq's is per model.
-          const key = limit.scope === "day" && target.quotaKey === "openrouter" ? `quota:${target.quotaKey}` : id;
+          // The free allowance of Cloudflare and OpenRouter is account-wide; Groq's is per model.
+          const key = limit.scope === "day" && !target.quotaKey.startsWith("groq:") ? `quota:${target.quotaKey}` : id;
           this.cooldownUntil.set(key, this.now() + Math.max(wait, 5_000));
         }
         if (isNotServedError(err)) this.notServedUntil.set(id, this.now() + NOT_SERVED_MS);

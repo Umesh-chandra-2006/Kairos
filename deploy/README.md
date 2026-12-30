@@ -73,8 +73,8 @@ openssl rand -hex 48   # JWT_SECRET
 nano deploy/.env
 ```
 
-Fill in `DOMAIN` (step 3), the two database passwords, `JWT_SECRET`, `ASSEMBLYAI_API_KEY`, `OPENROUTER_API_KEY` and/or
-`GROQ_API_KEY`, the invite codes (`INVITE_CODES_A`, `INVITE_CODES_B`, for example `pilot-a` and
+Fill in `DOMAIN` (step 3), the two database passwords, `JWT_SECRET`, `ASSEMBLYAI_API_KEY`, the AI grader
+(`CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_MODELS`, and/or `GROQ_API_KEY` and `GROQ_MODELS`), the invite codes (`INVITE_CODES_A`, `INVITE_CODES_B`, for example `pilot-a` and
 `pilot-b`) and `SUPPORT_CONTACT`. Save with Ctrl+O, Enter, Ctrl+X. The file never leaves the server.
 
 ## 6. Start it

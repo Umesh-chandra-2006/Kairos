@@ -63,6 +63,14 @@ const envSchema = z
     GROQ_MODELS: z.string().default(""),
     GROQ_DAILY_LIMIT_PER_MODEL: z.coerce.number().int().min(0).default(100),
     GROQ_TIMEOUT_MS: z.coerce.number().default(30_000),
+    CLOUDFLARE_ACCOUNT_ID: z.string().default(""),
+    /** A token that may only use Workers AI. */
+    CLOUDFLARE_API_TOKEN: z.string().default(""),
+    /** Workers AI models, comma-separated, tried first. Empty: Cloudflare grades nothing. Only models that passed the grading test. */
+    CLOUDFLARE_MODELS: z.string().default(""),
+    /** Requests a day across all Workers AI models. 0: only Cloudflare's own limit of 10,000 free neurons a day. */
+    CLOUDFLARE_DAILY_LIMIT: z.coerce.number().int().min(0).default(0),
+    CLOUDFLARE_TIMEOUT_MS: z.coerce.number().default(45_000),
     /** How often held grades (all providers were at their limit) are retried. */
     HELD_GRADE_RETRY_MINUTES: z.coerce.number().int().positive().default(10),
     /** Where to send "grades are waiting" messages, e.g. https://ntfy.sh/<a long random name>. Empty: no messages. */
@@ -118,11 +126,20 @@ const envSchema = z
       ctx.addIssue({ code: "custom", path: ["ASSEMBLYAI_API_KEY"], message: "ASSEMBLYAI_API_KEY is required when ASR_PROVIDER=assemblyai" });
     }
     if (data.NODE_ENV !== "production") return;
-    if (!data.OPENROUTER_API_KEY && !(data.GROQ_API_KEY && splitList(data.GROQ_MODELS).length > 0)) {
+    if (data.OPENROUTER_API_KEY) {
       ctx.addIssue({
         code: "custom",
         path: ["OPENROUTER_API_KEY"],
-        message: "OPENROUTER_API_KEY, or GROQ_API_KEY with GROQ_MODELS, is required in production (LLM grader)",
+        message: "OpenRouter is not allowed in production: its free Nemotron logs answers and must not get personal data, and the pilot uses no paid models",
+      });
+    }
+    const cloudflare = data.CLOUDFLARE_ACCOUNT_ID && data.CLOUDFLARE_API_TOKEN && splitList(data.CLOUDFLARE_MODELS).length > 0;
+    const groq = data.GROQ_API_KEY && splitList(data.GROQ_MODELS).length > 0;
+    if (!cloudflare && !groq) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["CLOUDFLARE_MODELS"],
+        message: "An AI grader is required in production: CLOUDFLARE_ACCOUNT_ID, CLOUDFLARE_API_TOKEN and CLOUDFLARE_MODELS, or GROQ_API_KEY and GROQ_MODELS",
       });
     }
     if (WEAK_SECRET.test(data.JWT_SECRET)) {

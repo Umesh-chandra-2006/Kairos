@@ -29,9 +29,9 @@ Hyderabad courts; answers are read only to check the grader, and only for users 
 
 People delete one recording themselves: History, open the answer, Delete this recording.
 
-**The free Nemotron must not grade real users.** NVIDIA's page for it says not to send personal data, and that what it gets is
-logged and used to improve NVIDIA's products. Set `OPENROUTER_MODEL=nvidia/nemotron-3-ultra-550b-a55b` (paid; the code only uses
-companies that keep nothing) once it passes `grader-check.ts`, then correct the AI part of the privacy text to match.
+**The pilot uses only free models, and never the free Nemotron**, which logs what it gets. The server refuses to start
+in production with an OpenRouter key. The grader is a Cloudflare or Groq model that passed `grader-check.ts`; for Groq, turn on
+Zero Data Retention first. Correct the AI part of the privacy text when the model is chosen.
 
 Set `ALERT_URL` in `deploy/.env`, so your phone gets a message when grades wait more than 90 minutes.
 
@@ -134,8 +134,7 @@ the first unit, and rerun once.
 - One recording is transcribed at a time. If more than 6 are waiting, people get "Kairos is busy,
   your recording is saved, send it again in a few minutes" and the app keeps it for them. The
   default reminder is 19:00, so that hour is the busiest.
-- The free OpenRouter plan covers 50 grades a day, too few for 100 people. An account that has bought 10 credits gets
-  1,000 a day (then set `OPENROUTER_DAILY_LIMIT=1000`). Past the limit, reps are held and graded
-  later; they still count for the streak.
+- Cloudflare gives 10,000 free neurons a day. When they are used up, reps are held and graded after 5:30 am in India; they
+  still count for the streak.
 - Raw audio is deleted after 30 days; transcripts and grades stay until the recording or the account is deleted.
 - Kairos is for people aged 18 and over (privacy notice).
