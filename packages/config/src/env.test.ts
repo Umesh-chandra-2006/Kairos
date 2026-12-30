@@ -98,5 +98,7 @@ describe("registrationMode", () => {
     expect(registrationMode(loadEnv({ ...base, INVITE_CODES_A: "", INVITE_CODES_B: "" }))).toBe("open");
     expect(registrationMode(loadEnv({ ...base, INVITE_CODES_A: "", INVITE_CODES_B: "CSE25" }))).toBe("invite");
     expect(registrationMode(loadEnv({ ...base, INVITE_CODES_A: "X", REGISTRATION_MODE: "open" }))).toBe("open");
+    // How docker compose passes a setting that is left empty.
+    expect(registrationMode(loadEnv({ ...base, INVITE_CODES_A: "X", REGISTRATION_MODE: "" }))).toBe("invite");
   });
 });

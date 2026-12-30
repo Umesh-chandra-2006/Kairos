@@ -111,7 +111,7 @@ const envSchema = z
     INVITE_CODES_A: z.string().default(""),
     INVITE_CODES_B: z.string().default(""),
     /** invite: sign-up needs a valid invite code. Default: invite when any code is set, else open. */
-    REGISTRATION_MODE: z.enum(["invite", "open"]).optional(),
+    REGISTRATION_MODE: z.preprocess((v) => v || undefined, z.enum(["invite", "open"]).optional()), // docker compose passes an unset one as ""
     /** Uploads a user may make per local day (graded, held and retried together). */
     MAX_TAKES_PER_DAY: z.coerce.number().int().positive().default(15),
     /** Shown for "forgot password" and on the privacy page, e.g. an email address or a WhatsApp number. */

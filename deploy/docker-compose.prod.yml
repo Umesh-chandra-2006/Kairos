@@ -52,7 +52,7 @@ services:
       # Sign-up and the pilot.
       INVITE_CODES_A: ${INVITE_CODES_A:-}
       INVITE_CODES_B: ${INVITE_CODES_B:-}
-      REGISTRATION_MODE: ${REGISTRATION_MODE:-}
+      REGISTRATION_MODE: ${REGISTRATION_MODE:-invite}
       MAX_TAKES_PER_DAY: ${MAX_TAKES_PER_DAY:-15}
       SUPPORT_CONTACT: ${SUPPORT_CONTACT:-thirumaniumeshchandra2006@gmail.com}
       LOG_LEVEL: ${LOG_LEVEL:-info}

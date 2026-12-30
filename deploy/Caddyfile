@@ -1,6 +1,18 @@
 # Caddy gets and renews the HTTPS certificate for DOMAIN by itself.
 # HTTPS is required: browsers only allow the microphone on secure pages, and
 # Android blocks plain-HTTP requests from the app.
+{
+	# Error lines without the request: it holds the visitor's internet address, which Kairos does not keep.
+	log {
+		format filter {
+			wrap json
+			fields {
+				request delete
+			}
+		}
+	}
+}
+
 {$DOMAIN} {
 	encode gzip
 	request_body {
