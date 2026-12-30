@@ -1,6 +1,7 @@
 import OpenAI from "openai";
 import { describe, expect, it } from "vitest";
 import { GraderChain, MemoryQuotaStore, NOT_SERVED_MS, type ChainTarget } from "./chain";
+import { openRouterExtras } from "./openrouter";
 import { rateLimitOf } from "./openaiCompatible";
 import { LLMUnavailableError, type ChatJSONProvider, type ChatJSONRequest } from "./types";
 
@@ -151,5 +152,12 @@ describe("rateLimitOf", () => {
     expect(rateLimitOf(rateLimited("slow down"))).toEqual({ scope: "minute", retryAfterMs: null });
     expect(rateLimitOf(new Error("boom"))).toBeNull();
     expect(rateLimitOf(OpenAI.APIError.generate(500, { error: { message: "x" } }, "x", new Headers()))).toBeNull();
+  });
+});
+
+describe("OpenRouter data rules", () => {
+  it("sends paid models only to companies that keep nothing; free ones cannot ask for that", () => {
+    expect(openRouterExtras("nvidia/nemotron-3-ultra-550b-a55b")).toEqual({ provider: { zdr: true, data_collection: "deny" } });
+    expect(openRouterExtras("nvidia/nemotron-3-ultra-550b-a55b:free")).toEqual({});
   });
 });

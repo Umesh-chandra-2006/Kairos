@@ -3,8 +3,8 @@ D:\Kairos is the only Kairos codebase (user decision, 2026-12-25). Work is on br
 - [ ] Docker: image builds and passes /health on kairos_test with stub speech and grading (2026-12-27); still untried: the full deploy setup (compose, MySQL container, Caddy), sign-up, a recording, the real speech worker
 - [ ] Terms and privacy: hosting, contact email and date still open; no invites before they are filled in (LAUNCH.md)
 - [ ] Typecheck and tests pass 2026-12-27, not yet seen running: approved wording, NVIDIA credit in both settings screens, "days per week" metric and its tests, AssemblyAI as the server default, backup clean-up first
-- [ ] OpenRouter allows 50 grades a day on the free plan, too few for 100 people: the user decides on credits before the invites
-- [ ] Tips can still suggest invented numbers ("minutes, not days"), and answer 2 (biodata) gets a different structure band between runs: fix both, then the 8 answers again
+- [ ] Paid Nemotron as the grader instead of the free one (NVIDIA: no personal data on the free one): the user buys OpenRouter credits and says yes; then 24 test grades (9 answers), then the privacy text
+- [ ] Tip and order wording (grader@8) written, not tried on a model yet: part of the 24 test grades
 - [ ] Before the first invite: grade 3 or 4 real recordings, one with speech-to-text mistakes (user, 2026-12-30)
 - [ ] Final test by the user personally, just before deployment (user, 2026-12-30): nothing is deployed before it
 - [ ] Test a restore on the server before the first invite (deploy/README.md)
@@ -69,6 +69,7 @@ Stack (keep v0.2 choices): pnpm 10 workspaces, Node 22, TypeScript, Express 4, z
 - [ ] Cohort recruitment: user-run (college, batch groups, working freshers)
 
 ## Done
+- [x] Message to the operator when grades wait over 90 minutes (ALERT_URL): built and tested; needs an address on the server (2026-12-30)
 - [x] New rubrics on the pilot's first AI model: 16 of 16 grades as expected (2026-12-30)
 - [x] Review of the 25 prompts and 4 rubrics, applied (2026-12-30)
 - [x] Delete-one-recording button, seen working on the phone and in the web app (2026-12-30)

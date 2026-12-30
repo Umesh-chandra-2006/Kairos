@@ -29,6 +29,12 @@ Hyderabad courts; answers are read only to check the grader, and only for users 
 
 People delete one recording themselves: History, open the answer, Delete this recording.
 
+**The free Nemotron must not grade real users.** NVIDIA's page for it says not to send personal data, and that what it gets is
+logged and used to improve NVIDIA's products. Set `OPENROUTER_MODEL=nvidia/nemotron-3-ultra-550b-a55b` (paid; the code only uses
+companies that keep nothing) once it passes `grader-check.ts`, then correct the AI part of the privacy text to match.
+
+Set `ALERT_URL` in `deploy/.env`, so your phone gets a message when grades wait more than 90 minutes.
+
 Both texts were written by Claude from what the code does. They are not legal advice: have someone who knows
 India's data protection law read them.
 

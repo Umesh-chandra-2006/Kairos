@@ -8,6 +8,7 @@ import { closeDb, getDb, getPool } from "@kairos/db/client";
 import { runMigrations } from "@kairos/db";
 import { deletedAccounts, events, lessons, llmUsage, progress, refreshTokens, takes, users } from "@kairos/db/schema";
 import { seedCourse1 } from "@kairos/db";
+import { GradeAlert } from "../services/gradeAlert";
 import { createApp } from "../app";
 import { addDaysStr, localDateStr } from "../lib/dates";
 import { setASRProvider, type TranscribeOptions } from "../services/asr";
@@ -658,6 +659,36 @@ describe.skipIf(!ready)("API with database", () => {
     const [lesson] = await db.select().from(lessons).where(eq(lessons.id, lessonIds[0]!));
     expect(lesson!.promptTemplate).not.toBe("An old prompt");
     expect((await seedCourse1(db)).updated).toBe(0);
+  });
+
+  it("tells the operator once when a grade waits too long, again after 6 hours, and when it is over", async () => {
+    const { token } = await register();
+    await onboard(token);
+    setLLMProvider(busyGrader);
+    const take = (await postTake(token, lessonIds[0]!)).body.take;
+    expect(take.status).toBe("pending");
+    const sent: string[] = [];
+    let down = true;
+    const alert = new GradeAlert(getDb(), async (text) => {
+      if (down) throw new Error("no connection");
+      sent.push(text);
+    }, 90);
+    const at = (minutes: number) => new Date(Date.now() + minutes * 60_000);
+    await alert.check(at(60));
+    expect(sent).toHaveLength(0);
+    await expect(alert.check(at(95))).rejects.toThrow("no connection");
+    down = false;
+    await alert.check(at(100)); // the message that failed is not lost
+    await alert.check(at(110));
+    expect(sent).toHaveLength(1);
+    expect(sent[0]).toMatch(/^Kairos: 1 grade has waited over 90 minutes, the oldest for (99|100) minutes/);
+    expect(sent[0]).not.toMatch(/asha/i);
+    await alert.check(at(100 + 6 * 60));
+    expect(sent).toHaveLength(2);
+    await getDb().update(takes).set({ status: "graded" }).where(eq(takes.id, take.id));
+    await alert.check(at(500));
+    await alert.check(at(510));
+    expect(sent.slice(2)).toEqual(["Kairos: no grades are waiting too long any more."]);
   });
 
   it("lists past reps newest first, in pages, and only the user's own", async () => {

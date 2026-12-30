@@ -34,6 +34,8 @@ services:
       GROQ_MODELS: ${GROQ_MODELS:-}
       GROQ_DAILY_LIMIT_PER_MODEL: ${GROQ_DAILY_LIMIT_PER_MODEL:-100}
       HELD_GRADE_RETRY_MINUTES: ${HELD_GRADE_RETRY_MINUTES:-10}
+      ALERT_URL: ${ALERT_URL:-}
+      ALERT_HELD_MINUTES: ${ALERT_HELD_MINUTES:-90}
       AI_PROVIDER: auto
       # Speech-to-text. assemblyai: AssemblyAI's European servers write the words; the model on this
       # server counts ums and pauses and is the backup. The API will not start without the key.

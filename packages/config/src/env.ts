@@ -65,6 +65,10 @@ const envSchema = z
     GROQ_TIMEOUT_MS: z.coerce.number().default(30_000),
     /** How often held grades (all providers were at their limit) are retried. */
     HELD_GRADE_RETRY_MINUTES: z.coerce.number().int().positive().default(10),
+    /** Where to send "grades are waiting" messages, e.g. https://ntfy.sh/<a long random name>. Empty: no messages. */
+    ALERT_URL: z.union([z.literal(""), z.string().url()]).default(""),
+    /** Send one when a grade has waited this long. */
+    ALERT_HELD_MINUTES: z.coerce.number().int().positive().default(90),
     AI_PROVIDER: z.enum(["auto", "openrouter", "mock"]).default("auto"),
 
     // --- Speech-to-text ---

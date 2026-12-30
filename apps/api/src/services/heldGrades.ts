@@ -5,6 +5,7 @@ import { logger } from "../lib/logger";
 import { logEvent } from "./events.service";
 import { gradeContentAndStructure, GraderUnavailableError, mergeBands } from "./grader";
 import { getLLMProvider } from "./llm";
+import type { GradeAlert } from "./gradeAlert";
 import { MAX_HELD_ATTEMPTS } from "./heldLimits";
 
 /** Held takes graded per run, oldest first, so a backlog drains without using a whole day's quota at once. */
@@ -113,7 +114,7 @@ let timer: NodeJS.Timeout | null = null;
 let running = false;
 
 /** Retries held grades every `intervalMinutes`, and once shortly after start. */
-export function startHeldGradeJob(db: DB, intervalMinutes: number): void {
+export function startHeldGradeJob(db: DB, intervalMinutes: number, alert: GradeAlert | null = null): void {
   if (timer) return;
   const run = async () => {
     if (running) return;
@@ -123,6 +124,11 @@ export function startHeldGradeJob(db: DB, intervalMinutes: number): void {
       if (graded > 0 || remaining > 0) logger.info({ graded, remaining }, "Held grades run");
     } catch (err) {
       logger.error({ err }, "Held grades run failed");
+    }
+    try {
+      await alert?.check();
+    } catch (err) {
+      logger.error({ err }, "The alert about waiting grades could not be sent");
     } finally {
       running = false;
     }

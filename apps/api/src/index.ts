@@ -4,6 +4,7 @@ import { createApp } from "./app";
 import { logger } from "./lib/logger";
 import { warmUpASR } from "./services/asr";
 import { startAudioRetentionJob } from "./services/audioRetention";
+import { GradeAlert, postAlert } from "./services/gradeAlert";
 import { startHeldGradeJob } from "./services/heldGrades";
 
 async function main() {
@@ -19,7 +20,9 @@ async function main() {
   createApp().listen(env.PORT, () => {
     logger.info({ port: env.PORT, env: env.NODE_ENV }, "Kairos API listening");
     startAudioRetentionJob(db);
-    startHeldGradeJob(db, env.HELD_GRADE_RETRY_MINUTES);
+    const alert = env.ALERT_URL ? new GradeAlert(db, postAlert(env.ALERT_URL), env.ALERT_HELD_MINUTES) : null;
+    if (!alert) logger.warn({}, "ALERT_URL is empty: nobody is told when grades wait too long");
+    startHeldGradeJob(db, env.HELD_GRADE_RETRY_MINUTES, alert);
     warmUpASR().catch((err) => logger.error({ err }, "Speech-to-text could not start; recordings will fail until it does"));
   });
 }
