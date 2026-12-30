@@ -137,6 +137,7 @@ export function PrivacyScreen({ onBack }: { onBack?: () => void }) {
             server, and now and then a copy is on the computer of the person who runs Kairos. Each is deleted after about 16 days, so
             something you deleted can remain in them until then.
           </li>
+          <li>If Kairos closes, we delete all recordings, answers, accounts and backups within 30 days.</li>
         </ul>
       </section>
 
