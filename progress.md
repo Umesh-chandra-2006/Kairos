@@ -421,3 +421,9 @@ Checks: typecheck clean; db 4 and server 179 tests pass, database tests included
 Decisions: The review's three checks: the grader already gets the prompt text; nothing parses or shows the rubric; the columns are TEXT. Its extra line on accent, grammar and speech-to-text errors was not added: the grader prompt already says it. Kept as the review suggests: hints in the unit checks, repeated questions, process vs thread instead of an OOP question.
 Broken/blocked: The new rubrics have not met a real model. kairos_v3 gets the new text at the next server start; older dev answers then show under the new wording, and their bands do not compare with new ones. Prompt 4.2 (strength) does not ask for the result that its rubric wants for Strong. Unit 3 is hard for people outside CS and IT: who is invited is the user's choice.
 Next: On the user's OK, try the new rubrics on a real model with a few written answers; correct the Oracle size in deploy/README.md; then the user's Oracle server and the hosting/contact/date blanks.
+
+## 2026-12-30 11:18
+Done: Correction to the entry above: 14 prompts changed (1.3, 1.4, 1.5, 2.1, 2.3 to 2.6, 3.3, 3.5, 3.6, 4.1, 4.3, 4.5), not 12.
+Decisions: none new.
+Broken/blocked: none new.
+Next: As in the entry above.
