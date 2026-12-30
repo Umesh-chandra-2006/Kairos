@@ -43,7 +43,7 @@ India's data protection law read them.
 Expo builds the APK in its cloud for free; you get a download link to share. You need a free
 Expo account (https://expo.dev/signup).
 
-1. In `apps/mobile/eas.json`, replace `https://SET-THE-SERVER-ADDRESS.sslip.io` with your server's
+1. In `apps/mobile/eas.json`, replace `https://SET-THE-SERVER-ADDRESS.sslip.io` with the web
    address from `deploy/README.md` step 3. The app talks only to that address.
 2. In PowerShell:
 

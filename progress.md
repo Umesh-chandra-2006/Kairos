@@ -479,3 +479,10 @@ Checks: Server 194, config 12, shared 41, db 4 tests pass, typecheck clean, web 
 Decisions: Contact is a constant in packages/shared, so the pop-up works without the server. When a recording may be opened is a promise by the person who runs Kairos, not something the code enforces.
 Broken/blocked: Server city and country, and the terms date, are still "To decide".
 Next: User approves the final text, then phone build v6.
+
+## 2026-12-30 12:44
+Done: User approved the pop-up and full privacy text; added what happens if Kairos closes. Option A chosen: Oracle server and final web address first, then one user build of the app; no phone build before that. deploy/README.md corrected: 2 cores and 12 GB free, idle rule, own web address, Cloudflare grader; STT_THREADS default 2 on the server. backup.sh: --set-gtid-purged=OFF.
+Checks: Oracle limits read on Oracle's own Always Free page. Web app started on this PC with pnpm dev:api: health ok, page served, speech worker ready after 28 s, 0.86 GB free with it loaded. kairos_v3 now has migrations 0005 and 0006; copy from before: D:\Kairos-tools\db-copies.
+Decisions: The app's address must be a name the user controls, because it is fixed in the app.
+Broken/blocked: codeslayer.me does not exist in DNS (NXDOMAIN); the user picks a name. No Oracle server yet. The guide bundles master, which is far behind one-kairos: merging needs the user's yes. The backup flag was tried with MySQL 9.7 here, not in the 8.4 container.
+Next: User records 3 or 4 answers in the browser (one of 90 s) and creates the server; then save the recordings to D:\Kairos-stt-samples, deploy on their yes, run the Cohere test.

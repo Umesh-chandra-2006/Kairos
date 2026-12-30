@@ -8,7 +8,7 @@ D:\Kairos is the only Kairos codebase (user decision, 2026-12-25). Work is on br
 - [ ] Before the first invite: grade 3 or 4 real recordings, one with speech-to-text mistakes (user, 2026-12-30)
 - [ ] Final test by the user personally, just before deployment (user, 2026-12-30): nothing is deployed before it
 - [ ] Test a restore on the server before the first invite (deploy/README.md)
-- [ ] Deploy guide: Oracle's free ARM server is now 2 cores and 12 GB, not 4 and 24
+- [ ] Cohere test on the Oracle server (user, 2026-12-30): one 90 s answer within 30 s, last of 5 within 2.5 min, at least 2 GB free; on a miss show numbers and options, change nothing. On a pass: build the user version of the app with the final address
 - [ ] Word-for-word speech-to-text: built and tried on real models; all tests pass, database tests included; waits on the user's live rep with ums (planned 2026-12-26) and their ears for the um count
 - [ ] Ten-transcript test (ums in and out, do bands move): needs the user's OK, uses 20 of the 50 daily OpenRouter requests
 - [ ] Delivery filler limits (2 and 6 a minute) were set for Whisper, which drops ums; re-tune on real reps
@@ -69,6 +69,7 @@ Stack (keep v0.2 choices): pnpm 10 workspaces, Node 22, TypeScript, Express 4, z
 - [ ] Cohort recruitment: user-run (college, batch groups, working freshers)
 
 ## Done
+- [x] Deploy guide: Oracle limits (2 cores, 12 GB), idle rule, own web address, Cloudflare grader (2026-12-30)
 - [x] Gemma is the main grader; grades arrive in the background, one request per rep; tokens, neurons and time saved per grade (2026-12-30)
 - [x] Recordings wait when speech-to-text fails, deletions at AssemblyAI confirmed and retried, alerts split into expected and failing (2026-12-30)
 - [x] Cloudflare Workers AI as a grading provider (off until a model passes); OpenRouter refused in production (2026-12-30)
