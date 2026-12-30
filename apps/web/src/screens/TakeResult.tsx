@@ -1,4 +1,6 @@
-import { deliveryFacts, missingBand, RECORDING_WAITS_TEXT, TRANSCRIPT_NOTE, UNGRADED_TEXT, type TakeView } from "@kairos/shared";
+import { deliveryFacts, GRADE_LATER_TEXT, GRADE_SOON_TEXT, missingBand, RECORDING_WAITS_TEXT, TRANSCRIPT_NOTE, UNGRADED_TEXT, type SurveyAnswer, type TakeView } from "@kairos/shared";
+import { useState } from "react";
+import { api } from "../api";
 import { BandChip } from "./Home";
 
 /** The three bands, the delivery facts, the one action item and the user's own words. Used after a rep and when opening a past one. */
@@ -14,12 +16,7 @@ export function TakeResult({ take, footer }: { take: TakeView; footer?: React.Re
           <BandChip label="Delivery" band={take.deliveryBand} missing={take.transcribed ? "not measured" : missingBand(take.status)} />
         </div>
         {pending && !take.transcribed && <p className="hint">{RECORDING_WAITS_TEXT}</p>}
-        {pending && take.transcribed && (
-          <p className="hint">
-            The AI graders are busy, so feedback on what you said (content and structure) is on its way. It usually comes within a few
-            hours; you will see it on the home screen. Your streak and XP are already counted.
-          </p>
-        )}
+        {pending && take.transcribed && <p className="hint">{take.gradeSoon ? GRADE_SOON_TEXT : GRADE_LATER_TEXT}</p>}
         {take.status === "ungraded" && take.transcribed && <p className="hint">{UNGRADED_TEXT}</p>}
         {take.transcribed && <p className="hint">{deliveryFacts(take).join(" · ")}</p>}
         <div className="action">
@@ -36,5 +33,29 @@ export function TakeResult({ take, footer }: { take: TakeView; footer?: React.Re
         </section>
       )}
     </>
+  );
+}
+
+/** The one question behind the grade-trust number. Asked where the finished grade is read. */
+export function FairnessQuestion({ takeId }: { takeId: number }) {
+  const [done, setDone] = useState(false);
+  const answer = (value: SurveyAnswer) => {
+    setDone(true);
+    void api.answerSurvey(takeId, value).catch(() => undefined);
+  };
+  if (done) return <p className="hint center">Thanks, that helps us fix the grader.</p>;
+  return (
+    <section className="card stack">
+      <p>
+        <strong>One question:</strong> the grade felt fair.
+      </p>
+      <div className="choice-row">
+        {(["agree", "neutral", "disagree"] as const).map((value) => (
+          <button key={value} className="btn" onClick={() => answer(value)}>
+            {value === "agree" ? "Agree" : value === "neutral" ? "Not sure" : "Disagree"}
+          </button>
+        ))}
+      </div>
+    </section>
   );
 }

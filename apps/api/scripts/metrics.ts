@@ -30,7 +30,7 @@ async function main(): Promise<void> {
 
     // A rep is a graded take or a held one (content grade still on its way): the user did speak.
     const takeRows = await db
-      .select({ userId: takes.userId, date: takes.date, status: takes.status, gradeMs: takes.gradeMs, llmCostUsd: takes.llmCostUsd })
+      .select({ userId: takes.userId, date: takes.date, status: takes.status, gradeMs: takes.gradeMs, createdAt: takes.createdAt, gradedAt: takes.gradedAt, llmCostUsd: takes.llmCostUsd })
       .from(takes)
       .where(inArray(takes.status, ["graded", "pending"]));
     const eventRows = await db.select({ userId: events.userId, type: events.type, meta: events.meta }).from(events);
@@ -45,7 +45,7 @@ async function main(): Promise<void> {
         .map((t) => ({
           userId: t.userId,
           date: t.date,
-          gradeMs: t.status === "graded" ? t.gradeMs : null,
+          gradeMs: t.status === "graded" && t.gradeMs !== null && t.gradedAt ? t.gradeMs + Math.max(0, t.gradedAt.getTime() - t.createdAt.getTime()) : null,
           llmCostUsd: t.llmCostUsd,
         })),
       ...deleted.flatMap((d) => d.repDates.map((date) => ({ userId: `d${d.id}`, date, gradeMs: null, llmCostUsd: null }))),

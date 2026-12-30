@@ -17,7 +17,7 @@ import { setASRProvider, type TranscribeOptions } from "../services/asr";
 import { MockASRProvider, wordsFromText } from "../services/asr/mock";
 import { LocalDiskAudioStorage, setAudioStorage } from "../services/audioStorage";
 import { deleteExpiredAudio } from "../services/audioRetention";
-import { gradeHeldTakes } from "../services/heldGrades";
+import { backgroundGradingDone, CLAIM_MS, gradeHeldTakes, gradeTake } from "../services/heldGrades";
 import { setLLMProvider } from "../services/llm";
 import { MockLLMProvider } from "../services/llm/mock";
 import { LLMUnavailableError, type ChatJSONProvider } from "../services/llm/types";
@@ -76,7 +76,7 @@ describe.skipIf(!ready)("API with database", () => {
     expect(res.status).toBe(200);
     return res.body.user;
   }
-  function postTake(token: string, lessonId: number, body: Buffer = goodAudio(), clientKey?: string) {
+  function postRaw(token: string, lessonId: number, body: Buffer = goodAudio(), clientKey?: string) {
     const req = request(app)
       .post(`/api/takes?lessonId=${lessonId}`)
       .set("Authorization", `Bearer ${token}`)
@@ -84,6 +84,20 @@ describe.skipIf(!ready)("API with database", () => {
     if (clientKey) req.set("Idempotency-Key", clientKey);
     return req.send(body);
   }
+  /** Sends a recording and waits for the background grade, as someone who stays on the result screen does. */
+  async function postTake(token: string, lessonId: number, body: Buffer = goodAudio(), clientKey?: string) {
+    const res = await postRaw(token, lessonId, body, clientKey);
+    await backgroundGradingDone();
+    if (res.body.take?.status !== "pending") return res;
+    const seen = await request(app).get(`/api/takes/${res.body.take.id}`).set("Authorization", `Bearer ${token}`);
+    if (seen.body.take.status === "graded") res.body = { ...res.body, status: "graded", ...seen.body };
+    return res;
+  }
+  const submitAndGrade: typeof takeService.submit = async (...args) => {
+    const result = await takeService.submit(...args);
+    await backgroundGradingDone();
+    return result;
+  };
   /** An AI grader that is out of capacity, as when every free model is at its limit. */
   const busyGrader: ChatJSONProvider = {
     name: "busy",
@@ -106,6 +120,7 @@ describe.skipIf(!ready)("API with database", () => {
   });
 
   beforeEach(async () => {
+    await backgroundGradingDone();
     const db = getDb();
     // Deleting users cascades to takes, events, progress and refresh tokens.
     await db.delete(users);
@@ -291,7 +306,7 @@ describe.skipIf(!ready)("API with database", () => {
 
     const day1 = new Date("2026-10-05T06:00:00Z");
     const submit = (lessonId: number, now: Date) =>
-      takeService.submit(db, { userId: id, lessonId, audio: goodAudio(), mimeType: "audio/webm" }, now);
+      submitAndGrade(db, { userId: id, lessonId, audio: goodAudio(), mimeType: "audio/webm" }, now);
 
     await submit(lessonIds[0]!, day1);
     await expect(submit(lessonIds[1]!, day1)).rejects.toMatchObject({ status: 403 });
@@ -301,7 +316,7 @@ describe.skipIf(!ready)("API with database", () => {
     const view = await pathService.getPath(db, id, day2);
     expect(view.today).toMatchObject({ lessonId: lessonIds[1], repDone: false });
     const second = await submit(lessonIds[1]!, day2);
-    expect(second.status).toBe("graded");
+    expect(second.status).not.toBe("retry");
     if (second.status === "graded") {
       expect(second.progress).toMatchObject({ xp: 30, streak: 2, longestStreak: 2 });
     }
@@ -313,8 +328,8 @@ describe.skipIf(!ready)("API with database", () => {
     const db = getDb();
     const at = (day: string) => new Date(`${day}T06:00:00Z`);
     const submit = async (lessonId: number, day: string) => {
-      const r = await takeService.submit(db, { userId: id, lessonId, audio: goodAudio(), mimeType: "audio/webm" }, at(day));
-      if (r.status !== "graded") throw new Error("expected graded");
+      const r = await submitAndGrade(db, { userId: id, lessonId, audio: goodAudio(), mimeType: "audio/webm" }, at(day));
+      if (r.status === "retry") throw new Error("expected a counted rep");
       return r.progress;
     };
     expect(await submit(lessonIds[0]!, "2026-10-05")).toMatchObject({ streak: 1 });
@@ -442,6 +457,95 @@ describe.skipIf(!ready)("API with database", () => {
     expect(res.status).toBe(400);
   });
 
+  /** A grader that answers only when told to, and counts how many requests run at the same time. */
+  function slowGrader(neurons?: number) {
+    const state = { calls: 0, running: 0, most: 0, finish: () => {}, provider: null as unknown as ChatJSONProvider };
+    const gate = new Promise<void>((resolve) => (state.finish = resolve));
+    state.provider = {
+      name: "cloudflare",
+      modelVersion: "slow",
+      async completeJSON() {
+        state.calls++;
+        state.most = Math.max(state.most, ++state.running);
+        await gate;
+        state.running--;
+        return {
+          json: { contentBand: "strong", structureBand: "solid", actionItem: "Say which year you are in when you open." },
+          usage: { promptTokens: 1129, completionTokens: 2482, costUsd: null, neurons },
+          model: "cloudflare:slow",
+        };
+      },
+    };
+    return state;
+  }
+
+  it("shows delivery at once and has the grade ready when the user comes back, with what it used", async () => {
+    const { token } = await register();
+    await onboard(token);
+    const auth = { Authorization: `Bearer ${token}` };
+    const grader = slowGrader(78);
+    setLLMProvider(grader.provider);
+    const res = await postRaw(token, lessonIds[0]!); // answered while the grader is still thinking
+    expect(res.status).toBe(201);
+    expect(res.body).toMatchObject({ status: "held", xpAwarded: 10, progress: { streak: 1 }, take: { status: "pending", gradeSoon: true, contentBand: null } });
+    expect(["needs_work", "solid", "strong"]).toContain(res.body.take.deliveryBand);
+    const id = res.body.take.id;
+    expect((await request(app).get("/api/path").set(auth)).body.heldTakes[0]).toMatchObject({ status: "pending", soon: true });
+    grader.finish();
+    await backgroundGradingDone();
+    expect((await request(app).get("/api/path").set(auth)).body.heldTakes[0]).toMatchObject({ takeId: id, status: "graded", soon: false });
+    expect((await request(app).get(`/api/takes/${id}`).set(auth)).body.take).toMatchObject({ status: "graded", contentBand: "strong", structureBand: "solid", gradeSoon: false });
+    const [row] = await getDb().select().from(takes).where(eq(takes.id, id));
+    expect(row).toMatchObject({ llmModel: "cloudflare:slow", llmPromptTokens: 1129, llmCompletionTokens: 2482, llmNeurons: 78, gradingStartedAt: null });
+    expect(row!.llmMs).toBeGreaterThanOrEqual(0);
+  });
+
+  it("never runs two grading requests for one rep", async () => {
+    const { token } = await register();
+    await onboard(token);
+    const db = getDb();
+    const grader = slowGrader();
+    setLLMProvider(grader.provider);
+    const id = (await postRaw(token, lessonIds[0]!, goodAudio(), "recording-0002")).body.take.id;
+    await vi.waitFor(() => expect(grader.calls).toBe(1));
+    // Sent again, the job runs, and two more ask directly: all while the first request is out.
+    await postRaw(token, lessonIds[0]!, goodAudio(), "recording-0002");
+    expect(await gradeHeldTakes(db)).toEqual({ graded: 0, remaining: 1 });
+    expect(await Promise.all([gradeTake(db, id), gradeTake(db, id)])).toEqual(["skipped", "skipped"]);
+    expect(grader.calls).toBe(1);
+    grader.finish();
+    await backgroundGradingDone();
+    expect(await gradeTake(db, id)).toBe("skipped");
+    expect(grader).toMatchObject({ calls: 1, most: 1 });
+  });
+
+  it("grades a rep whose server stopped half-way, but only once that request must be over", async () => {
+    const { token } = await register();
+    await onboard(token);
+    const db = getDb();
+    setLLMProvider(busyGrader);
+    const id = (await postTake(token, lessonIds[0]!)).body.take.id;
+    await db.update(takes).set({ gradingStartedAt: new Date() }).where(eq(takes.id, id)); // what a crash leaves
+    setLLMProvider(null);
+    const at = (ms: number) => () => new Date(Date.now() + ms);
+    expect((await gradeHeldTakes(db, at(CLAIM_MS - 10_000))).graded).toBe(0);
+    expect((await gradeHeldTakes(db, at(CLAIM_MS + 2_000))).graded).toBe(1);
+  });
+
+  it("throws the grade away when the user deleted the recording while it was being graded", async () => {
+    const { token } = await register();
+    await onboard(token);
+    const grader = slowGrader();
+    setLLMProvider(grader.provider);
+    const id = (await postRaw(token, lessonIds[0]!)).body.take.id;
+    await vi.waitFor(() => expect(grader.calls).toBe(1));
+    await request(app).delete(`/api/takes/${id}`).set("Authorization", `Bearer ${token}`).expect(204);
+    grader.finish();
+    await backgroundGradingDone();
+    const [row] = await getDb().select().from(takes).where(eq(takes.id, id));
+    expect(row).toMatchObject({ transcript: "", contentBand: null, llmModel: null, llmNeurons: null });
+  });
+
   it("holds the grade when no AI grader is free: the rep counts now, content follows later", async () => {
     const { token, id } = await register();
     await onboard(token);
@@ -461,7 +565,7 @@ describe.skipIf(!ready)("API with database", () => {
     expect(pathRes.body.units[0].lessons[0].status).toBe("done");
     expect(pathRes.body.units[0].gradedTakes).toBe(0);
     expect(pathRes.body.heldTakes).toEqual([
-      { takeId: res.body.take.id, lessonId: lessonIds[0], date: res.body.take.date, status: "pending" },
+      { takeId: res.body.take.id, lessonId: lessonIds[0], date: res.body.take.date, status: "pending", soon: true },
     ]);
     // A held take cannot be rated yet.
     await request(app).post("/api/survey").set("Authorization", `Bearer ${token}`).send({ takeId: res.body.take.id, answer: "agree" }).expect(400);
@@ -521,7 +625,7 @@ describe.skipIf(!ready)("API with database", () => {
     const db = getDb();
     const DAY = 86_400;
     const submit = (lesson: number, at: string, ageSeconds?: number) =>
-      takeService.submit(db, { userId: id, lessonId: lessonIds[lesson]!, audio: goodAudio(), mimeType: "audio/webm", ageSeconds }, new Date(at));
+      submitAndGrade(db, { userId: id, lessonId: lessonIds[lesson]!, audio: goodAudio(), mimeType: "audio/webm", ageSeconds }, new Date(at));
     const dates = async () => (await db.select({ date: takes.date }).from(takes).where(eq(takes.userId, id)).orderBy(takes.id)).map((t) => t.date);
 
     await submit(0, "2026-10-05T06:00:00Z");
@@ -531,7 +635,7 @@ describe.skipIf(!ready)("API with database", () => {
     await submit(1, "2026-10-07T06:06:00Z", DAY);
     expect(await dates()).toEqual(["2026-10-05", "2026-10-07", "2026-10-06", "2026-10-06"]);
     // Three days in a row, and the freeze the gap had used is back.
-    expect(late.status === "graded" && late.progress).toMatchObject({ streak: 3, longestStreak: 3, freezesRemaining: 1 });
+    expect(late.status !== "retry" && late.progress).toMatchObject({ streak: 3, longestStreak: 3, freezesRemaining: 1 });
     // Lesson 2 was done on the 6th, so the next one is open on the 7th.
     expect((await pathService.getPath(db, id, new Date("2026-10-07T07:00:00Z"))).today.lessonId).toBe(lessonIds[2]);
 
@@ -545,7 +649,7 @@ describe.skipIf(!ready)("API with database", () => {
     const { token } = await register();
     await onboard(token);
     const send = (age: string) =>
-      postTake(token, lessonIds[0]!).set("Recording-Age", age).then((r) => r.body.take.date as string);
+      postRaw(token, lessonIds[0]!).set("Recording-Age", age).then((r) => r.body.take.date as string);
     const today = localDateStr("Asia/Kolkata");
     expect(await send(String(86_400))).toBe(addDaysStr(today, -1));
     expect(await send("tomorrow")).toBe(today);
@@ -861,7 +965,7 @@ describe.skipIf(!ready)("API with database", () => {
     expect(none).toMatchObject({ activeDates: [], today: "2026-10-07", totalReps: 0, skills: { gradedTakes: 0, content: { band: null } } });
 
     const submit = (lessonId: number, day: string) =>
-      takeService.submit(db, { userId: id, lessonId, audio: goodAudio(), mimeType: "audio/webm" }, new Date(`${day}T06:00:00Z`));
+      submitAndGrade(db, { userId: id, lessonId, audio: goodAudio(), mimeType: "audio/webm" }, new Date(`${day}T06:00:00Z`));
     await submit(lessonIds[0]!, "2026-05-01"); // more than 18 weeks before the last day
     await submit(lessonIds[0]!, "2026-10-05");
     await submit(lessonIds[0]!, "2026-10-05");

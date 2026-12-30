@@ -3,6 +3,7 @@ import type { DB } from "@kairos/db/client";
 import { courses, lessons, progress, takes, units, type Band, type Progress } from "@kairos/db/schema";
 import { AppError } from "../lib/http";
 import { localDateStr } from "../lib/dates";
+import { gradeExpectedSoon } from "./heldGrades";
 import { MAX_HELD_ATTEMPTS } from "./heldLimits";
 import { visibleStreak } from "./streak";
 import { getUser } from "./user.service";
@@ -53,7 +54,7 @@ export interface PathView {
    * Takes held in the last 3 days because no AI grader was free, newest first.
    * "pending" ones are still waiting; "graded" ones have their full grade now; "ungraded" ones will not get it.
    */
-  heldTakes: Array<{ takeId: number; lessonId: number; date: string; status: "pending" | "graded" | "ungraded" }>;
+  heldTakes: Array<{ takeId: number; lessonId: number; date: string; status: "pending" | "graded" | "ungraded"; soon: boolean }>;
 }
 
 interface LessonRow {
@@ -183,7 +184,7 @@ export const pathService = {
     const { state, unitRows } = await loadState(db, userId, course.id, today);
     const visible = visibleStreak(prog, today);
     const held = await db
-      .select({ takeId: takes.id, lessonId: takes.lessonId, date: takes.date, status: takes.status, attempts: takes.gradeAttempts })
+      .select({ takeId: takes.id, lessonId: takes.lessonId, date: takes.date, status: takes.status, attempts: takes.gradeAttempts, asrModel: takes.asrModel, heldAt: takes.heldAt })
       .from(takes)
       .where(and(eq(takes.userId, userId), isNotNull(takes.heldAt), gte(takes.heldAt, new Date(now.getTime() - 3 * 86_400_000))))
       .orderBy(asc(takes.heldAt));
@@ -220,7 +221,7 @@ export const pathService = {
       },
       heldTakes: held
         .reverse()
-        .map((t) => ({ takeId: t.takeId, lessonId: t.lessonId, date: t.date, status: heldStatus(t) })),
+        .map((t) => ({ takeId: t.takeId, lessonId: t.lessonId, date: t.date, status: heldStatus(t), soon: gradeExpectedSoon({ ...t, gradeAttempts: t.attempts }, now) })),
     };
   },
 

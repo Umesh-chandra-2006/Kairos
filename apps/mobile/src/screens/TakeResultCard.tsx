@@ -1,7 +1,8 @@
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { View } from "react-native";
-import { deliveryFacts, missingBand, RECORDING_WAITS_TEXT, TRANSCRIPT_NOTE, UNGRADED_TEXT, type TakeView } from "@kairos/shared";
-import { BandBar, Card, T, useTheme } from "../ui";
+import { deliveryFacts, GRADE_LATER_TEXT, GRADE_SOON_TEXT, missingBand, RECORDING_WAITS_TEXT, TRANSCRIPT_NOTE, UNGRADED_TEXT, type SurveyAnswer, type TakeView } from "@kairos/shared";
+import { api } from "../api";
+import { BandBar, Button, Card, Row, T, useTheme } from "../ui";
 
 /** The three bands, the delivery facts, the one action item and the user's own words. Used after a rep and when opening a past one. */
 export function TakeResultCard({ take, footer }: { take: TakeView; footer?: ReactNode }) {
@@ -16,12 +17,7 @@ export function TakeResultCard({ take, footer }: { take: TakeView; footer?: Reac
         <BandBar label="Structure" band={take.structureBand} missing={missingBand(take.status)} />
         <BandBar label="Delivery" band={take.deliveryBand} missing={take.transcribed ? "not measured" : missingBand(take.status)} />
         {pending && !take.transcribed && <T variant="hint">{RECORDING_WAITS_TEXT}</T>}
-        {pending && take.transcribed && (
-          <T variant="hint">
-            The AI graders are busy, so feedback on what you said (content and structure) is on its way. It usually comes within a few
-            hours; you will see it on the home screen. Your streak and XP are already counted.
-          </T>
-        )}
+        {pending && take.transcribed && <T variant="hint">{take.gradeSoon ? GRADE_SOON_TEXT : GRADE_LATER_TEXT}</T>}
         {take.status === "ungraded" && take.transcribed && <T variant="hint">{UNGRADED_TEXT}</T>}
         {take.transcribed && <T variant="hint">{deliveryFacts(take).join(" · ")}</T>}
         <View style={{ borderLeftWidth: 3, borderLeftColor: t.primary, paddingLeft: 12, gap: 4 }}>
@@ -38,5 +34,33 @@ export function TakeResultCard({ take, footer }: { take: TakeView; footer?: Reac
         </Card>
       )}
     </>
+  );
+}
+
+/** The one question behind the grade-trust number. Asked where the finished grade is read. */
+export function FairnessQuestion({ takeId }: { takeId: number }) {
+  const [done, setDone] = useState(false);
+  const answer = (value: SurveyAnswer) => {
+    setDone(true);
+    void api.answerSurvey(takeId, value).catch(() => undefined);
+  };
+  if (done) {
+    return (
+      <T variant="hint" style={{ textAlign: "center" }}>
+        Thanks, that helps us fix the grader.
+      </T>
+    );
+  }
+  return (
+    <Card>
+      <T>
+        <T strong>One question:</T> the grade felt fair.
+      </T>
+      <Row>
+        <Button small label="Agree" onPress={() => answer("agree")} />
+        <Button small label="Not sure" onPress={() => answer("neutral")} />
+        <Button small label="Disagree" onPress={() => answer("disagree")} />
+      </Row>
+    </Card>
   );
 }

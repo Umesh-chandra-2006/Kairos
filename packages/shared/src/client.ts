@@ -225,8 +225,10 @@ export function createApiClient(options: ApiClientOptions) {
     progress(): Promise<ProgressOverview> {
       return authedJson<ProgressOverview>("GET", "/api/progress");
     },
-    async take(id: number): Promise<TakeView> {
-      return (await authedJson<{ take: TakeView }>("GET", `/api/takes/${id}`)).take;
+    /** One rep, and whether to ask now if its grade felt fair. */
+    async take(id: number): Promise<TakeView & { askSurvey: boolean }> {
+      const { take, askSurvey } = await authedJson<{ take: TakeView; askSurvey: boolean }>("GET", `/api/takes/${id}`);
+      return { ...take, askSurvey };
     },
     /** Deletes the recording, its transcript, stats and grade. The streak and XP stay. */
     deleteTake(id: number): Promise<void> {

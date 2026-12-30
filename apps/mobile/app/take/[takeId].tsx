@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react";
 import { ActivityIndicator, Alert, View } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { DELETE_TAKE_TEXT, DELETE_TAKE_TITLE, type TakeView } from "@kairos/shared";
+import { DELETE_TAKE_TEXT, DELETE_TAKE_TITLE, type TakeView, watchTake } from "@kairos/shared";
 import { api, deleteTake, errorMessage } from "../../src/api";
-import { TakeResultCard } from "../../src/screens/TakeResultCard";
+import { FairnessQuestion, TakeResultCard } from "../../src/screens/TakeResultCard";
 import { useSession } from "../../src/session";
 import { markHeldTakeSeen } from "../../src/unsent";
 import { Button, Screen, T } from "../../src/ui";
@@ -13,7 +13,7 @@ export default function TakeScreen() {
   const router = useRouter();
   const params = useLocalSearchParams<{ takeId: string }>();
   const takeId = Number(params.takeId);
-  const [take, setTake] = useState<TakeView | null>(null);
+  const [take, setTake] = useState<(TakeView & { askSurvey: boolean }) | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
   const { reloadPath } = useSession();
@@ -38,20 +38,20 @@ export default function TakeScreen() {
     ]);
   }
 
-  useEffect(() => {
-    let live = true;
-    api.take(takeId).then(
-      (found) => {
-        if (!live) return;
-        setTake(found);
-        if (found.status === "graded") void markHeldTakeSeen(found.id);
-      },
-      (err) => live && setError(errorMessage(err)),
-    );
-    return () => {
-      live = false;
-    };
-  }, [takeId]);
+  // Keeps looking while the grade is on its way, so it appears here by itself.
+  useEffect(
+    () =>
+      watchTake({
+        read: () => api.take(takeId),
+        onTake: (found) => {
+          setTake(found);
+          setError(null);
+          if (found.status === "graded") void markHeldTakeSeen(found.id);
+        },
+        onError: (err) => setError(errorMessage(err)),
+      }),
+    [takeId],
+  );
 
   return (
     <Screen>
@@ -62,6 +62,7 @@ export default function TakeScreen() {
       {error && <T variant="error">{error}</T>}
       {!take && !error && <ActivityIndicator />}
       {take && <TakeResultCard take={take} />}
+      {take?.askSurvey && <FairnessQuestion takeId={take.id} />}
       <Button kind="primary" label="Done" onPress={() => router.back()} />
       {take && <Button kind="danger" label="Delete this recording" busy={deleting} onPress={askToDelete} />}
     </Screen>

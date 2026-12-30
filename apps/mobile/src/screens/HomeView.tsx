@@ -180,6 +180,16 @@ export function HomeView() {
     return () => clearTimeout(timer);
   }, [notice]);
 
+  // A grade on its way: look again now and then while this screen is open, so "Feedback ready" appears by itself.
+  const gradeSoon = path?.heldTakes.some((h) => h.soon) ?? false;
+  useFocusEffect(
+    useCallback(() => {
+      if (!gradeSoon) return;
+      const timer = setInterval(() => void reloadPath(), 15_000);
+      return () => clearInterval(timer);
+    }, [gradeSoon, reloadPath]),
+  );
+
   if (!path) {
     return (
       <Screen tab scroll={false}>

@@ -10,11 +10,10 @@ import type { ASRResult } from "./asr/types";
 import { getAudioStorage, newAudioKey } from "./audioStorage";
 import { bandDelivery, capWords, computeDeliveryStats, MAX_TAKE_MS } from "./delivery";
 import { logEvent } from "./events.service";
-import { gradeContentAndStructure, GraderUnavailableError, heldActionItem, mergeGrade, type LLMGrade } from "./grader";
+import { heldActionItem } from "./grader";
+import { gradeExpectedSoon, gradeInBackground } from "./heldGrades";
 import { MAX_HELD_ATTEMPTS } from "./heldLimits";
 import { RECORDING_HELD_TEXT } from "./heldRecordings";
-import { getLLMProvider } from "./llm";
-import type { LLMUsage } from "./llm/types";
 import { getOrCreateProgress, pathService } from "./path.service";
 import { checkQuality, RETRY_MESSAGES, RETRY_REASONS, type RetryReason } from "./qualityGate";
 import { computeSkillMap, type SkillMap } from "./skills";
@@ -46,6 +45,8 @@ export interface TakeView {
   transcript: string;
   /** False: speech-to-text has not worked on this recording, so nothing is measured (yet, while "pending"). */
   transcribed: boolean;
+  /** True while content and structure are being graded and can be expected within minutes. */
+  gradeSoon: boolean;
   /** False once the raw audio has been deleted (30 days) or was never stored. */
   hasAudio: boolean;
 }
@@ -91,7 +92,7 @@ export const HEATMAP_DAYS = 126;
 const COUNTED: TakeStatus[] = ["graded", "pending"];
 
 
-export function toTakeView(take: Take): TakeView {
+export function toTakeView(take: Take, now: Date = new Date()): TakeView {
   if (take.status !== "graded" && take.status !== "pending") {
     throw new Error(`Take ${take.id} has no grade`);
   }
@@ -113,6 +114,7 @@ export function toTakeView(take: Take): TakeView {
     actionItem: take.actionItem ?? "",
     transcript: take.transcript,
     transcribed: take.asrModel !== null,
+    gradeSoon: gradeExpectedSoon(take, now),
     hasAudio: Boolean(take.audioKey) && !take.audioDeletedAt,
   };
 }
@@ -349,79 +351,31 @@ async function submitNew(db: DB, input: SubmitInput, now: Date): Promise<SubmitT
     pauses: asr.hasRealTimestamps && asr.pausesMeasured !== false,
   });
 
-  // Content and structure. When no free model can answer, the take is held:
-  // the rep counts now, delivery is shown now, and the rest follows later.
-  let llm: { grade: LLMGrade; usage: LLMUsage | null; model: string } | null = null;
-  let heldReason: "capacity" | "failed" | null = null;
-  try {
-    llm = await gradeContentAndStructure(getLLMProvider(), {
-      unitSkill: unit.skill,
-      rubric: unit.rubric,
-      prompt: lesson.promptTemplate,
-      transcript,
-    });
-  } catch (err) {
-    if (!(err instanceof GraderUnavailableError)) throw err;
-    heldReason = err.reason;
-  }
-  const grade = llm ? mergeGrade(llm.grade, stats) : null;
-
-  const gradeMs = Date.now() - started;
+  // The rep counts and delivery is shown now. Content and structure take the model a minute or two, so
+  // they follow in the background (heldGrades.ts) and are there whenever the user looks.
   const takeId = await countRep({
-    status: grade ? "graded" : "pending",
+    status: "pending",
     transcript,
     durationSec: stats.durationSec,
     wpm: stats.wpm,
     fillers: stats.fillers,
     pauses: stats.pauses,
-    contentBand: grade?.contentBand ?? null,
-    structureBand: grade?.structureBand ?? null,
-    deliveryBand: grade?.deliveryBand ?? bandDelivery(stats),
-    actionItem: grade?.actionItem ?? heldActionItem(stats),
+    deliveryBand: bandDelivery(stats),
+    actionItem: heldActionItem(stats),
     asrModel: asr.modelVersion,
-    llmModel: llm?.model.slice(0, 160) ?? null,
-    llmPromptTokens: llm?.usage?.promptTokens ?? null,
-    llmCompletionTokens: llm?.usage?.completionTokens ?? null,
-    llmCostUsd: llm?.usage?.costUsd ?? null,
-    gradeAttempts: heldReason === "failed" ? 1 : 0,
-    gradedAt: grade ? now : null,
-    heldAt: grade ? null : now,
+    heldAt: now,
   });
   if (takeId === null) return alreadySaved();
-
-  if (grade) {
-    await logEvent(db, {
-      userId: user.id,
-      type: "grade",
-      date: repDate,
-      takeId,
-      meta: {
-        lessonId: lesson.id,
-        contentBand: grade.contentBand,
-        structureBand: grade.structureBand,
-        deliveryBand: grade.deliveryBand,
-        gradeMs,
-        ...heard,
-      },
-    });
-  } else {
-    await logEvent(db, {
-      userId: user.id,
-      type: "grade_held",
-      date: repDate,
-      takeId,
-      meta: { lessonId: lesson.id, deliveryBand: bandDelivery(stats), reason: heldReason, gradeMs, ...heard },
-    });
-  }
-
   const [take] = await db.select().from(takes).where(eq(takes.id, takeId));
-  return {
-    status: grade ? "graded" : "held",
-    take: toTakeView(take!),
+  const result: SubmitTakeResult = {
+    status: "held",
+    take: toTakeView(take!, now),
     xpAwarded: XP_PER_REP,
     progress: await progressView(db, user.id, courseId, today),
-    askSurvey: grade ? await shouldAskSurvey(db, user.id, today) : false,
+    askSurvey: false,
   };
+  gradeInBackground(db, takeId, heard);
+  return result;
 }
 
 /** Whether a recording has arrived: the phone may have been closed before it heard the answer. */
@@ -462,6 +416,13 @@ export const takeService = {
     return promise;
   },
 
+  /** Ask "the grade felt fair" about this rep now? Only while its grade is fresh, wherever the user reads it. */
+  async surveyDue(db: DB, take: Take, now: Date = new Date()): Promise<boolean> {
+    if (take.status !== "graded" || !take.contentBand || !take.gradedAt) return false;
+    if (now.getTime() - take.gradedAt.getTime() > 86_400_000) return false;
+    return shouldAskSurvey(db, take.userId, localDateStr((await getUser(db, take.userId)).timezone, now));
+  },
+
   /** A graded or held take of this user, unless they deleted it. */
   async getOwnTake(db: DB, userId: number, takeId: number): Promise<Take> {
     const [take] = await db.select().from(takes).where(and(eq(takes.id, takeId), eq(takes.userId, userId)));
@@ -499,6 +460,9 @@ export const takeService = {
           llmPromptTokens: null,
           llmCompletionTokens: null,
           llmCostUsd: null,
+          llmNeurons: null,
+          llmMs: null,
+          gradingStartedAt: null,
           gradeMs: null,
           gradedAt: null,
           heldAt: null,

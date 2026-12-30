@@ -69,7 +69,7 @@ async function report(): Promise<void> {
   const [newUsers] = await db.select({ n: count() }).from(users).where(gte(users.createdAt, since));
 
   const recent = await db
-    .select({ userId: takes.userId, status: takes.status, retryReason: takes.retryReason, gradeMs: takes.gradeMs })
+    .select({ userId: takes.userId, status: takes.status, retryReason: takes.retryReason, gradeMs: takes.gradeMs, llmMs: takes.llmMs, tokensIn: takes.llmPromptTokens, tokensOut: takes.llmCompletionTokens, neurons: takes.llmNeurons })
     .from(takes)
     .where(gte(takes.createdAt, since));
   const byStatus = (s: string) => recent.filter((t) => t.status === s).length;
@@ -77,7 +77,11 @@ async function report(): Promise<void> {
   for (const t of recent.filter((r) => r.status === "retry")) {
     retryReasons.set(t.retryReason ?? "?", (retryReasons.get(t.retryReason ?? "?") ?? 0) + 1);
   }
-  const gradeMs = recent.filter((t) => t.status === "graded" && t.gradeMs !== null).map((t) => t.gradeMs!);
+  const numbers = (pick: (t: (typeof recent)[number]) => number | null) => recent.map(pick).filter((v): v is number => v !== null);
+  const feedbackMs = numbers((t) => (t.status === "retry" ? null : t.gradeMs));
+  const gradeMs = numbers((t) => t.llmMs);
+  const neurons = numbers((t) => t.neurons);
+  const mean = (list: number[]) => (list.length ? Math.round(list.reduce((a, b) => a + b, 0) / list.length) : "-");
   const sorted = [...gradeMs].sort((a, b) => a - b);
   const p95 = sorted.length ? sorted[Math.min(sorted.length - 1, Math.ceil(0.95 * sorted.length) - 1)]! : null;
 
@@ -109,7 +113,9 @@ async function report(): Promise<void> {
     `Recordings: ${recent.length} from ${new Set(recent.map((t) => t.userId)).size} users: graded ${byStatus("graded")}, held ${byStatus("pending")}, asked to retry ${byStatus("retry")}${
       retryReasons.size ? ` (${[...retryReasons].map(([r, n]) => `${r} ${n}`).join(", ")})` : ""
     }`,
+    `Delivery feedback: median ${median(feedbackMs) === null ? "-" : `${Math.round(median(feedbackMs)! / 1000)} s`}`,
     `Grading time: median ${median(gradeMs) === null ? "-" : `${Math.round(median(gradeMs)! / 1000)} s`}, slowest 5% ${p95 === null ? "-" : `${Math.round(p95 / 1000)} s`}`,
+    `Per grade: ${mean(numbers((t) => t.tokensIn))} tokens in, ${mean(numbers((t) => t.tokensOut))} out, ${mean(neurons)} neurons; ${Math.round(neurons.reduce((a, b) => a + b, 0))} neurons in 24 hours (free: 10,000 a UTC day)`,
     `Held grades waiting: ${waiting?.n ?? 0}; given up after ${MAX_HELD_ATTEMPTS} bad answers: ${gaveUp?.n ?? 0}`,
     `Speech-to-text failures: ${sttFailed?.n ?? 0}`,
     `Audio on disk: ${disk.files} files, ${disk.mb} MB`,

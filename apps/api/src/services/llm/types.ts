@@ -20,6 +20,8 @@ export interface LLMUsage {
   completionTokens: number;
   /** Cost in USD when the provider reports it; null otherwise. */
   costUsd: number | null;
+  /** Cloudflare neurons; null for other providers. */
+  neurons?: number | null;
 }
 
 export interface ChatJSONResponse {

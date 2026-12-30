@@ -66,11 +66,11 @@ const envSchema = z
     CLOUDFLARE_ACCOUNT_ID: z.string().default(""),
     /** A token that may only use Workers AI. */
     CLOUDFLARE_API_TOKEN: z.string().default(""),
-    /** Workers AI models, comma-separated, tried first. Empty: Cloudflare grades nothing. Only models that passed the grading test. */
-    CLOUDFLARE_MODELS: z.string().default(""),
+    /** Workers AI models, comma-separated, tried first. Empty: Cloudflare grades nothing. Only models that passed the grading test, as Gemma with thinking did on 2026-12-30 (24 of 24). */
+    CLOUDFLARE_MODELS: z.string().default("@cf/google/gemma-4-26b-a4b-it"),
     /** Requests a day across all Workers AI models. 0: only Cloudflare's own limit of 10,000 free neurons a day. */
     CLOUDFLARE_DAILY_LIMIT: z.coerce.number().int().min(0).default(0),
-    CLOUDFLARE_TIMEOUT_MS: z.coerce.number().default(45_000),
+    CLOUDFLARE_TIMEOUT_MS: z.coerce.number().default(240_000),
     /** How often held grades (all providers were at their limit) are retried. */
     HELD_GRADE_RETRY_MINUTES: z.coerce.number().int().positive().default(10),
     /** Where to send "grades are waiting" messages, e.g. https://ntfy.sh/<a long random name>. Empty: no messages. */

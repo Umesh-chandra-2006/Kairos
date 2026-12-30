@@ -11,12 +11,12 @@ import type { ChatJSONProvider } from "./types";
 
 export * from "./types";
 
-/** A grading attempt across all models must leave time for the rest of the request. */
-export const LLM_TOTAL_BUDGET_MS = 60_000;
+/** The most one grading attempt may take. Nobody waits for it on screen; the slowest test grade took 145 s. */
+export const LLM_TOTAL_BUDGET_MS = 250_000;
 
 let cached: ChatJSONProvider | null = null;
 
-/** The free models in the order they are tried: Cloudflare, then OpenRouter (never in production), then Groq. */
+/** The free models in the order they are tried: Cloudflare, then Groq. OpenRouter only on a PC without Cloudflare: its free Nemotron logs answers. */
 export function chainTargets(): ChainTarget[] {
   const env = getEnv();
   const targets: ChainTarget[] = [];
@@ -29,7 +29,7 @@ export function chainTargets(): ChainTarget[] {
       });
     }
   }
-  if (env.OPENROUTER_API_KEY && env.NODE_ENV !== "production") {
+  if (env.OPENROUTER_API_KEY && env.NODE_ENV !== "production" && targets.length === 0) {
     for (const model of [env.OPENROUTER_MODEL, ...splitList(env.OPENROUTER_FALLBACK_MODELS)]) {
       targets.push({
         provider: openRouterProvider(env.OPENROUTER_API_KEY, model, env.OPENROUTER_TIMEOUT_MS),

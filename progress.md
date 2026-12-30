@@ -465,3 +465,10 @@ Results: Gemma thinking on, limit 8,000 tokens: 24 of 24, no invented facts, PAS
 Decisions: The answer limit went from 4,000 to 8,000 because the 4,000 was ours, not the model's; all 24 were run again, not just the missing three.
 Broken/blocked: No passing backup. The app waits at most 45 s for Cloudflare, so with Gemma about half the reps would be cut off and asked again, paying the neurons twice. The phone needs a new build (v6) for the new texts. Main grader not changed.
 Next: On the user's yes: grade in the background (rep saved and delivery shown at once, grade follows in 1 to 2 minutes), then set CLOUDFLARE_MODELS=@cf/google/gemma-4-26b-a4b-it.
+
+## 2026-12-30 12:27
+Done: User said yes to background grading and Gemma as main grader. Tip instructions from the user added (grader@9). A rep is saved with its delivery feedback, then graded in the background (heldGrades.ts); both apps fill the grade in when it arrives, or show "Feedback ready" on the home screen. The fairness question is asked where the finished grade is read. takes: llmNeurons, llmMs, gradingStartedAt (migration 0006). Daily report shows delivery time, grading time, tokens and neurons. Privacy pop-up, delete question and the web page's grading part name Cloudflare.
+Checks: grader@9 on Gemma 24 of 24, no invented facts, 1,211 tokens in, 2,736 out, 86 neurons, about 116 grades a day, 23 to 116 s. Server 193, config 12, shared 41, db 4 tests pass, typecheck clean. Real browser with a 12 s stand-in grader: delivery at once, grade filled in by itself, left and came back, 4 reps made 4 requests.
+Decisions: One request per rep is enforced by the database (gradingStartedAt), also across a restart: a claim counts for 310 s, a request may take 240 s. OpenRouter is not tried next to Cloudflare, also not on this PC. Up to 8 fresh reps are graded at once.
+Broken/blocked: No backup model. Privacy wording not approved yet. Contact and server country open.
+Next: Phone build v6, install, user's test.

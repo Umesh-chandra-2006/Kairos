@@ -30,8 +30,8 @@ Hyderabad courts; answers are read only to check the grader, and only for users 
 People delete one recording themselves: History, open the answer, Delete this recording.
 
 **The pilot uses only free models, and never the free Nemotron**, which logs what it gets. The server refuses to start
-in production with an OpenRouter key. The grader is a Cloudflare or Groq model that passed `grader-check.ts`; for Groq, turn on
-Zero Data Retention first. Correct the AI part of the privacy text when the model is chosen.
+in production with an OpenRouter key. The grader is Gemma on Cloudflare with thinking on (24 of 24 in
+`grader-check.ts`, twice). It takes 1 to 2 minutes, so grades arrive in the background. About 116 fit in a free day.
 
 Set `ALERT_URL` in `deploy/.env`, so your phone gets a message when grades or recordings wait more than 90 minutes, when the day's
 free grading allowance is used up, and when AssemblyAI has not confirmed a deletion after 24 hours.

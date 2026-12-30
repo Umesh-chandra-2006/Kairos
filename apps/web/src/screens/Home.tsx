@@ -163,6 +163,15 @@ export function HomeScreen({ user, path, onStartRep, onReplay, onHistory, onSett
   const seen = seenHeldTakes();
   const ready = path.heldTakes.filter((t) => t.status === "graded" && !seen.has(t.takeId));
   const waiting = path.heldTakes.filter((t) => t.status === "pending");
+  // A grade on its way: look again now and then while this screen is open, so "Feedback ready" appears by itself.
+  const gradeSoon = path.heldTakes.some((t) => t.soon);
+  const reload = useRef(onReload);
+  reload.current = onReload;
+  useEffect(() => {
+    if (!gradeSoon) return;
+    const timer = setInterval(() => void reload.current(), 15_000);
+    return () => clearInterval(timer);
+  }, [gradeSoon]);
 
   return (
     <main className="page">

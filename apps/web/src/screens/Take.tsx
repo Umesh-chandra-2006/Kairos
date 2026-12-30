@@ -1,12 +1,12 @@
 import { useEffect, useState } from "react";
-import { DELETE_TAKE_TEXT, DELETE_TAKE_TITLE, type TakeView } from "@kairos/shared";
+import { DELETE_TAKE_TEXT, DELETE_TAKE_TITLE, type TakeView, watchTake } from "@kairos/shared";
 import { api, errorMessage } from "../api";
 import { markHeldTakeSeen } from "../unsent";
-import { TakeResult } from "./TakeResult";
+import { FairnessQuestion, TakeResult } from "./TakeResult";
 
 /** One past rep: opened from History, from "Feedback ready" or after sending a saved recording. */
 export function TakeScreen({ takeId, onBack }: { takeId: number; onBack: () => void }) {
-  const [take, setTake] = useState<TakeView | null>(null);
+  const [take, setTake] = useState<(TakeView & { askSurvey: boolean }) | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
 
@@ -23,20 +23,20 @@ export function TakeScreen({ takeId, onBack }: { takeId: number; onBack: () => v
     }
   }
 
-  useEffect(() => {
-    let live = true;
-    api
-      .take(takeId)
-      .then((found) => {
-        if (!live) return;
-        setTake(found);
-        if (found.status === "graded") markHeldTakeSeen(found.id);
-      })
-      .catch((err) => live && setError(errorMessage(err)));
-    return () => {
-      live = false;
-    };
-  }, [takeId]);
+  // Keeps looking while the grade is on its way, so it appears here by itself.
+  useEffect(
+    () =>
+      watchTake({
+        read: () => api.take(takeId),
+        onTake: (found) => {
+          setTake(found);
+          setError(null);
+          if (found.status === "graded") markHeldTakeSeen(found.id);
+        },
+        onError: (err) => setError(errorMessage(err)),
+      }),
+    [takeId],
+  );
 
   return (
     <main className="page">
@@ -49,6 +49,7 @@ export function TakeScreen({ takeId, onBack }: { takeId: number; onBack: () => v
       {error && <p className="error">{error}</p>}
       {!take && !error && <p className="muted center">Loading…</p>}
       {take && <TakeResult take={take} />}
+      {take?.askSurvey && <FairnessQuestion takeId={take.id} />}
       <button className="btn primary" onClick={onBack}>
         Done
       </button>

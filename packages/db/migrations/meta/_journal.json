@@ -43,6 +43,13 @@
       "when": 1798612200000,
       "tag": "0005_stt_deletions",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "5",
+      "when": 1798613471481,
+      "tag": "0006_background_grading",
+      "breakpoints": true
     }
   ]
 }

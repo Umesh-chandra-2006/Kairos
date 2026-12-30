@@ -9,12 +9,12 @@ import {
   sendRecording,
   type PathView,
   type SubmitTakeResult,
-  type SurveyAnswer,
+  watchTake,
 } from "@kairos/shared";
 import { api, errorMessage } from "../api";
 import { measureNoiseDb, NOISE_LIMIT_DB, openMicrophone, recordingSupported, startRecording, type ActiveRecording } from "../recorder";
-import { removeUnsent, saveUnsent } from "../unsent";
-import { TakeResult } from "./TakeResult";
+import { markHeldTakeSeen, removeUnsent, saveUnsent } from "../unsent";
+import { FairnessQuestion, TakeResult } from "./TakeResult";
 
 type Phase =
   | { name: "prep" }
@@ -38,7 +38,6 @@ export function RepScreen({ userId, path, lessonId, onExit }: { userId: number; 
   const [phase, setPhase] = useState<Phase>({ name: "prep" });
   const [prepLeft, setPrepLeft] = useState(PREP_SECONDS);
   const [elapsed, setElapsed] = useState(0);
-  const [surveyDone, setSurveyDone] = useState(false);
   const streamRef = useRef<MediaStream | null>(null);
   const recordingRef = useRef<ActiveRecording | null>(null);
   const lastRecordingRef = useRef<Recording | null>(null);
@@ -62,6 +61,19 @@ export function RepScreen({ userId, path, lessonId, onExit }: { userId: number; 
     const timer = setInterval(() => setElapsed(Math.min((Date.now() - started) / 1000, MAX_TAKE_SECONDS)), 200);
     return () => clearInterval(timer);
   }, [phase.name]);
+
+  // The grade follows in the background: fill it in when it arrives, if the user is still here.
+  const pendingId = phase.name === "result" && phase.result.take.status === "pending" ? phase.result.take.id : null;
+  useEffect(() => {
+    if (pendingId === null) return;
+    return watchTake({
+      read: () => api.take(pendingId),
+      onTake: ({ askSurvey, ...take }) => {
+        setPhase((now) => (now.name === "result" && now.result.take.id === take.id ? { name: "result", result: { ...now.result, take, askSurvey } } : now));
+        if (take.status === "graded") markHeldTakeSeen(take.id);
+      },
+    });
+  }, [pendingId]);
 
   // Release the microphone if the user leaves mid-way.
   useEffect(
@@ -145,7 +157,6 @@ export function RepScreen({ userId, path, lessonId, onExit }: { userId: number; 
     if (sent.result.status === "retry") {
       setPhase({ name: "retry", message: sent.result.message });
     } else {
-      setSurveyDone(false);
       setPhase({ name: "result", result: sent.result });
     }
   }
@@ -157,11 +168,6 @@ export function RepScreen({ userId, path, lessonId, onExit }: { userId: number; 
     lastRecordingRef.current = null;
     setPrepLeft(PREP_SECONDS);
     setPhase({ name: "prep" });
-  }
-
-  async function answerSurvey(takeId: number, answer: SurveyAnswer) {
-    setSurveyDone(true);
-    await api.answerSurvey(takeId, answer).catch(() => undefined);
   }
 
   if (!found) {
@@ -247,8 +253,8 @@ export function RepScreen({ userId, path, lessonId, onExit }: { userId: number; 
 
       {phase.name === "grading" && (
         <section className="card stack center">
-          <p className="timer small">Grading…</p>
-          <p className="muted">This can take a minute or two. Keep this page open.</p>
+          <p className="timer small">Listening to your answer…</p>
+          <p className="muted">Your delivery feedback comes first. Keep this page open for a moment.</p>
         </section>
       )}
 
@@ -288,21 +294,7 @@ export function RepScreen({ userId, path, lessonId, onExit }: { userId: number; 
             }
           />
 
-          {phase.result.askSurvey && !surveyDone && (
-            <section className="card stack">
-              <p>
-                <strong>One question:</strong> the grade felt fair.
-              </p>
-              <div className="choice-row">
-                {(["agree", "neutral", "disagree"] as const).map((answer) => (
-                  <button key={answer} className="btn" onClick={() => void answerSurvey(phase.result.take.id, answer)}>
-                    {answer === "agree" ? "Agree" : answer === "neutral" ? "Not sure" : "Disagree"}
-                  </button>
-                ))}
-              </div>
-            </section>
-          )}
-          {phase.result.askSurvey && surveyDone && <p className="hint center">Thanks, that helps us fix the grader.</p>}
+          {phase.result.askSurvey && <FairnessQuestion takeId={phase.result.take.id} />}
 
           <button className="btn" onClick={restart}>
             Try this one again

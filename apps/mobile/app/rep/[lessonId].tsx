@@ -11,12 +11,12 @@ import {
   PREP_SECONDS,
   sendRecording,
   type SubmitTakeResult,
-  type SurveyAnswer,
+  watchTake,
 } from "@kairos/shared";
 import { api, deleteFile, errorMessage, submitTake } from "../../src/api";
-import { TakeResultCard } from "../../src/screens/TakeResultCard";
+import { FairnessQuestion, TakeResultCard } from "../../src/screens/TakeResultCard";
 import { useSession } from "../../src/session";
-import { removeUnsent, saveUnsent } from "../../src/unsent";
+import { markHeldTakeSeen, removeUnsent, saveUnsent } from "../../src/unsent";
 import { Button, Card, MomentRing, Row, Screen, T, useTheme } from "../../src/ui";
 
 /** Mono 16 kHz AAC: small uploads that speech-to-text handles well. */
@@ -66,7 +66,6 @@ export default function RepScreen() {
   const [phase, setPhase] = useState<Phase>({ name: "prep" });
   const [prepLeft, setPrepLeft] = useState(PREP_SECONDS);
   const [elapsed, setElapsed] = useState(0);
-  const [surveyDone, setSurveyDone] = useState(false);
   const lastRecordingRef = useRef<Recording | null>(null);
   const activeRef = useRef(false);
   const mountedRef = useRef(true);
@@ -108,7 +107,6 @@ export default function RepScreen() {
       if (sent.result.status === "retry") {
         setPhase({ name: "retry", message: sent.result.message });
       } else {
-        setSurveyDone(false);
         setPhase({ name: "result", result: sent.result });
         void reloadPath();
       }
@@ -203,6 +201,22 @@ export default function RepScreen() {
     return () => clearInterval(timer);
   }, [phase.name, stopAndSubmit]);
 
+  // The grade follows in the background: fill it in when it arrives, if the user is still here.
+  const pendingId = phase.name === "result" && phase.result.take.status === "pending" ? phase.result.take.id : null;
+  useEffect(() => {
+    if (pendingId === null) return;
+    return watchTake({
+      read: () => api.take(pendingId),
+      onTake: ({ askSurvey, ...take }) => {
+        setPhase((now) => (now.name === "result" && now.result.take.id === take.id ? { name: "result", result: { ...now.result, take, askSurvey } } : now));
+        if (take.status === "graded") {
+          void markHeldTakeSeen(take.id);
+          void reloadPath();
+        }
+      },
+    });
+  }, [pendingId, reloadPath]);
+
   // Stop the microphone if the user leaves mid-way.
   useEffect(() => {
     mountedRef.current = true;
@@ -224,11 +238,6 @@ export default function RepScreen() {
     lastRecordingRef.current = null;
     setPrepLeft(PREP_SECONDS);
     setPhase({ name: "prep" });
-  }
-
-  async function answerSurvey(takeId: number, answer: SurveyAnswer) {
-    setSurveyDone(true);
-    await api.answerSurvey(takeId, answer).catch(() => undefined);
   }
 
   if (!found) {
@@ -302,8 +311,8 @@ export default function RepScreen() {
       {phase.name === "grading" && (
         <Card style={{ alignItems: "center" }}>
           <ActivityIndicator />
-          <T variant="heading">Grading…</T>
-          <T variant="muted">This can take a minute or two. Keep the app open.</T>
+          <T variant="heading">Listening to your answer…</T>
+          <T variant="muted">Your delivery feedback comes first. Keep the app open for a moment.</T>
         </Card>
       )}
 
@@ -337,23 +346,7 @@ export default function RepScreen() {
             }
           />
 
-          {phase.result.askSurvey && !surveyDone && (
-            <Card>
-              <T>
-                <T strong>One question:</T> the grade felt fair.
-              </T>
-              <Row>
-                <Button small label="Agree" onPress={() => void answerSurvey(phase.result.take.id, "agree")} />
-                <Button small label="Not sure" onPress={() => void answerSurvey(phase.result.take.id, "neutral")} />
-                <Button small label="Disagree" onPress={() => void answerSurvey(phase.result.take.id, "disagree")} />
-              </Row>
-            </Card>
-          )}
-          {phase.result.askSurvey && surveyDone && (
-            <T variant="hint" style={{ textAlign: "center" }}>
-              Thanks, that helps us fix the grader.
-            </T>
-          )}
+          {phase.result.askSurvey && <FairnessQuestion takeId={phase.result.take.id} />}
 
           <Button label="Try this one again" onPress={() => void restart()} />
           <Button kind="primary" label="Done" onPress={() => router.back()} />

@@ -19,6 +19,12 @@ const fetchWithReadableErrors: typeof fetch = async (input, init) => {
   return new Response(JSON.stringify({ error }), { status: res.status, headers });
 };
 
+/** Neurons per million tokens [in, out], from Cloudflare's pricing page (2026-12-30). A model not listed has no neuron count. */
+export const NEURONS_PER_MILLION: Record<string, [number, number]> = {
+  "@cf/google/gemma-4-26b-a4b-it": [9091, 27273],
+  "@cf/nvidia/nemotron-3-120b-a12b": [45455, 136364],
+};
+
 /**
  * One Workers AI model, called straight at Cloudflare's own API. Not through AI Gateway: that can log
  * and cache what is sent, while Workers AI itself keeps nothing and does not train on it.
@@ -31,6 +37,7 @@ export function cloudflareProvider(accountId: string, apiToken: string, model: s
     apiKey: apiToken,
     model,
     timeoutMs,
+    neuronsPerMillion: NEURONS_PER_MILLION[model],
     fetch: fetchWithReadableErrors,
     // Room for the model to think first; without a limit Cloudflare may cut the answer short.
     extraBody: { max_completion_tokens: 8000, ...(thinking ? {} : { chat_template_kwargs: { enable_thinking: false } }) },

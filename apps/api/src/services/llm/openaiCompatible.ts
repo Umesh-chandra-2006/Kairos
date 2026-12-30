@@ -12,6 +12,8 @@ export interface OpenAICompatibleOptions {
   timeoutMs: number;
   /** Extra request fields this provider understands, e.g. { reasoning_effort: "low" }. */
   extraBody?: Record<string, unknown>;
+  /** Neurons per million tokens [in, out], for a provider that counts in them. */
+  neuronsPerMillion?: [number, number];
   /** For a provider whose errors need translating first. */
   fetch?: typeof fetch;
 }
@@ -23,12 +25,14 @@ export class OpenAICompatibleProvider implements ChatJSONProvider {
   private readonly client: OpenAI;
   private readonly timeoutMs: number;
   private readonly extraBody: Record<string, unknown>;
+  private readonly neuronsPerMillion?: [number, number];
 
   constructor(opts: OpenAICompatibleOptions) {
     this.name = opts.name;
     this.modelVersion = opts.model;
     this.timeoutMs = opts.timeoutMs;
     this.extraBody = opts.extraBody ?? {};
+    this.neuronsPerMillion = opts.neuronsPerMillion;
     this.client = new OpenAI({ apiKey: opts.apiKey, baseURL: opts.baseURL, timeout: opts.timeoutMs, maxRetries: 0, fetch: opts.fetch });
   }
 
@@ -52,6 +56,7 @@ export class OpenAICompatibleProvider implements ChatJSONProvider {
     }
     // OpenRouter adds `cost` (USD) to the usage block; the OpenAI types do not know it.
     const usage = completion.usage as (typeof completion.usage & { cost?: number }) | undefined;
+    const rate = this.neuronsPerMillion;
     return {
       json: parsed,
       model: `${this.name}:${this.modelVersion}`,
@@ -60,6 +65,7 @@ export class OpenAICompatibleProvider implements ChatJSONProvider {
             promptTokens: usage.prompt_tokens ?? 0,
             completionTokens: usage.completion_tokens ?? 0,
             costUsd: typeof usage.cost === "number" ? usage.cost : null,
+            ...(rate ? { neurons: ((usage.prompt_tokens ?? 0) * rate[0] + (usage.completion_tokens ?? 0) * rate[1]) / 1e6 } : {}),
           }
         : null,
     };

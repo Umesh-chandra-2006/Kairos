@@ -62,12 +62,14 @@ export interface ProgressView {
   freezesRemaining: number;
 }
 
-/** A rep that was held because no AI grader was free; "graded" once its content grade arrived, "ungraded" if it never will. */
+/** A recent rep whose content and structure are graded after it was saved; "graded" once they arrived, "ungraded" if they never will. */
 export interface HeldTake {
   takeId: number;
   lessonId: number;
   date: string;
   status: "pending" | "graded" | "ungraded";
+  /** True while the grade can be expected within minutes. */
+  soon: boolean;
 }
 
 export interface PathView {
@@ -100,6 +102,8 @@ export interface TakeView {
   transcript: string;
   /** False: the recording is saved, but has not been turned into text, so nothing is measured (yet, while "pending"). */
   transcribed: boolean;
+  /** True while content and structure are being graded and can be expected within minutes. */
+  gradeSoon: boolean;
   hasAudio: boolean;
 }
 
@@ -175,16 +179,16 @@ export const GRADER_REVIEW_LABEL =
   "Optional: the person who runs Kairos may read the text of my answers, only to check that the grading is fair. Kairos works the same if I leave this empty.";
 
 export const PRIVACY_SUMMARY = [
-  "Your voice recording is sent to the Kairos server and stored there. In the app, only you can play it. It is deleted after 30 days.",
-  "To turn it into text, Kairos sends a copy of the recording, your name and the names you list to AssemblyAI, a speech-to-text company. It goes to their European servers, where AssemblyAI says files are not used to train its models. Kairos asks AssemblyAI to delete the copy as soon as the text is ready.",
-  "To grade content and structure, the text of your answer (not the audio) is sent to an AI model through OpenRouter or Groq. That includes your name if you say it. Their free services may keep the text and use it to improve their models, so do not say anything private in a rep.",
-  "We keep your transcripts, delivery stats and grades so you can see your progress. You can delete one recording from History, or everything with Settings, Delete my account. Backup copies of the text are gone after about 16 days.",
+  "Your voice recording is stored on the Kairos server for 30 days, then deleted. In the app, only you can play it.",
+  "To turn it into text, Kairos sends the recording, your name and the names you list to AssemblyAI's servers in Europe. AssemblyAI says it does not train on them. Kairos has the copy deleted as soon as the text is ready.",
+  "To grade content and structure, the text of your answer (not the audio) goes to an AI model at Cloudflare. That includes your name if you say it. Cloudflare says it does not keep the text or train on it.",
+  "We keep your transcripts, speaking stats and grades so you can see your progress. You can delete one recording from History, or everything with Settings, Delete my account. Backup copies of the text are gone after about 16 days.",
 ] as const;
 
 /** The question before one recording is deleted, worded once for both apps. */
 export const DELETE_TAKE_TITLE = "Delete this recording?";
 export const DELETE_TAKE_TEXT =
-  "The audio, transcript and grade will be removed and you cannot get them back. Backup copies of the text are gone after about 16 days. Text already sent to the AI grading services cannot be taken back; they may keep it. Your streak and XP stay.";
+  "The audio, transcript and grade will be removed and you cannot get them back. Backup copies of the text are gone after about 16 days. Your streak and XP stay.";
 
 /** Required by the licence of the model that times the words. Shown in the settings of both apps. */
 export const SPEECH_CREDIT = {

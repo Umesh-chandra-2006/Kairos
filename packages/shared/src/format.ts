@@ -14,6 +14,12 @@ export function formatClock(totalSeconds: number): string {
 export const UNGRADED_TEXT =
   "Kairos could not grade what you said this time (content and structure). That is our fault, not yours: your streak and XP count.";
 
+export const GRADE_SOON_TEXT =
+  "Feedback on content and structure usually takes 1 to 2 minutes. You can leave: it will be here and on the home screen when you come back. Your streak and XP are already counted.";
+
+export const GRADE_LATER_TEXT =
+  "Feedback on content and structure is taking longer than usual. It will come by itself; you will see it on the home screen. Your streak and XP are already counted.";
+
 export const RECORDING_WAITS_TEXT =
   "Kairos could not turn your recording into text just now, so all your feedback comes later. You will see it on the home screen. Your streak and XP are already counted.";
 

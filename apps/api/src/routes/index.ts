@@ -255,7 +255,7 @@ export function apiRouter(): Router {
     validate(idParam, "params"),
     asyncHandler(async (req, res) => {
       const take = await takeService.getOwnTake(getDb(), userIdOf(req), Number(req.params.id));
-      res.json({ take: toTakeView(take) });
+      res.json({ take: toTakeView(take), askSurvey: await takeService.surveyDue(getDb(), take) });
     }),
   );
   router.delete(

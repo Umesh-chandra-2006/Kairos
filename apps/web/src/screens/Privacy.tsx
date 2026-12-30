@@ -57,8 +57,7 @@ export function PrivacyScreen({ onBack }: { onBack?: () => void }) {
           <li>
             <strong>How to delete them sooner:</strong> Open the answer in History and tap Delete this recording. The audio, its
             transcript, stats and grade are removed from the live server straight away and cannot be brought back. Your streak and XP
-            stay, and Kairos keeps only a note that you practised that day. If you told us whether the grade felt fair, that answer stays. Text already sent to the AI
-            grading services cannot be taken back; they may keep it. Settings, Delete my account removes every recording.
+            stay, and Kairos keeps only a note that you practised that day. If you told us whether the grade felt fair, that answer stays. Settings, Delete my account removes every recording.
           </li>
         </ul>
       </section>
@@ -86,10 +85,10 @@ export function PrivacyScreen({ onBack }: { onBack?: () => void }) {
             AssemblyAI is not reachable.
           </li>
           <li>
-            To grade content and structure, the text of your answer and the question are sent to an AI model through OpenRouter or
-            Groq. The audio and your account details are not sent, but anything you say is, including your name if you introduce
-            yourself. Their free services may keep that text and use it to improve their
-            models, so do not say anything private in a rep.
+            Cloudflare, a company in the United States, runs the AI model that grades content and structure. It gets the question and
+            the text of your answer, not your recording, email or account details. Anything you say is included, such as your name or
+            college. Cloudflare says it does not keep the text after the grade is made, except where the law or its agreements require
+            it, and does not train AI models on it. It keeps technical records, such as the time and size of a request.
           </li>
           <li>
             Umesh Chandra Tirumani, who runs Kairos, looks at counts (for example, how many people practised on day 7). They read the

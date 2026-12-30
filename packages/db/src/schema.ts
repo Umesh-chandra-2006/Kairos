@@ -177,7 +177,11 @@ export const takes = mysqlTable(
     llmPromptTokens: int("llmPromptTokens"),
     llmCompletionTokens: int("llmCompletionTokens"),
     llmCostUsd: real("llmCostUsd"),
-    /** Wall-clock grading latency, for per-rep cost and latency tracking. */
+    /** Cloudflare's unit, worked out from the tokens; null for other providers. */
+    llmNeurons: real("llmNeurons"),
+    /** How long the grading request took. */
+    llmMs: int("llmMs"),
+    /** From receiving the recording to having the delivery feedback. */
     gradeMs: int("gradeMs"),
     /** The client's id for this recording, so a resent upload never makes a second take. */
     clientKey: varchar("clientKey", { length: 64 }),
@@ -185,8 +189,10 @@ export const takes = mysqlTable(
     gradeAttempts: int("gradeAttempts").default(0).notNull(),
     /** When content and structure were graded; later than createdAt for a held take. */
     gradedAt: timestamp("gradedAt"),
-    /** Set when the take was held because no AI grader had capacity; kept after it is graded. */
+    /** When the rep was saved to wait for its grade (every rep since background grading); kept after it is graded. */
     heldAt: timestamp("heldAt"),
+    /** Set while a grading request runs for this rep, so a second can never run beside it. */
+    gradingStartedAt: timestamp("gradingStartedAt"),
     /**
      * Set when the user deleted this recording. Everything they said and every measurement is blanked;
      * the row stays, as "graded", so the day, the lesson, the streak and the daily maximum still count it.
