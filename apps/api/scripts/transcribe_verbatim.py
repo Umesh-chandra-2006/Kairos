@@ -64,7 +64,11 @@ def model(name: str) -> Path:
     print(f"downloading {name}", file=sys.stderr, flush=True)
     with tempfile.TemporaryDirectory(dir=MODELS) as tmp:
         with urllib.request.urlopen(f"{RELEASE}{name}.tar.bz2", timeout=120) as r, tarfile.open(fileobj=r, mode="r|bz2") as tf:
-            tf.extractall(tmp, filter="data")
+            # extractall(filter="data") needs Python 3.11.4; the server image has 3.11.2.
+            for item in tf:
+                if not (item.isfile() or item.isdir()) or item.name.startswith("/") or ".." in Path(item.name).parts:
+                    raise RuntimeError(f"unexpected entry in {name}: {item.name}")
+                tf.extract(item, tmp)
         try:
             (Path(tmp) / name).rename(folder)
         except OSError:  # another process finished the same download first
