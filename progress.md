@@ -535,3 +535,10 @@ Checks: APK signed with the Kairos key, not debuggable, HTTPS only, final addres
 Decisions: One command for the restore instead of repeating deletions by hand.
 Broken/blocked: The APK has not been installed on a phone yet. restore.sh has not been run on the real database (switching the app off and on is untested). ALERT_URL empty.
 Next: The user's final test on their phone; alerts; terms date; then invites when the user says so.
+
+## 2026-12-30 15:41
+Done: main pushed to GitHub (66e7ea3). Terms dated 30 December 2026. ALERT_URL set on the server (ntfy, random topic, kept only there). Server at 66e7ea3. The user confirmed the Azure line on the privacy page.
+Checks: Test alert sent from the server: accepted by ntfy (200). Website shows the new date; health fine. New commits scanned for secrets: none.
+Decisions: The user invites people tonight.
+Broken/blocked: No account on the server yet, so the APK is still untested on a phone. A server that is fully down sends no alert.
+Next: The user's phone test, then the invites; exclude the user's account from the metrics.
