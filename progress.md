@@ -427,3 +427,10 @@ Done: Correction to the entry above: 14 prompts changed (1.3, 1.4, 1.5, 2.1, 2.3
 Decisions: none new.
 Broken/blocked: none new.
 Next: As in the entry above.
+
+## 2026-12-30 11:21
+Done: Prompt 4.2 now asks for the result (course1.ts). The user's 8 written answers, covering all three bands for content and for structure, were graded twice by the real grader code (grader@6): D:\Kairos-tools\grader-check.ts, results in D:\Kairos-tools\grader-checks\2026-12-30-grader6.json.
+Checks: 16 of 16 grades match the user's expected bands, the same in both runs, 2 to 6 s each. No tip had a gap in brackets. Seed and database tests pass.
+Decisions: Only openrouter:nvidia/nemotron-3-ultra-550b-a55b:free was used, no fallback. 16 OpenRouter requests used, counted in the daily limit.
+Broken/blocked: The Groq fallback (openai/gpt-oss-120b first) has NOT had this test, and it graded the 2026-12-26 phone reps while OpenRouter answered 404. When both bands are Strong the tip can be empty advice (#7: "Maintain this clear three-part structure..."). Written answers are cleaner than real transcripts.
+Next: On the user's OK, the same 8 answers twice on Groq's openai/gpt-oss-120b; 3 or 4 real recordings, one with speech-to-text mistakes, before invites (user).

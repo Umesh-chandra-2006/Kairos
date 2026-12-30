@@ -115,7 +115,7 @@ export const COURSE_1_UNITS: SeedUnit[] = [
     ].join("\n"),
     prompts: [
       "Tell me about a time you worked in a team. Start with one line about the situation, then say what you did yourself.",
-      "What is one of your strengths? Give one real example that proves it.",
+      "What is one of your strengths? Give one real example that proves it, and say what the result was.",
       "What is one of your weaknesses? Give one example of when it caused a problem, and say what you are doing to improve.",
       "Tell me about a time you failed or made a mistake. What did you do next?",
       "Think of a job you want. Why should we hire you for it? Give two reasons, each with a short example.",
