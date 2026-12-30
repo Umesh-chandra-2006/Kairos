@@ -119,6 +119,8 @@ const envSchema = z
 
     /** Newest phone app people can download, e.g. 3.1.0. Older apps then show "Update available". Raise it only once the new file is published and its link works. */
     LATEST_APP_VERSION: z.string().regex(/^(\d+\.\d+\.\d+)?$/, "LATEST_APP_VERSION looks like 3.1.0").default(""),
+    /** SHA-256 of that release's Kairos.apk. The app installs an update only if the download matches; empty: the app opens the download link instead. */
+    LATEST_APP_SHA256: z.string().regex(/^([0-9a-fA-F]{64})?$/, "LATEST_APP_SHA256 is 64 hex characters").default(""),
 
     LOG_LEVEL: z.string().default("info"),
     PORT: z.coerce.number().default(4000),

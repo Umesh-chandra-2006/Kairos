@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { shortDate, isOlderVersion, lastAnswer, radarCaption, wordlessText, type PathView } from "./index";
+import { appFileUrl, shortDate, isOlderVersion, lastAnswer, radarCaption, wordlessText, type PathView } from "./index";
 
 describe("isOlderVersion", () => {
   it("compares number by number", () => {
@@ -44,5 +44,11 @@ describe("shortDate", () => {
   it("writes the day before the month, without a leading zero", () => {
     expect(shortDate("2026-12-29")).toBe("Tue 29 Dec");
     expect(shortDate("2027-01-03")).toBe("Sun 3 Jan");
+  });
+});
+
+describe("appFileUrl", () => {
+  it("names one release, never the newest one", () => {
+    expect(appFileUrl("3.1.1")).toBe("https://github.com/Umesh-chandra-2006/Kairos/releases/download/v3.1.1/Kairos.apk");
   });
 });

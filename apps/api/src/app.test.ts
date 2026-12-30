@@ -16,7 +16,7 @@ describe("app", () => {
   it("GET /api/config returns the public settings without signing in", async () => {
     const res = await request(app).get("/api/config");
     expect(res.status).toBe(200);
-    expect(res.body).toEqual({ registrationMode: "open", supportContact: null, audioRetentionDays: 30, maxTakesPerDay: 15, latestAppVersion: null });
+    expect(res.body).toEqual({ registrationMode: "open", supportContact: null, audioRetentionDays: 30, maxTakesPerDay: 15, latestAppVersion: null, latestAppSha256: null });
   });
 
   it("unknown routes return 404 JSON", async () => {

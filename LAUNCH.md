@@ -60,8 +60,9 @@ gh release create v3.1.0 Kairos.apk -R Umesh-chandra-2006/Kairos --target <commi
 
 Raise `versionCode` for every new version and sign with the same key, or it will not install over the old one.
 
-Last step, only after the link above downloads the new file: set `LATEST_APP_VERSION=3.1.0` in `deploy/.env` on the server and restart. Phones with an
-older version (3.1.0 or later; 3.0.0 has no such message) then show "Update available" on Today.
+Last step, only after the link above downloads the new file: set `LATEST_APP_VERSION=3.1.1` and
+`LATEST_APP_SHA256=<sha256sum of that Kairos.apk>` in `deploy/.env` on the server and restart. Always change both together. Phones with an
+older version (3.1.0 or later; 3.0.0 has no such message) then show "Update available" on Today; from 3.1.1 on, the app downloads the file, checks it against the fingerprint and opens Android's install window.
 
 People without Android use the web app at `https://kairos.subspace.codes` in Chrome; it works the same way.
 

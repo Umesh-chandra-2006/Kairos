@@ -107,6 +107,7 @@ export function apiRouter(): Router {
       audioRetentionDays: env.AUDIO_RETENTION_DAYS,
       maxTakesPerDay: env.MAX_TAKES_PER_DAY,
       latestAppVersion: env.LATEST_APP_VERSION || null,
+      latestAppSha256: env.LATEST_APP_SHA256.toLowerCase() || null,
     });
   });
 

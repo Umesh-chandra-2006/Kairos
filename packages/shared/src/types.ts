@@ -175,6 +175,8 @@ export interface AppConfig {
   maxTakesPerDay: number;
   /** Newest phone app to download; null when the server does not say. */
   latestAppVersion: string | null;
+  /** SHA-256 (lower-case hex) of that version's file; null: the app opens the download link instead of installing by itself. */
+  latestAppSha256: string | null;
 }
 
 /** Whether the server has a recording this device sent. */
