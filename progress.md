@@ -542,3 +542,10 @@ Checks: Test alert sent from the server: accepted by ntfy (200). Website shows t
 Decisions: The user invites people tonight.
 Broken/blocked: No account on the server yet, so the APK is still untested on a phone. A server that is fully down sends no alert.
 Next: The user's phone test, then the invites; exclude the user's account from the metrics.
+
+## 2026-12-30 15:59
+Done: The user's phone test of Kairos 3.0.0 against the live server passed; their account is left out of the metrics.
+Checks: Scripted answer (47 s): both ums and the one long pause counted, transcript right but for one missing "the", Strong / Strong / Solid; delivery feedback 9 s, grade 33 s after that; 56 neurons; no errors in the log.
+Decisions: none.
+Broken/blocked: The user looked for playback after one answer; the app offers it only from the second answer in a unit, and says nothing about it before. Phone playback itself is still unheard.
+Next: The user records the question again and plays both; reminder check; invites.
