@@ -175,12 +175,12 @@ export function App() {
       <main className="tab-page">
         {tab === "today" && <TodayScreen user={user} path={path} onStartRep={startRep} onOpenTake={openTake} onReload={loadPath} />}
         {tab === "practice" && (
-          <PracticeScreen path={path} onStartRep={startRep} onReplay={(unitId) => setScreen({ name: "replay", unitId })} onOpenTake={openTake} />
+          <PracticeScreen path={path} onStartRep={startRep} onOpenTake={openTake} />
         )}
         {tab === "progress" && <ProgressScreen path={path} />}
-        {tab === "history" && <HistoryScreen onOpenTake={openTake} />}
+        {tab === "history" && <HistoryScreen path={path} onOpenTake={openTake} onReplay={(unitId) => setScreen({ name: "replay", unitId })} />}
         {tab === "profile" && (
-          <ProfileScreen user={user} path={path} onSettings={() => setScreen({ name: "settings" })} onTour={() => setTouring(true)} onSignedOut={signOut} />
+          <ProfileScreen user={user} onUser={setUser} path={path} onSettings={() => setScreen({ name: "settings" })} onTour={() => setTouring(true)} onSignedOut={signOut} />
         )}
       </main>
     );

@@ -24,7 +24,7 @@
     --surface2: #1f1b12;
     --text: #f5f1e6;
     --muted: #8a8378;
-    --line: #2a2519;
+    --line: #1f1b12;
     --primary: #e3b341;
     --primary-text: #241c08;
     --danger: #e0524a;
@@ -39,7 +39,7 @@
   --surface2: #1f1b12;
   --text: #f5f1e6;
   --muted: #8a8378;
-  --line: #2a2519;
+  --line: #1f1b12;
   --primary: #e3b341;
   --primary-text: #241c08;
   --danger: #e0524a;
@@ -202,7 +202,7 @@ strong,
 }
 
 .logo.big {
-  font-size: 2.2rem;
+  font-size: 1.5rem;
   margin-top: 24px;
 }
 
@@ -515,14 +515,26 @@ strong,
 }
 
 /* ---------------------------------------------------------------- forms and buttons */
-label {
+label:not(.check) {
   display: flex;
   flex-direction: column;
   gap: 6px;
-  font-size: 0.95rem;
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--primary);
+}
+
+label .hint {
+  font-size: 0.87rem;
+  font-weight: 400;
+  letter-spacing: 0;
+  text-transform: none;
 }
 
 label.check {
+  display: flex;
   flex-direction: row;
   align-items: flex-start;
   gap: 10px;
@@ -534,20 +546,38 @@ textarea {
   font: inherit;
   /* Under 16 px, iPhones zoom the page when a field is tapped. */
   font-size: 16px;
+  font-weight: 400;
   color: var(--text);
-  background: var(--bg);
+  background: var(--surface);
   border: 1px solid var(--line);
   border-radius: 7px;
   padding: 10px 14px;
-  min-height: 48px;
+  min-height: 50px;
 }
 
 input[type="checkbox"] {
-  width: 20px;
-  height: 20px;
-  margin-top: 2px;
+  appearance: none;
+  width: 24px;
+  height: 24px;
+  margin: 0;
   flex: none;
-  accent-color: var(--primary);
+  display: grid;
+  place-items: center;
+  border: 2px solid var(--muted);
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+input[type="checkbox"]:checked {
+  background: var(--primary);
+  border-color: var(--primary);
+}
+
+input[type="checkbox"]:checked::after {
+  content: "✓";
+  font-size: 15px;
+  line-height: 1;
+  color: var(--primary-text);
 }
 
 .btn {
@@ -558,7 +588,7 @@ input[type="checkbox"] {
   border: 1px solid var(--line);
   border-radius: 7px;
   padding: 10px 16px;
-  min-height: 48px;
+  min-height: 50px;
   cursor: pointer;
 }
 
@@ -621,6 +651,16 @@ input[type="checkbox"] {
 
 .link.left {
   align-self: flex-start;
+}
+
+.stack > .link:not(.left),
+.page > .link {
+  align-self: center;
+}
+
+.links-row {
+  justify-content: center;
+  gap: 24px;
 }
 
 .link.inline {
@@ -1114,4 +1154,74 @@ li a,
   color: #3a2a00;
   padding: 0 4px;
   border-radius: 4px;
+}
+
+/* ---------------------------------------------------------------- the same small parts as the phone app */
+.name {
+  font-size: 1.27rem;
+  font-weight: 600;
+  line-height: 1.37;
+}
+
+.welcome {
+  font-size: 2.13rem;
+}
+
+.stat.gold strong {
+  color: var(--primary);
+}
+
+.stats.two {
+  grid-template-columns: repeat(2, 1fr);
+}
+
+.wrap {
+  flex-wrap: wrap;
+  gap: 0 16px;
+}
+
+.chevron {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  fill: none;
+  stroke: var(--muted);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.rep-name.open {
+  align-items: center;
+}
+
+.tip {
+  color: var(--muted);
+  text-align: left;
+}
+
+.card.center > .btn {
+  align-self: stretch;
+}
+
+.spinner {
+  width: 26px;
+  height: 26px;
+  border: 3px solid var(--line);
+  border-top-color: var(--primary);
+  border-radius: 999px;
+  animation: spin 0.9s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (min-width: 900px) {
+  /* The sidebar shows the streak already. */
+  .only-phone {
+    display: none;
+  }
 }

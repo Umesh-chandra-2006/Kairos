@@ -1,13 +1,14 @@
 import { useState, type FormEvent } from "react";
 import { CONSENT_LABEL, CONSENT_VERSION, GRADER_REVIEW_LABEL, parseNames, PRIVACY_SUMMARY, type CohortGroup, type PublicUser } from "@kairos/shared";
 import { api, errorMessage } from "../api";
+import { TIME_PATTERN, TimeField } from "./TimeField";
 
 /** Names speech-to-text should expect. Read the text with parseNames. */
 export function NamesInput({ value, onChange }: { value: string; onChange: (text: string) => void }) {
   return (
     <label>
       Names you say in answers
-      <input value={value} onChange={(e) => onChange(e.target.value)} placeholder="College, companies, projects" maxLength={1500} autoComplete="off" />
+      <textarea value={value} onChange={(e) => onChange(e.target.value)} placeholder="College, companies, projects" maxLength={1500} rows={3} autoComplete="off" />
       <span className="hint">Put a comma between names. Your own name is already included.</span>
     </label>
   );
@@ -26,7 +27,7 @@ export function OnboardingScreen({ user, onDone }: { user: PublicUser; onDone: (
   const hasCode = inviteCode.trim() !== "";
   // A code given at sign-up already set the group: the question is skipped.
   const groupSet = user.cohortGroup !== null;
-  const ready = consent && (groupSet || hasCode || group !== null) && reminderTime !== "";
+  const ready = consent && (groupSet || hasCode || group !== null) && TIME_PATTERN.test(reminderTime);
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -64,7 +65,7 @@ export function OnboardingScreen({ user, onDone }: { user: PublicUser; onDone: (
         <section className="card stack">
           <h2>1. Recording and privacy</h2>
           <p>Kairos records your spoken answer so it can be graded.</p>
-          <ul className="privacy">
+          <ul className="privacy hint">
             {PRIVACY_SUMMARY.map((line) => (
               <li key={line}>{line}</li>
             ))}
@@ -103,11 +104,9 @@ export function OnboardingScreen({ user, onDone }: { user: PublicUser; onDone: (
 
         <section className="card stack">
           <h2>{groupSet ? "2" : "3"}. Daily reminder</h2>
-          <label>
-            When should we remind you to do your rep?
-            <input type="time" value={reminderTime} onChange={(e) => setReminderTime(e.target.value)} required />
-          </label>
-          <p className="hint">Reminders are sent by the mobile app. On the web, this is saved for when you install it.</p>
+          <p>When should we remind you to do your rep?</p>
+          <TimeField label="Or type a time (24-hour, HH:MM)" value={reminderTime} onChange={setReminderTime} />
+          <p className="hint">Reminders are sent by the phone app. On the web, this is saved for when you install it.</p>
         </section>
 
         <section className="card stack">

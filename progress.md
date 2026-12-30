@@ -583,3 +583,10 @@ Checks: 265 tests pass, typecheck clean in all packages. Web app driven in Chrom
 Decisions: User approved names, screens, and humming as a limit plus a note. Limit 1.5 s, then Delivery is Solid at most. Radar: average of the last 5, a tie goes to the newest answer. The pilot's replay number still counts only the first-vs-latest comparison; other playback is counted apart. The tour opens after the first result, once per account. New dependency @fontsource/inter: Inter as small files from our own site, no outside font server.
 Broken/blocked: Not in the live app yet: nothing pushed, deployed or published. Phone app not built yet. Humming untested on laughs, singing with words and other people's long ums.
 Next: The user tests the web app on http://localhost:4000; then the phone app, the update message and the APK.
+
+## 2026-12-30 17:57
+Done: After the user's first look at the 3.1 web app: sign-in, setup, Today, Progress, History, Profile and Settings now have the phone app's texts, order and elements (apps/web/src/screens, styles.css). "Hear your progress" removed from Practice; the first-vs-latest comparison opens from History ("Compare with your first").
+Checks: Web build and typecheck clean; changed screens clicked through in Chrome (names, reminder and comparison work).
+Decisions: The user wants "Hear your progress" gone because History covers it. The comparison itself stays, because the PRD's replay number (30% gate) counts it; the new place can lower that number.
+Broken/blocked: The phone still runs 3.0.0, so its radar, tabs and History differ until 3.1 is built there. Local and live databases are separate: rep counts differ.
+Next: The user's yes on the web app; then the phone app with the same screens, the update message and the APK.

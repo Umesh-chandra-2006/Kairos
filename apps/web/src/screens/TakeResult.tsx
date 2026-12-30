@@ -14,10 +14,11 @@ export function TakeResult({ take, source, footer }: { take: TakeView; source: "
         <Player key={take.id} takeId={take.id} durationSec={take.durationSec} hasAudio={take.hasAudio} log={{ source }} />
       </section>
       <section className="card stack">
+        <p className="eyebrow">Feedback</p>
         <h2>{take.status === "graded" ? "Your result" : "Your rep counts"}</h2>
-          <BandBar label="Content" band={take.contentBand} missing={missingBand(take.status)} />
-          <BandBar label="Structure" band={take.structureBand} missing={missingBand(take.status)} />
-          <BandBar label="Delivery" band={take.deliveryBand} missing={take.transcribed ? "not measured" : missingBand(take.status)} />
+        <BandBar label="Content" band={take.contentBand} missing={missingBand(take.status)} />
+        <BandBar label="Structure" band={take.structureBand} missing={missingBand(take.status)} />
+        <BandBar label="Delivery" band={take.deliveryBand} missing={take.transcribed ? "not measured" : missingBand(take.status)} />
         {pending && !take.transcribed && <p className="hint">{RECORDING_WAITS_TEXT}</p>}
         {pending && take.transcribed && <p className="hint">{take.gradeSoon ? GRADE_SOON_TEXT : GRADE_LATER_TEXT}</p>}
         {take.status === "ungraded" && take.transcribed && <p className="hint">{UNGRADED_TEXT}</p>}
@@ -58,9 +59,9 @@ export function FairnessQuestion({ takeId }: { takeId: number }) {
       <p>
         <strong>One question:</strong> the grade felt fair.
       </p>
-      <div className="choice-row">
+      <div className="row">
         {(["agree", "neutral", "disagree"] as const).map((value) => (
-          <button key={value} className="btn" onClick={() => answer(value)}>
+          <button key={value} className="btn small" onClick={() => answer(value)}>
             {value === "agree" ? "Agree" : value === "neutral" ? "Not sure" : "Disagree"}
           </button>
         ))}

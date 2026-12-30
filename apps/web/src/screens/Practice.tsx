@@ -1,7 +1,7 @@
 import { useCallback, useState } from "react";
 import { LOCKED_REP_TEXT, type PathLesson, type PathUnit, type PathView } from "@kairos/shared";
 import { Player } from "../Player";
-import { BandChip, Icon, Toast } from "../ui";
+import { BandChip, Chevron, Icon, Toast } from "../ui";
 
 interface RowProps {
   lesson: PathLesson;
@@ -36,7 +36,7 @@ function RepRow({ lesson, onStart, onOpenTake, onLocked }: RowProps) {
           {take ? (
             <button className="rep-name open" onClick={() => onOpenTake(take.id)}>
               <span>{lesson.name}</span>
-              <span aria-hidden>›</span>
+              <Chevron />
             </button>
           ) : (
             <span className="rep-name">{lesson.name}</span>
@@ -72,7 +72,7 @@ function RepRow({ lesson, onStart, onOpenTake, onLocked }: RowProps) {
   );
 }
 
-function UnitCard({ unit, first, children, onReplay }: { unit: PathUnit; first: boolean; children: React.ReactNode; onReplay: () => void }) {
+function UnitCard({ unit, first, children }: { unit: PathUnit; first: boolean; children: React.ReactNode }) {
   const [tip, setTip] = useState(false);
   const done = unit.lessons.filter((l) => l.status === "done").length;
   return (
@@ -90,11 +90,6 @@ function UnitCard({ unit, first, children, onReplay }: { unit: PathUnit; first: 
           {tip ? "Less" : "More"}
         </button>
       </p>
-      {unit.gradedTakes >= 2 && (
-        <button className="btn small" onClick={onReplay}>
-          Hear your progress
-        </button>
-      )}
       <ul className="reps">{children}</ul>
     </section>
   );
@@ -103,12 +98,11 @@ function UnitCard({ unit, first, children, onReplay }: { unit: PathUnit; first: 
 interface Props {
   path: PathView;
   onStartRep: (lessonId: number) => void;
-  onReplay: (unitId: number) => void;
   onOpenTake: (takeId: number) => void;
 }
 
-/** Every unit and rep of the course: start the open one, try a finished one again, listen, compare. */
-export function PracticeScreen({ path, onStartRep, onReplay, onOpenTake }: Props) {
+/** Every unit and rep of the course: start the open one, try a finished one again, listen. */
+export function PracticeScreen({ path, onStartRep, onOpenTake }: Props) {
   const [locked, setLocked] = useState<string | null>(null);
   const close = useCallback(() => setLocked(null), []);
   return (
@@ -119,7 +113,7 @@ export function PracticeScreen({ path, onStartRep, onReplay, onOpenTake }: Props
       </div>
       <div className="grid units">
         {path.units.map((unit, i) => (
-          <UnitCard key={unit.id} unit={unit} first={i === 0} onReplay={() => onReplay(unit.id)}>
+          <UnitCard key={unit.id} unit={unit} first={i === 0}>
             {unit.lessons.map((lesson) => (
               <RepRow
                 key={lesson.id}

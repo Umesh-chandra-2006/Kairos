@@ -92,7 +92,7 @@ export function Player({ takeId, durationSec, hasAudio, log, autoPlay = false }:
     if (autoPlay) void start.current();
   }, [autoPlay]);
 
-  if (!hasAudio) return <p className="hint">The audio is no longer kept. Your results are.</p>;
+  if (!hasAudio) return <p className="hint">The audio was deleted after 30 days. Your results are kept.</p>;
   const share = durationSec > 0 ? Math.min(1, at / durationSec) : 0;
   return (
     <div>

@@ -1,11 +1,17 @@
 import { useEffect, useState } from "react";
-import { missingBand, type HistoryPage } from "@kairos/shared";
+import { findLesson, missingBand, type HistoryPage, type PathView } from "@kairos/shared";
 import { api, errorMessage } from "../api";
 import { Player } from "../Player";
 import { BandChip, shortDate } from "../ui";
 
 /** Past answers, newest first. Opening one shows it in full, with the button to delete it. */
-export function HistoryScreen({ onOpenTake }: { onOpenTake: (takeId: number) => void }) {
+interface Props {
+  path: PathView;
+  onOpenTake: (takeId: number) => void;
+  onReplay: (unitId: number) => void;
+}
+
+export function HistoryScreen({ path, onOpenTake, onReplay }: Props) {
   const [page, setPage] = useState<HistoryPage | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -28,14 +34,26 @@ export function HistoryScreen({ onOpenTake }: { onOpenTake: (takeId: number) => 
     }
   }
 
+  // The newest answer of each unit offers the comparison with the first one.
+  const compare = new Map<number, number>();
+  for (const take of page?.takes ?? []) {
+    const unit = findLesson(path, take.lessonId)?.unit;
+    if (unit && unit.gradedTakes >= 2 && ![...compare.values()].includes(unit.id)) compare.set(take.id, unit.id);
+  }
+
   return (
     <>
       <div data-tour="history">
         <p className="eyebrow">History</p>
-        <h1>Past answers</h1>
+        <h1>Past answers.</h1>
       </div>
       {!page && !error && <p className="muted">Loading…</p>}
-      {page?.takes.length === 0 && <p className="muted">Do today&apos;s rep to start your history.</p>}
+      {page?.takes.length === 0 && (
+        <section className="card stack">
+          <p className="eyebrow">Nothing here yet</p>
+          <p className="muted">Do today&apos;s rep to start your history.</p>
+        </section>
+      )}
       {page && page.takes.length > 0 && <div className="grid">{page.takes.map((take) => (
         <section className="card stack" key={take.id}>
           <div className="split">
@@ -52,9 +70,16 @@ export function HistoryScreen({ onOpenTake }: { onOpenTake: (takeId: number) => 
             <BandChip label="Delivery" band={take.deliveryBand} missing="not measured" />
           </div>
           <Player takeId={take.id} durationSec={take.durationSec} hasAudio={take.hasAudio} log={{ source: "history" }} />
-          <button className="link left" onClick={() => onOpenTake(take.id)}>
-            See the full feedback ›
-          </button>
+          <div className="split wrap">
+            <button className="link" onClick={() => onOpenTake(take.id)}>
+              See the full feedback ›
+            </button>
+            {compare.has(take.id) && (
+              <button className="link" onClick={() => onReplay(compare.get(take.id)!)}>
+                Compare with your first ›
+              </button>
+            )}
+          </div>
         </section>
       ))}</div>}
       {error && <p className="error">{error}</p>}

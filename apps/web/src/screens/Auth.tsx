@@ -39,14 +39,16 @@ export function AuthScreen({ onSignedIn }: { onSignedIn: (user: PublicUser) => v
 
   return (
     <main className="page">
-      <h1 className="logo big">
-        <img src="/kairos-symbol.svg" alt="" width="44" height="44" />
+      <div className="logo big">
+        <img src="/kairos-symbol.svg" alt="" width="36" height="36" />
         Kairos
-      </h1>
-      <p className="lead">Speak well, daily. One 90-second spoken answer a day.</p>
+      </div>
+      <h1 className="welcome">{mode === "register" ? "Create your account." : "Good to see you again."}</h1>
+      <p className="lead">
+        {mode === "register" ? "Speak well, daily. One 90-second spoken answer a day." : "Your next good answer is waiting."}
+      </p>
 
       <form className="card stack" onSubmit={submit}>
-        <h2>{mode === "register" ? "Create your account" : "Sign in"}</h2>
         {mode === "register" && (
           <label>
             Name
@@ -55,7 +57,7 @@ export function AuthScreen({ onSignedIn }: { onSignedIn: (user: PublicUser) => v
         )}
         <label>
           Email
-          <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" required />
+          <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" placeholder="you@example.com" required />
         </label>
         <label>
           Password
@@ -89,31 +91,26 @@ export function AuthScreen({ onSignedIn }: { onSignedIn: (user: PublicUser) => v
               <input type="checkbox" checked={adult} onChange={(e) => setAdult(e.target.checked)} required />
               <span>{ADULT_LABEL}</span>
             </label>
-            <p className="hint">
-              <a href="/terms" target="_blank" rel="noreferrer">
-                Read the terms of service
-              </a>
-            </p>
           </>
+        )}
+        {mode === "login" && (
+          <button type="button" className="link" onClick={() => setForgot(!forgot)}>
+            Forgot password?
+          </button>
+        )}
+        {mode === "login" && forgot && (
+          <p className="hint">
+            {config?.supportContact
+              ? `Message ${config.supportContact} from the email you signed up with. You will get a new password to sign in with, and can change it in Settings.`
+              : "Ask the person who invited you to reset it. You will get a new password to sign in with, and can change it in Settings."}
+          </p>
         )}
         {error && <p className="error">{error}</p>}
         <button className="btn primary" disabled={busy}>
-          {busy ? "Please wait…" : mode === "register" ? "Create account" : "Sign in"}
+          {busy ? "Please wait…" : mode === "register" ? "Create account" : "Sign in →"}
         </button>
       </form>
 
-      {mode === "login" && (
-        <button className="link" onClick={() => setForgot(!forgot)}>
-          Forgot your password?
-        </button>
-      )}
-      {mode === "login" && forgot && (
-        <p className="hint center">
-          {config?.supportContact
-            ? `Message ${config.supportContact} from the email you signed up with. You will get a new password to sign in with, and can change it in Settings.`
-            : "Ask the person who invited you to reset it. You will get a new password to sign in with, and can change it in Settings."}
-        </p>
-      )}
       <button
         className="link"
         onClick={() => {
@@ -121,14 +118,16 @@ export function AuthScreen({ onSignedIn }: { onSignedIn: (user: PublicUser) => v
           setError(null);
         }}
       >
-        {mode === "register" ? "I already have an account" : "Create a new account"}
+        {mode === "register" ? "Have an account? Sign in" : "New to Kairos? Create an account"}
       </button>
-      <a className="link center" href="/privacy">
-        Privacy notice
-      </a>
-      <a className="link center" href="/terms">
-        Terms of service
-      </a>
+      <div className="row links-row">
+        <a className="link" href="/privacy">
+          Privacy notice
+        </a>
+        <a className="link" href="/terms">
+          Terms of service
+        </a>
+      </div>
     </main>
   );
 }

@@ -45,6 +45,15 @@ export function Icon({ name }: { name: TabName | "lock" }) {
   );
 }
 
+/** Marks a row that opens another screen. */
+export function Chevron() {
+  return (
+    <svg className="chevron" viewBox="0 0 24 24" aria-hidden>
+      <path d="M9 6l6 6-6 6" />
+    </svg>
+  );
+}
+
 /** A band, or `missing` when there is none (yet). */
 export function BandChip({ label, band, missing = "on its way" }: { label: string; band: Band | null; missing?: string }) {
   return (
@@ -67,9 +76,9 @@ export function BandBar({ label, band, missing }: { label: string; band: Band | 
   );
 }
 
-export function Stat({ value, label }: { value: number | string; label: string }) {
+export function Stat({ value, label, gold }: { value: number | string; label: string; gold?: boolean }) {
   return (
-    <div className="stat">
+    <div className={`stat ${gold ? "gold" : ""}`}>
       <strong>{value}</strong>
       <span>{label}</span>
     </div>

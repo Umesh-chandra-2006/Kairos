@@ -153,9 +153,12 @@ export function TodayScreen({ user, path, onStartRep, onOpenTake, onReload }: Pr
 
   return (
     <>
-      <div>
-        <p className="hint">{greeting()}</p>
-        <h1>{user.name}</h1>
+      <div className="split">
+        <div>
+          <p className="hint">{greeting()}</p>
+          <h1 className="name">{user.name}</h1>
+        </div>
+        <span className="pill only-phone">🔥 {path.progress.streak}-day streak</span>
       </div>
 
       <div className="grid today-grid">

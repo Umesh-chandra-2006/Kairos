@@ -223,13 +223,14 @@ export function RepScreen({ userId, path, lessonId, onExit }: { userId: number; 
 
       {phase.name === "checking" && (
         <section className="card stack center">
-          <p className="timer small">Checking for noise…</p>
+          <span className="spinner" aria-hidden />
+          <h2>Checking for noise…</h2>
           <p className="muted">Stay quiet for a moment.</p>
         </section>
       )}
 
       {phase.name === "noisy" && (
-        <section className="card stack center">
+        <section className="card stack">
           <h2>It is noisy here</h2>
           <p>Background noise makes grading unfair. Move somewhere quieter, or hold the microphone closer.</p>
           <button className="btn primary" onClick={() => void beginCheck()}>
@@ -260,13 +261,14 @@ export function RepScreen({ userId, path, lessonId, onExit }: { userId: number; 
 
       {phase.name === "grading" && (
         <section className="card stack center">
-          <p className="timer small">Listening to your answer…</p>
+          <span className="spinner" aria-hidden />
+          <h2>Listening to your answer…</h2>
           <p className="muted">Your delivery feedback comes first. Keep this page open for a moment.</p>
         </section>
       )}
 
       {phase.name === "retry" && (
-        <section className="card stack center">
+        <section className="card stack">
           <h2>Let's try that again</h2>
           <p>{phase.message}</p>
           <p className="hint">This attempt was not graded and does not count against you.</p>
@@ -277,7 +279,7 @@ export function RepScreen({ userId, path, lessonId, onExit }: { userId: number; 
       )}
 
       {phase.name === "error" && (
-        <section className="card stack center">
+        <section className="card stack">
           <p className="error">{phase.message}</p>
           {phase.canResubmit && lastRecordingRef.current && (
             <button className="btn primary" onClick={() => void submit(lastRecordingRef.current!)}>

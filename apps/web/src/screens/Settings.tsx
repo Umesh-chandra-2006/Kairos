@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from "react";
-import { GRADER_REVIEW_LABEL, parseNames, PRIVACY_SUMMARY, SPEECH_CREDIT, type PublicUser } from "@kairos/shared";
+import { GRADER_REVIEW_LABEL, PRIVACY_SUMMARY, SPEECH_CREDIT, type PublicUser } from "@kairos/shared";
 import { api, errorMessage } from "../api";
-import { NamesInput } from "./Onboarding";
+import { TIME_PATTERN, TimeField } from "./TimeField";
 
 interface Props {
   user: PublicUser;
@@ -13,8 +13,6 @@ interface Props {
 export function SettingsScreen({ user, onUser, onBack, onSignedOut }: Props) {
   const [reminderTime, setReminderTime] = useState(user.reminderTime ?? "19:00");
   const [saved, setSaved] = useState(false);
-  const [names, setNames] = useState(user.speechNames.join(", "));
-  const [namesSaved, setNamesSaved] = useState(false);
   const [password, setPassword] = useState("");
   const [confirming, setConfirming] = useState(false);
   const [current, setCurrent] = useState("");
@@ -30,19 +28,6 @@ export function SettingsScreen({ user, onUser, onBack, onSignedOut }: Props) {
     try {
       onUser(await api.updateMe({ reminderTime, timezone: Intl.DateTimeFormat().resolvedOptions().timeZone }));
       setSaved(true);
-    } catch (err) {
-      setError(errorMessage(err));
-    }
-  }
-
-  async function saveNames(event: FormEvent) {
-    event.preventDefault();
-    setError(null);
-    try {
-      const updated = await api.updateMe({ speechNames: parseNames(names) });
-      onUser(updated);
-      setNames(updated.speechNames.join(", "));
-      setNamesSaved(true);
     } catch (err) {
       setError(errorMessage(err));
     }
@@ -81,11 +66,6 @@ export function SettingsScreen({ user, onUser, onBack, onSignedOut }: Props) {
     }
   }
 
-  async function signOut() {
-    await api.logout();
-    onSignedOut();
-  }
-
   async function deleteAccount(event: FormEvent) {
     event.preventDefault();
     setBusy(true);
@@ -108,44 +88,18 @@ export function SettingsScreen({ user, onUser, onBack, onSignedOut }: Props) {
         <span className="eyebrow">Settings</span>
       </header>
 
-      <section className="card stack">
-        <h2>Account</h2>
-        <p>
-          {user.name} · {user.email}
-        </p>
-        <button className="btn" onClick={() => void signOut()}>
-          Sign out
-        </button>
-      </section>
-
       <form className="card stack" onSubmit={saveReminder}>
         <h2>Daily reminder</h2>
-        <label>
-          Remind me at
-          <input
-            type="time"
-            value={reminderTime}
-            onChange={(e) => {
-              setReminderTime(e.target.value);
-              setSaved(false);
-            }}
-            required
-          />
-        </label>
-        <p className="hint">Reminders are sent by the mobile app.</p>
-        <button className="btn">{saved ? "Saved" : "Save"}</button>
-      </form>
-
-      <form className="card stack" onSubmit={saveNames}>
-        <h2>Names</h2>
-        <NamesInput
-          value={names}
-          onChange={(text) => {
-            setNames(text);
-            setNamesSaved(false);
+        <TimeField
+          label="Remind me at (24-hour, HH:MM)"
+          value={reminderTime}
+          onChange={(time) => {
+            setReminderTime(time);
+            setSaved(false);
           }}
         />
-        <button className="btn">{namesSaved ? "Saved" : "Save names"}</button>
+        <p className="hint">Reminders are sent by the phone app.</p>
+        <button className="btn" disabled={!TIME_PATTERN.test(reminderTime)}>{saved ? "Saved" : "Save"}</button>
       </form>
 
       <form className="card stack" onSubmit={changePassword}>
@@ -166,14 +120,14 @@ export function SettingsScreen({ user, onUser, onBack, onSignedOut }: Props) {
           <input type="password" value={repeat} onChange={(e) => setRepeat(e.target.value)} autoComplete="new-password" minLength={8} required />
         </label>
         {passwordMessage && <p className={passwordMessage.ok ? "hint" : "error"}>{passwordMessage.text}</p>}
-        <button className="btn" disabled={busy}>
+        <button className="btn" disabled={busy || current.length === 0 || next.length < 8 || repeat.length === 0}>
           Change password
         </button>
       </form>
 
       <section className="card stack">
         <h2>Your data</h2>
-        <ul className="privacy">
+        <ul className="privacy hint">
           {PRIVACY_SUMMARY.map((line) => (
             <li key={line}>{line}</li>
           ))}
