@@ -414,3 +414,10 @@ Checks: 232 tests pass, database tests included; typecheck clean; web builds. Th
 Decisions: A gap in "(e.g., ...)" is dropped with its brackets; inside a quoted example it becomes dots; elsewhere only the brackets go. "arr[i]" is left alone.
 Broken/blocked: The new instruction has not met a real model yet (1 of the 3 allowed graded reps is left). The user will have the 25 prompts reviewed by Claude, and will test the app personally one last time just before deployment.
 Next: Apply the prompt review to packages/db/src/seed/course1.ts; correct the Oracle size in deploy/README.md; then the user's Oracle server and the hosting/contact/date blanks.
+
+## 2026-12-30 11:17
+Done: The user's prompt review (made with Claude, pasted by the user) applied in full to packages/db/src/seed/course1.ts: 4 rubrics, 3 tips, 12 prompts; same 4 units, 25 prompts and order. course1.test.ts: every unit needs its own line for each band of content and structure, and no delivery words. grader.ts (grader@6): the rubric's own band line decides.
+Checks: typecheck clean; db 4 and server 179 tests pass, database tests included; the update of already stored course text ran on kairos_test.
+Decisions: The review's three checks: the grader already gets the prompt text; nothing parses or shows the rubric; the columns are TEXT. Its extra line on accent, grammar and speech-to-text errors was not added: the grader prompt already says it. Kept as the review suggests: hints in the unit checks, repeated questions, process vs thread instead of an OOP question.
+Broken/blocked: The new rubrics have not met a real model. kairos_v3 gets the new text at the next server start; older dev answers then show under the new wording, and their bands do not compare with new ones. Prompt 4.2 (strength) does not ask for the result that its rubric wants for Strong. Unit 3 is hard for people outside CS and IT: who is invited is the user's choice.
+Next: On the user's OK, try the new rubrics on a real model with a few written answers; correct the Oracle size in deploy/README.md; then the user's Oracle server and the hosting/contact/date blanks.

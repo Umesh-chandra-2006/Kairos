@@ -13,7 +13,7 @@ import { LLMUnavailableError, type ChatJSONProvider, type LLMUsage } from "./llm
  * score anywhere: not in the prompt, not in the schema, not in storage.
  */
 
-export const GRADER_PROMPT_VERSION = "grader@5";
+export const GRADER_PROMPT_VERSION = "grader@6";
 
 /** The only fields a grade keeps from the LLM. `.strict()` rejects extras such as a score. */
 export const llmGradeSchema = z
@@ -48,6 +48,7 @@ Bands:
 - "needs_work": misses most of what the rubric asks for
 - "solid": meets the rubric with clear gaps
 - "strong": meets the rubric fully
+Where the rubric has its own line for a band ("Content, Solid: ..."), that line decides.
 
 Be honest. Do not flatter. A vague or generic answer is "needs_work" even if it is long. Most first attempts are "needs_work" or "solid".
 

@@ -3,6 +3,7 @@ D:\Kairos is the only Kairos codebase (user decision, 2026-12-25). Work is on br
 - [ ] Docker: image builds and passes /health on kairos_test with stub speech and grading (2026-12-27); still untried: the full deploy setup (compose, MySQL container, Caddy), sign-up, a recording, the real speech worker
 - [ ] Terms and privacy: hosting, contact email and date still open; no invites before they are filled in (LAUNCH.md)
 - [ ] Typecheck and tests pass 2026-12-27, not yet seen running: approved wording, NVIDIA credit in both settings screens, "days per week" metric and its tests, AssemblyAI as the server default, backup clean-up first
+- [ ] Try the new rubrics on a real AI model with written answers of known quality: needs the user's OK for the requests
 - [ ] Final test by the user personally, just before deployment (user, 2026-12-30): nothing is deployed before it
 - [ ] Test a restore on the server before the first invite (deploy/README.md)
 - [ ] Deploy guide: Oracle's free ARM server is now 2 cores and 12 GB, not 4 and 24
@@ -60,13 +61,13 @@ Stack (keep v0.2 choices): pnpm 10 workspaces, Node 22, TypeScript, Express 4, z
 - [ ] Higher-paying English-learning markets
 
 ## Blocked
-- [ ] Review of the 25 prompts and 4 rubrics (packages/db/src/seed/course1.ts): written by Claude, needs the user to read and correct
 - [ ] STT benchmark real run: needs ~20+ Indian-English recordings from budget Android phones, each with an exact reference transcript (.txt), from the user
 - [ ] Oracle Cloud server: the user creates the account and the free ARM instance; the deploy files can be finished first
 - [ ] Mobile release: needs the user's Expo login (`npx eas-cli login`) and the server address for the build
 - [ ] Cohort recruitment: user-run (college, batch groups, working freshers)
 
 ## Done
+- [x] Review of the 25 prompts and 4 rubrics, applied (2026-12-30)
 - [x] Delete-one-recording button, seen working on the phone and in the web app (2026-12-30)
 - [x] Tips never show gaps like "[your year]" (2026-12-30)
 - [x] Phone check on test app v5: offline opening, Hindi word, held grade, "pauses not measured", delete button, NVIDIA credit (2026-12-30)

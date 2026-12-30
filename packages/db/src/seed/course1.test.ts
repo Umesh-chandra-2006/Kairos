@@ -20,11 +20,17 @@ describe("Course 1 seed data", () => {
     }
   });
 
-  it("gives every unit a tip and a rubric covering content and structure", () => {
+  it("gives every unit a tip, and a rubric with its own line for each band of content and of structure", () => {
     for (const unit of COURSE_1_UNITS) {
       expect(unit.tip.length).toBeGreaterThan(20);
-      expect(unit.rubric).toMatch(/Content:/);
-      expect(unit.rubric).toMatch(/Structure:/);
+      const lines = unit.rubric.split("\n");
+      for (const half of ["Content", "Structure"]) {
+        for (const band of ["Needs Work", "Solid", "Strong"]) {
+          expect(lines.filter((l) => l.startsWith(`${half}, ${band}: `)), `${unit.skill}: ${half}, ${band}`).toHaveLength(1);
+        }
+      }
+      // Delivery is measured, never judged from the text.
+      expect(unit.rubric).not.toMatch(/\b(pace|pauses?|fillers?|delivery)\b/i);
     }
   });
 
