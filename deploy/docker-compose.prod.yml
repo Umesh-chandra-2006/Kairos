@@ -25,13 +25,13 @@ services:
       DATABASE_URL: mysql://kairos:${MYSQL_PASSWORD}@mysql:3306/kairos
       JWT_SECRET: ${JWT_SECRET}
       CORS_ORIGINS: https://${DOMAIN}
-      # AI grading: free models only. OpenRouter first, then Groq.
+      # AI grading: OpenRouter. Groq only if GROQ_MODELS names a model that passed the grading test.
       OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
       OPENROUTER_MODEL: ${OPENROUTER_MODEL:-nvidia/nemotron-3-ultra-550b-a55b:free}
       OPENROUTER_FALLBACK_MODELS: ${OPENROUTER_FALLBACK_MODELS:-}
       OPENROUTER_DAILY_LIMIT: ${OPENROUTER_DAILY_LIMIT:-50}
       GROQ_API_KEY: ${GROQ_API_KEY:-}
-      GROQ_MODELS: ${GROQ_MODELS:-openai/gpt-oss-120b,qwen/qwen3.8-27b,openai/gpt-oss-20b}
+      GROQ_MODELS: ${GROQ_MODELS:-}
       GROQ_DAILY_LIMIT_PER_MODEL: ${GROQ_DAILY_LIMIT_PER_MODEL:-100}
       HELD_GRADE_RETRY_MINUTES: ${HELD_GRADE_RETRY_MINUTES:-10}
       AI_PROVIDER: auto

@@ -56,8 +56,11 @@ const envSchema = z
     OPENROUTER_DAILY_LIMIT: z.coerce.number().int().min(0).default(50),
     OPENROUTER_TIMEOUT_MS: z.coerce.number().default(30_000),
     GROQ_API_KEY: z.string().optional(),
-    /** Groq models, comma-separated, tried after OpenRouter. Each has its own daily limit on the free plan. */
-    GROQ_MODELS: z.string().default("openai/gpt-oss-120b,qwen/qwen3.8-27b,openai/gpt-oss-20b"),
+    /**
+     * Groq models, comma-separated, tried after OpenRouter. Empty: Groq grades nothing, and reps wait for OpenRouter.
+     * openai/gpt-oss-120b matched 12 of 16 known grades on 2026-12-30, so a model goes here only after passing that test.
+     */
+    GROQ_MODELS: z.string().default(""),
     GROQ_DAILY_LIMIT_PER_MODEL: z.coerce.number().int().min(0).default(100),
     GROQ_TIMEOUT_MS: z.coerce.number().default(30_000),
     /** How often held grades (all providers were at their limit) are retried. */
@@ -111,11 +114,11 @@ const envSchema = z
       ctx.addIssue({ code: "custom", path: ["ASSEMBLYAI_API_KEY"], message: "ASSEMBLYAI_API_KEY is required when ASR_PROVIDER=assemblyai" });
     }
     if (data.NODE_ENV !== "production") return;
-    if (!data.OPENROUTER_API_KEY && !data.GROQ_API_KEY) {
+    if (!data.OPENROUTER_API_KEY && !(data.GROQ_API_KEY && splitList(data.GROQ_MODELS).length > 0)) {
       ctx.addIssue({
         code: "custom",
         path: ["OPENROUTER_API_KEY"],
-        message: "OPENROUTER_API_KEY or GROQ_API_KEY is required in production (LLM grader)",
+        message: "OPENROUTER_API_KEY, or GROQ_API_KEY with GROQ_MODELS, is required in production (LLM grader)",
       });
     }
     if (WEAK_SECRET.test(data.JWT_SECRET)) {

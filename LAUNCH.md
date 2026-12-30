@@ -94,8 +94,8 @@ Forgotten passwords: people message the contact in `SUPPORT_CONTACT`; you run
 
 `k exec api node apps/api/dist/admin.cjs report` (the `k` shortcut is in `deploy/README.md`). Look for:
 
-- **Held grades waiting** above zero for more than a day: the free AI quota is not enough. Add
-  `OPENROUTER_FALLBACK_MODELS` or another Groq model to `deploy/.env`.
+- **Held grades waiting** above zero for more than a day: the free AI quota is not enough. Raise it
+  by buying OpenRouter credits (Known limits). Add another model only after it passes the grading test (`grader-check.ts`).
 - **Given up** above zero: the AI models returned unusable answers 6 times for those reps.
   Check `k logs --since 24h api | grep -i grader`.
 - **Speech-to-text failures** above zero, or **asked to retry** high for one reason: open the logs.
@@ -128,7 +128,8 @@ the first unit, and rerun once.
 - One recording is transcribed at a time. If more than 6 are waiting, people get "Kairos is busy,
   your recording is saved, send it again in a few minutes" and the app keeps it for them. The
   default reminder is 19:00, so that hour is the busiest.
-- The free AI quota covers roughly 250 to 350 grades a day. Past that, reps are held and graded
+- The free OpenRouter plan covers 50 grades a day, too few for 100 people. An account that has bought 10 credits gets
+  1,000 a day (then set `OPENROUTER_DAILY_LIMIT=1000`). Past the limit, reps are held and graded
   later; they still count for the streak.
 - Raw audio is deleted after 30 days; transcripts and grades stay until the recording or the account is deleted.
 - Kairos is for people aged 18 and over (privacy notice).

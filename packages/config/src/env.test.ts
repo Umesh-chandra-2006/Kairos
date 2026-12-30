@@ -47,7 +47,12 @@ describe("loadEnv", () => {
   });
 
   it("accepts a Groq key instead of an OpenRouter key in production", () => {
-    expect(loadEnv({ ...base, NODE_ENV: "production", OPENROUTER_API_KEY: "", GROQ_API_KEY: "gsk-x" }).GROQ_API_KEY).toBe("gsk-x");
+    expect(loadEnv({ ...base, NODE_ENV: "production", OPENROUTER_API_KEY: "", GROQ_API_KEY: "gsk-x", GROQ_MODELS: "a-model" }).GROQ_API_KEY).toBe("gsk-x");
+  });
+
+  it("uses no Groq model unless one is named, so a Groq key alone cannot grade", () => {
+    expect(loadEnv({ ...base, GROQ_API_KEY: "gsk-x", GROQ_MODELS: undefined }).GROQ_MODELS).toBe("");
+    expect(() => loadEnv({ ...base, NODE_ENV: "production", GROQ_API_KEY: "gsk-x", GROQ_MODELS: "" })).toThrow(/GROQ_MODELS/);
   });
 
   it("refuses placeholder JWT secrets and mock providers in production", () => {

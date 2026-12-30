@@ -3,7 +3,8 @@ D:\Kairos is the only Kairos codebase (user decision, 2026-12-25). Work is on br
 - [ ] Docker: image builds and passes /health on kairos_test with stub speech and grading (2026-12-27); still untried: the full deploy setup (compose, MySQL container, Caddy), sign-up, a recording, the real speech worker
 - [ ] Terms and privacy: hosting, contact email and date still open; no invites before they are filled in (LAUNCH.md)
 - [ ] Typecheck and tests pass 2026-12-27, not yet seen running: approved wording, NVIDIA credit in both settings screens, "days per week" metric and its tests, AssemblyAI as the server default, backup clean-up first
-- [ ] Same 8-answer test on the Groq fallback model: needs the user's OK for 16 requests
+- [ ] OpenRouter allows 50 grades a day on the free plan, too few for 100 people: the user decides on credits before the invites
+- [ ] Tips can still suggest invented numbers ("minutes, not days"), and answer 2 (biodata) gets a different structure band between runs: fix both, then the 8 answers again
 - [ ] Before the first invite: grade 3 or 4 real recordings, one with speech-to-text mistakes (user, 2026-12-30)
 - [ ] Final test by the user personally, just before deployment (user, 2026-12-30): nothing is deployed before it
 - [ ] Test a restore on the server before the first invite (deploy/README.md)

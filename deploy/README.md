@@ -167,6 +167,6 @@ backup comes back, so delete it again. Make a fresh backup first (`sh deploy/bac
   Delete that copy before it is 16 days old: the privacy page promises it.
 - **Speed.** Recordings go through this server's speech-to-text model one at a time. On the laptop a
   54-second answer took 11 to 13 s; it has not been timed on a server. `/health` shows `sttQueue`; if it stays above 3, reps wait.
-- **AI quota.** Without bought credits OpenRouter allows 50 grading requests a day in total, and
-  each Groq model 100. When all are used up, reps are held: they still count, delivery shows at
+- **AI quota.** Without bought credits OpenRouter allows 50 grading requests a day in total.
+  Groq is off (`GROQ_MODELS` empty): its model failed the grading test. When the 50 are used up, reps are held: they still count, delivery shows at
   once, and content and structure arrive later. The daily report shows the quota used.
