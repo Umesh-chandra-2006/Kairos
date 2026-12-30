@@ -1,10 +1,4 @@
-import type { ReactNode } from "react";
 import { CONTACT_EMAIL } from "@kairos/shared";
-
-/** Something only the person running Kairos can decide. Shown highlighted, so it cannot go live unnoticed. */
-export function Decide({ children }: { children: ReactNode }) {
-  return <mark className="decide">[To decide: {children}]</mark>;
-}
 
 /** The terms, at /terms. Readable without an account. */
 export function TermsScreen() {
@@ -18,7 +12,7 @@ export function TermsScreen() {
       </header>
       <h1>Terms of Service</h1>
       <p className="hint">
-        Last updated: <Decide>the day the first invite goes out</Decide>
+        Last updated: 30 December 2026
       </p>
       <p className="lead">Kairos is a small, free pilot. By creating an account you agree to these terms.</p>
 
