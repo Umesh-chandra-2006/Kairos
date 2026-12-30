@@ -597,3 +597,10 @@ Checks: 266 tests pass, typecheck clean. The phone app was run in Chrome from a 
 Decisions: The user agreed to the new radar and wants the update message in this version. The message is a card on Today, so it cannot cover a recording.
 Broken/blocked: Not tried on a real phone. Recording was not run in the browser copy (its code is unchanged apart from the rep name). The APK build waits for 2.5 GB of free memory. 3.1 needs the 3.1 server: deploy the server before anyone installs the APK.
 Next: Check the APK (version, signature, address), then ask before push, deploy (backup first), release, and LATEST_APP_VERSION.
+
+## 2026-12-30 18:49
+Done: Update 3.1 is live on the server and in the web app since 2026-12-30 18:48 (f8a32df), with the user's yes; the same commits are on GitHub. Content: humming note and Delivery limit, playback everywhere, Practice tab, tour, rep names, radar average, web app in the phone look. Kairos-3.1.0.apk built, not published.
+Checks: Backup, then migration 0007 on a throwaway copy on the server (removed): all rows kept. After the update: health ok, pages 200, 1 user, 3 answers, 12 events as before, 25 of 25 names, no errors in the log, speech worker ready. APK: 3.1.0 (2), same signing key as 3.0.0, live address, no secrets inside.
+Decisions: The user did not share 3.0.0 with anyone, so the pilot starts on 3.1: no number changes in the middle of it.
+Broken/blocked: 3.1.0 not tried on a phone yet. LATEST_APP_VERSION is empty, so no update message. The user suggests an in-app update (download and install) as 3.1.1; waiting for the answer on doing it before the invites.
+Next: The user installs the 3.1.0 APK and tries a recording, humming, playback and the reminder; then 3.1.1 or the release.
