@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { CONTACT_EMAIL } from "@kairos/shared";
 
 /** Something only the person running Kairos can decide. Shown highlighted, so it cannot go live unnoticed. */
 export function Decide({ children }: { children: ReactNode }) {
@@ -94,7 +95,7 @@ export function TermsScreen() {
         <h2>Changes and contact</h2>
         <p>If these terms change in a way that matters, we will tell you before the change applies.</p>
         <p>
-          Questions: <Decide>a contact email you check</Decide>.
+          Questions: <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>.
         </p>
       </section>
     </main>

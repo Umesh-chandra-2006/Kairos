@@ -325,7 +325,7 @@ async function submitNew(db: DB, input: SubmitInput, now: Date): Promise<SubmitT
           date: repDate,
           status: "retry",
           retryReason: gate.reason,
-          transcript: asr.transcript.slice(0, 5000),
+          transcript: "", // it is never shown in History, so the user could not delete it
           durationSec: durationMs / 1000,
           asrModel: asr.modelVersion,
           gradeMs: Date.now() - started,

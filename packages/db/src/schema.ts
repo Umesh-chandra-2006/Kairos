@@ -56,7 +56,7 @@ export const users = mysqlTable(
     timezone: varchar("timezone", { length: 64 }).default("Asia/Kolkata").notNull(),
     /** When the user accepted audio recording and 30-day storage. */
     consentAt: timestamp("consentAt"),
-    /** Which wording of the consent they accepted. 1: recordings stay on the Kairos server. 2: AssemblyAI may turn them into text. */
+    /** Which wording of the consent they accepted. 1: recordings stay on the Kairos server. 2: AssemblyAI may turn them into text. 3: names Cloudflare as the grader. */
     consentVersion: int("consentVersion").default(1).notNull(),
     /** Names the user says in answers (college, companies, projects), so speech-to-text spells them right. */
     speechNames: json("speechNames").$type<string[]>(),

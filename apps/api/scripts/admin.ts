@@ -6,6 +6,7 @@
 //   report                    what happened in the last 24 hours (users, reps, held grades, AI quota, errors)
 //   users                     every account: group, signup, reps, last rep, flags
 //   reset-password <email>    sets a new random password and prints it; signs the user out everywhere
+//   delete-account <email>    deletes the account and all its recordings, for people who ask by email; add --yes to do it
 //   exclude <email>           leaves a test or team account out of the kill-gate metrics
 //   include <email>           undoes exclude
 //   invite-codes              the invite codes for each group and how many users each group has
@@ -18,6 +19,7 @@ import { closeDb, getDb } from "@kairos/db/client";
 import { events, llmUsage, takes, users } from "@kairos/db/schema";
 import { median } from "../src/services/metrics";
 import { authService } from "../src/services/auth.service";
+import { userService } from "../src/services/user.service";
 import { chainTargets } from "../src/services/llm";
 import { MAX_HELD_ATTEMPTS } from "../src/services/heldLimits";
 import { logger } from "../src/lib/logger";
@@ -173,6 +175,18 @@ async function resetPassword(email: string | undefined): Promise<void> {
   console.log("Send it to them privately and ask them to change it in Settings > Change password.");
 }
 
+async function deleteAccount(email: string | undefined, sure: boolean): Promise<void> {
+  const user = await findUser(email);
+  const [reps] = await db.select({ n: count() }).from(takes).where(eq(takes.userId, user.id));
+  if (!sure) {
+    console.log(`${user.email}: signed up ${user.createdAt.toISOString().slice(0, 10)}, ${reps?.n ?? 0} recordings sent. Nothing is deleted yet.`);
+    console.log("First make sure the request came from this email address. Then run the same command with --yes at the end. It cannot be undone.");
+    return;
+  }
+  await userService.removeAccount(db, user.id);
+  console.log(`Deleted ${user.email} and everything they recorded. Backup copies of the text are gone after about 16 days.`);
+}
+
 async function setExcluded(email: string | undefined, excluded: boolean): Promise<void> {
   const user = await findUser(email);
   await db.update(users).set({ excludeFromMetrics: excluded }).where(eq(users.id, user.id));
@@ -193,7 +207,7 @@ async function inviteCodes(): Promise<void> {
 }
 
 async function main(): Promise<void> {
-  const [command, arg] = process.argv.slice(2);
+  const [command, arg, flag] = process.argv.slice(2);
   try {
     switch (command) {
       case "report":
@@ -202,6 +216,8 @@ async function main(): Promise<void> {
         return await listUsers();
       case "reset-password":
         return await resetPassword(arg);
+      case "delete-account":
+        return await deleteAccount(arg, flag === "--yes");
       case "exclude":
         return await setExcluded(arg, true);
       case "include":
@@ -209,7 +225,7 @@ async function main(): Promise<void> {
       case "invite-codes":
         return await inviteCodes();
       default:
-        console.log("Commands: report | users | reset-password <email> | exclude <email> | include <email> | invite-codes");
+        console.log("Commands: report | users | reset-password <email> | delete-account <email> [--yes] | exclude <email> | include <email> | invite-codes");
         process.exitCode = command ? 1 : 0;
     }
   } finally {

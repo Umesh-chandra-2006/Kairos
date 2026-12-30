@@ -113,6 +113,7 @@ Shortcut for the commands below: `alias k='docker compose -f /srv/kairos/deploy/
 | Last 24 hours: users, reps, held grades, AI quota, errors | `k exec api node apps/api/dist/admin.cjs report` |
 | Every account | `k exec api node apps/api/dist/admin.cjs users` |
 | Forgotten password (prints a new one to send privately) | `k exec api node apps/api/dist/admin.cjs reset-password <email>` |
+| Deletion request by email (shows the account; add `--yes` to delete) | `k exec api node apps/api/dist/admin.cjs delete-account <email>` |
 | Leave a test account out of the metrics | `k exec api node apps/api/dist/admin.cjs exclude <email>` |
 | Invite codes and group sizes | `k exec api node apps/api/dist/admin.cjs invite-codes` |
 | Kill-gate metrics | `k exec api node apps/api/dist/metrics.cjs` (add `--csv` for a spreadsheet) |
@@ -153,8 +154,8 @@ cd /srv/kairos
 gunzip -c /srv/kairos-backups/kairos-<date>.sql.gz | docker compose -f deploy/docker-compose.prod.yml --env-file deploy/.env exec -T mysql sh -c 'mysql -ukairos -p"$MYSQL_PASSWORD" kairos'
 ```
 
-This replaces the current data with the backup's. The text of recordings people deleted since that
-backup comes back, so delete it again. Make a fresh backup first (`sh deploy/backup.sh`).
+This replaces the current data with the backup's. Accounts and the text of recordings that people deleted
+since that backup come back, so delete them again. Make a fresh backup first (`sh deploy/backup.sh`).
 
 ## Things to know
 

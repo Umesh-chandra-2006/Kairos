@@ -12,7 +12,7 @@ import { authService } from "../services/auth.service";
 import { logEvent } from "../services/events.service";
 import { pathService } from "../services/path.service";
 import { HISTORY_PAGE_MAX, takeService, toTakeView } from "../services/take.service";
-import { CLOUD_SPEECH_CONSENT, getUser, userService } from "../services/user.service";
+import { getUser, LATEST_CONSENT, userService } from "../services/user.service";
 
 /** ~90 seconds of compressed 16 kHz speech is well under 1 MB; 6 MB leaves room for uncompressed fallbacks. */
 export const MAX_AUDIO_BYTES = 6 * 1024 * 1024;
@@ -39,7 +39,7 @@ const refreshSchema = z.object({ refreshToken: z.string().min(10).max(400) });
 
 const onboardingSchema = z.object({
   consent: z.literal(true).optional(),
-  consentVersion: z.number().int().min(1).max(CLOUD_SPEECH_CONSENT).optional(),
+  consentVersion: z.number().int().min(1).max(LATEST_CONSENT).optional(),
   speechNames: z
     .array(
       z

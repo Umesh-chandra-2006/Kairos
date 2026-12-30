@@ -166,8 +166,9 @@ export type SurveyAnswer = "agree" | "neutral" | "disagree";
 /**
  * The wording of PRIVACY_SUMMARY that people agree to. Raise it when what happens to a recording
  * changes: the apps then ask again. The server sends recordings to AssemblyAI only from version 2 on.
+ * 3: Cloudflare grades the text, and when the person who runs Kairos may open a recording.
  */
-export const CONSENT_VERSION = 2;
+export const CONSENT_VERSION = 3;
 
 /** The box to tick on the setup screen, worded once for both apps. */
 export const CONSENT_LABEL = "I agree to my answers being recorded, sent to AssemblyAI to be turned into text, and graded this way.";
@@ -178,11 +179,15 @@ export const ADULT_LABEL = "I am 18 or over, and I agree to the terms of service
 export const GRADER_REVIEW_LABEL =
   "Optional: the person who runs Kairos may read the text of my answers, only to check that the grading is fair. Kairos works the same if I leave this empty.";
 
+/** Where people send questions and deletion requests. */
+export const CONTACT_EMAIL = "thirumaniumeshchandra2006@gmail.com";
+
 export const PRIVACY_SUMMARY = [
-  "Your voice recording is stored on the Kairos server for 30 days, then deleted. In the app, only you can play it.",
-  "To turn it into text, Kairos sends the recording, your name and the names you list to AssemblyAI's servers in Europe. AssemblyAI says it does not train on them. Kairos has the copy deleted as soon as the text is ready.",
-  "To grade content and structure, the text of your answer (not the audio) goes to an AI model at Cloudflare. That includes your name if you say it. Cloudflare says it does not keep the text or train on it.",
-  "We keep your transcripts, speaking stats and grades so you can see your progress. You can delete one recording from History, or everything with Settings, Delete my account. Backup copies of the text are gone after about 16 days.",
+  "Kairos stores your voice recording on its server for 30 days, then deletes it. Other users cannot hear it. The person who runs Kairos opens a recording only to fix a problem or when you ask for help.",
+  "To turn it into text, Kairos sends the recording, your name and any names you added for correct spelling to AssemblyAI's servers in Europe. AssemblyAI says it does not train on them. Kairos asks it to delete its copy as soon as the text is ready.",
+  "To grade your answer, Kairos sends the question and your text, but not the audio, to an AI model at Cloudflare. This includes any personal details you say. Cloudflare says it does not train on the text and does not normally keep it.",
+  "Kairos keeps your text, speaking stats and grades so you can see your progress. You can delete one recording in History, or everything in Settings. Backup copies of the text are gone after about 16 days.",
+  `You must be 18 or older to use Kairos. For questions or deletion requests, write to ${CONTACT_EMAIL}.`,
 ] as const;
 
 /** The question before one recording is deleted, worded once for both apps. */

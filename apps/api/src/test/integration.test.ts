@@ -292,6 +292,8 @@ describe.skipIf(!ready)("API with database", () => {
     }
     const rows = await getDb().select().from(takes).where(eq(takes.userId, id));
     expect(rows.every((t) => t.status === "retry" && t.contentBand === null && t.audioKey === null && t.xpAwarded === 0)).toBe(true);
+    // Such a recording is not in History, so nothing the user said may stay.
+    expect(rows.every((t) => t.transcript === "")).toBe(true);
     const [prog] = await getDb().select().from(progress).where(eq(progress.userId, id));
     expect(prog?.xp ?? 0).toBe(0);
     expect(await fs.readdir(audioDir).then((d) => d.includes(`u${id}`))).toBe(false);
@@ -1000,7 +1002,7 @@ describe.skipIf(!ready)("API with database", () => {
       const saved = await patch({ speechNames: [" Anurag University ", "Arcanis"] });
       expect(saved.body.user.speechNames).toEqual(["Anurag University", "Arcanis"]);
       expect((await patch({ speechNames: ["one two three four five six seven"] })).status).toBe(400);
-      expect((await patch({ consent: true, consentVersion: 3 })).status).toBe(400);
+      expect((await patch({ consent: true, consentVersion: 4 })).status).toBe(400);
 
       await postTake(token, lessonIds[0]!);
       expect(heard[0]).toEqual({ terms: ["Asha", "Anurag University", "Arcanis"], cloudAllowed: false });
@@ -1098,6 +1100,20 @@ describe.skipIf(!ready)("API with database", () => {
     expect(after).toEqual(before);
     expect(await fs.readdir(path.join(audioDir, `u${owner.id}`))).toHaveLength(1);
     await request(app).get(`/api/takes/${takeId}/audio`).set("Authorization", `Bearer ${owner.token}`).expect(200);
+  });
+
+  it("still deletes an answer's text and grade after its audio is gone", async () => {
+    const { token } = await register();
+    await onboard(token);
+    const auth = { Authorization: `Bearer ${token}` };
+    const takeId = (await postTake(token, lessonIds[0]!)).body.take.id as number;
+    expect((await deleteExpiredAudio(getDb(), new Date(Date.now() + 31 * 86_400_000))).deleted).toBe(1);
+    const history = async () => (await request(app).get("/api/takes").set(auth)).body.takes;
+    expect(await history()).toMatchObject([{ id: takeId, hasAudio: false }]);
+    await request(app).delete(`/api/takes/${takeId}`).set(auth).expect(204);
+    expect(await history()).toEqual([]);
+    const [row] = await getDb().select().from(takes).where(eq(takes.id, takeId));
+    expect(row).toMatchObject({ transcript: "", contentBand: null, structureBand: null, deliveryBand: null, actionItem: null, wpm: null });
   });
 
   it("never grades a held recording after it was deleted", async () => {

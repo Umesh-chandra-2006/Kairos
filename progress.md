@@ -472,3 +472,10 @@ Checks: grader@9 on Gemma 24 of 24, no invented facts, 1,211 tokens in, 2,736 ou
 Decisions: One request per rep is enforced by the database (gradingStartedAt), also across a restart: a claim counts for 310 s, a request may take 240 s. OpenRouter is not tried next to Cloudflare, also not on this PC. Up to 8 fresh reps are graded at once.
 Broken/blocked: No backup model. Privacy wording not approved yet. Contact and server country open.
 Next: Phone build v6, install, user's test.
+
+## 2026-12-30 12:38
+Done: User's pop-up text and contact address in both apps; full privacy page, terms contact, server guide to match (types.ts, Privacy.tsx, Terms.tsx). Consent version 3, so everyone is asked again. Checked every sentence against the code and fixed: text of recordings that had to be redone is no longer stored; admin command delete-account for requests by email; Android cloud backup off (app.json and the generated manifest).
+Checks: Server 194, config 12, shared 41, db 4 tests pass, typecheck clean, web app builds. New test: an answer's text and grade can be deleted after its audio is gone. delete-account tried on the test database.
+Decisions: Contact is a constant in packages/shared, so the pop-up works without the server. When a recording may be opened is a promise by the person who runs Kairos, not something the code enforces.
+Broken/blocked: Server city and country, and the terms date, are still "To decide".
+Next: User approves the final text, then phone build v6.

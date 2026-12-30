@@ -18,11 +18,10 @@ whether a bigger speech-to-text model is worth its slower speed on Indian-accent
 
 ## Before inviting anyone
 
-**No invite goes out while anything on `/terms` or `/privacy` still shows "[To decide: ...]".** Three are left:
+**No invite goes out while anything on `/terms` or `/privacy` still shows "[To decide: ...]".** Two are left:
 
-1. Hosting company and region (`Privacy.tsx`)
-2. Contact email (`Terms.tsx`, and `SUPPORT_CONTACT` in `deploy/.env`, which fills in `Privacy.tsx`)
-3. Date of the terms: the day of the first invite (`Terms.tsx`)
+1. Server city and country (`Privacy.tsx`; it names Oracle, so change that too if the server is somewhere else)
+2. Date of the terms: the day of the first invite (`Terms.tsx`)
 
 Decided on 2026-12-25: run by Umesh Chandra Tirumani, an individual, Hyderabad; 18 and over, confirmed at sign-up;
 Hyderabad courts; answers are read only to check the grader, and only for users with `graderReviewAt` set.

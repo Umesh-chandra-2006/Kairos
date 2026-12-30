@@ -9,6 +9,8 @@ import { toPublicUser, type PublicUser } from "./auth.service";
 
 /** From this consent wording on, a recording may be sent to AssemblyAI. Earlier users' recordings stay on the server. */
 export const CLOUD_SPEECH_CONSENT = 2;
+/** The newest wording the apps can show (CONSENT_VERSION in packages/shared). */
+export const LATEST_CONSENT = 3;
 
 export function cloudSpeechAllowed(user: User): boolean {
   return user.consentAt !== null && user.consentVersion >= CLOUD_SPEECH_CONSENT;
@@ -102,6 +104,12 @@ export const userService = {
     if (!(await verifyPassword(password, user.passwordHash))) {
       throw AppError.forbidden("Wrong password");
     }
+    await this.removeAccount(db, userId);
+  },
+
+  /** Removes an account and all it recorded. Also for people who ask by email (admin.ts, delete-account). */
+  async removeAccount(db: DB, userId: number): Promise<void> {
+    const user = await getUser(db, userId);
     const reps = await db
       .selectDistinct({ date: takes.date })
       .from(takes)
