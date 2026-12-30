@@ -12,6 +12,7 @@ import { bandDelivery, capWords, computeDeliveryStats, MAX_TAKE_MS } from "./del
 import { logEvent } from "./events.service";
 import { gradeContentAndStructure, GraderUnavailableError, heldActionItem, mergeGrade, type LLMGrade } from "./grader";
 import { MAX_HELD_ATTEMPTS } from "./heldLimits";
+import { RECORDING_HELD_TEXT } from "./heldRecordings";
 import { getLLMProvider } from "./llm";
 import type { LLMUsage } from "./llm/types";
 import { getOrCreateProgress, pathService } from "./path.service";
@@ -43,6 +44,8 @@ export interface TakeView {
   deliveryBand: Band | null;
   actionItem: string;
   transcript: string;
+  /** False: speech-to-text has not worked on this recording, so nothing is measured (yet, while "pending"). */
+  transcribed: boolean;
   /** False once the raw audio has been deleted (30 days) or was never stored. */
   hasAudio: boolean;
 }
@@ -109,6 +112,7 @@ export function toTakeView(take: Take): TakeView {
     deliveryBand: take.deliveryBand,
     actionItem: take.actionItem ?? "",
     transcript: take.transcript,
+    transcribed: take.asrModel !== null,
     hasAudio: Boolean(take.audioKey) && !take.audioDeletedAt,
   };
 }
@@ -217,6 +221,62 @@ async function submitNew(db: DB, input: SubmitInput, now: Date): Promise<SubmitT
   const { lesson, unit } = await pathService.getRecordableLesson(db, input.userId, input.lessonId, repDate);
   await logEvent(db, { userId: user.id, type: "record", date: repDate, meta: { lessonId: lesson.id, bytes: input.audio.length, ...(repDate === today ? {} : { sentOn: today }) } });
 
+  const courseId = unit.courseId;
+  /** Saves the audio and a rep that counts: XP and streak now, whatever is still to come. Null when this recording was already saved. */
+  const countRep = async (values: Partial<typeof takes.$inferInsert> & Pick<typeof takes.$inferInsert, "status" | "transcript" | "durationSec">): Promise<number | null> => {
+    const audioKey = newAudioKey(user.id);
+    await getAudioStorage().put(audioKey, input.audio);
+    await getOrCreateProgress(db, user.id, courseId);
+    try {
+      return await db.transaction(async (tx) => {
+        const [row] = await tx
+          .insert(takes)
+          .values({
+            ...values,
+            userId: user.id,
+            lessonId: lesson.id,
+            unitId: unit.id,
+            date: repDate,
+            xpAwarded: XP_PER_REP,
+            audioKey,
+            audioMime: input.mimeType.slice(0, 80),
+            gradeMs: Date.now() - started,
+            clientKey: input.clientKey ?? null,
+          })
+          .$returningId();
+        const days = await tx
+          .selectDistinct({ date: takes.date })
+          .from(takes)
+          .innerJoin(units, eq(takes.unitId, units.id))
+          .where(and(eq(takes.userId, user.id), eq(units.courseId, courseId), inArray(takes.status, COUNTED)));
+        const streak = streakFromDates(days.map((d) => d.date));
+        await tx
+          .update(progress)
+          .set({
+            xp: sql`${progress.xp} + ${XP_PER_REP}`,
+            streak: streak.streak,
+            longestStreak: streak.longestStreak,
+            freezesRemaining: streak.freezesRemaining,
+            lastActiveDate: streak.lastActiveDate,
+            lastFreezeRefill: streak.lastFreezeRefill,
+            currentUnitId: unit.id,
+          })
+          .where(and(eq(progress.userId, user.id), eq(progress.courseId, courseId)));
+        return row!.id;
+      });
+    } catch (err) {
+      // Do not leave an audio file with no take row pointing at it.
+      await getAudioStorage().delete(audioKey);
+      if (input.clientKey && isDuplicateKey(err)) return null;
+      throw err;
+    }
+  };
+  const alreadySaved = async (): Promise<SubmitTakeResult> => {
+    const existing = input.clientKey ? await findByClientKey(db, user.id, input.clientKey) : undefined;
+    if (!existing) throw new Error("A recording was refused as a duplicate, but the first one is missing");
+    return resultForExisting(db, existing, courseId, now);
+  };
+
   let asr: ASRResult;
   const sttStarted = Date.now();
   try {
@@ -227,18 +287,22 @@ async function submitNew(db: DB, input: SubmitInput, now: Date): Promise<SubmitT
     });
   } catch (err) {
     const busy = err instanceof ASRBusyError;
-    if (busy) logger.warn({ waiting: err.waiting }, "Speech-to-text busy; recording turned away");
-    else logger.error({ err }, "Speech-to-text failed");
-    await logEvent(db, {
-      userId: user.id,
-      type: "stt_failed",
-      date: repDate,
-      meta: { lessonId: lesson.id, reason: busy ? "busy" : "error" },
-    }).catch(() => {});
-    // The apps keep the recording and offer to send it again.
-    throw AppError.graderUnavailable(
-      busy ? "Kairos is busy right now, with many people recording at once." : "We could not process that recording just now.",
-    );
+    if (busy) logger.warn({ waiting: err.waiting }, "Speech-to-text busy; the recording waits");
+    else logger.error({ err }, "Speech-to-text failed; the recording waits");
+    // Whatever went wrong, nobody records twice: the rep counts now and the text comes later (heldRecordings.ts).
+    const takeId = await countRep({ status: "pending", transcript: "", durationSec: 0, actionItem: RECORDING_HELD_TEXT, heldAt: now });
+    if (takeId === null) return alreadySaved();
+    const reason = busy ? "busy" : "error";
+    await logEvent(db, { userId: user.id, type: "stt_failed", date: repDate, takeId, meta: { lessonId: lesson.id, reason } });
+    await logEvent(db, { userId: user.id, type: "grade_held", date: repDate, takeId, meta: { lessonId: lesson.id, reason: "speech_to_text" } });
+    const [take] = await db.select().from(takes).where(eq(takes.id, takeId));
+    return {
+      status: "held",
+      take: toTakeView(take!),
+      xpAwarded: XP_PER_REP,
+      progress: await progressView(db, user.id, courseId, today),
+      askSurvey: false,
+    };
   }
 
   const sttMs = Date.now() - sttStarted;
@@ -302,77 +366,28 @@ async function submitNew(db: DB, input: SubmitInput, now: Date): Promise<SubmitT
   }
   const grade = llm ? mergeGrade(llm.grade, stats) : null;
 
-  const audioKey = newAudioKey(user.id);
-  await getAudioStorage().put(audioKey, input.audio);
-
-  const courseId = unit.courseId;
-  await getOrCreateProgress(db, user.id, courseId);
   const gradeMs = Date.now() - started;
-
-  let takeId: number;
-  try {
-    takeId = await db.transaction(async (tx) => {
-      const [row] = await tx
-        .insert(takes)
-        .values({
-          userId: user.id,
-          lessonId: lesson.id,
-          unitId: unit.id,
-          date: repDate,
-          status: grade ? "graded" : "pending",
-          transcript,
-          durationSec: stats.durationSec,
-          wpm: stats.wpm,
-          fillers: stats.fillers,
-          pauses: stats.pauses,
-          contentBand: grade?.contentBand ?? null,
-          structureBand: grade?.structureBand ?? null,
-          deliveryBand: grade?.deliveryBand ?? bandDelivery(stats),
-          actionItem: grade?.actionItem ?? heldActionItem(stats),
-          xpAwarded: XP_PER_REP,
-          audioKey,
-          audioMime: input.mimeType.slice(0, 80),
-          asrModel: asr.modelVersion,
-          llmModel: llm?.model.slice(0, 160) ?? null,
-          llmPromptTokens: llm?.usage?.promptTokens ?? null,
-          llmCompletionTokens: llm?.usage?.completionTokens ?? null,
-          llmCostUsd: llm?.usage?.costUsd ?? null,
-          gradeMs,
-          clientKey: input.clientKey ?? null,
-          gradeAttempts: heldReason === "failed" ? 1 : 0,
-          gradedAt: grade ? now : null,
-          heldAt: grade ? null : now,
-        })
-        .$returningId();
-      const days = await tx
-        .selectDistinct({ date: takes.date })
-        .from(takes)
-        .innerJoin(units, eq(takes.unitId, units.id))
-        .where(and(eq(takes.userId, user.id), eq(units.courseId, courseId), inArray(takes.status, COUNTED)));
-      const streak = streakFromDates(days.map((d) => d.date));
-      await tx
-        .update(progress)
-        .set({
-          xp: sql`${progress.xp} + ${XP_PER_REP}`,
-          streak: streak.streak,
-          longestStreak: streak.longestStreak,
-          freezesRemaining: streak.freezesRemaining,
-          lastActiveDate: streak.lastActiveDate,
-          lastFreezeRefill: streak.lastFreezeRefill,
-          currentUnitId: unit.id,
-        })
-        .where(and(eq(progress.userId, user.id), eq(progress.courseId, courseId)));
-      return row!.id;
-    });
-  } catch (err) {
-    // Do not leave an audio file with no take row pointing at it.
-    await getAudioStorage().delete(audioKey);
-    if (input.clientKey && isDuplicateKey(err)) {
-      const existing = await findByClientKey(db, user.id, input.clientKey);
-      if (existing) return resultForExisting(db, existing, courseId, now);
-    }
-    throw err;
-  }
+  const takeId = await countRep({
+    status: grade ? "graded" : "pending",
+    transcript,
+    durationSec: stats.durationSec,
+    wpm: stats.wpm,
+    fillers: stats.fillers,
+    pauses: stats.pauses,
+    contentBand: grade?.contentBand ?? null,
+    structureBand: grade?.structureBand ?? null,
+    deliveryBand: grade?.deliveryBand ?? bandDelivery(stats),
+    actionItem: grade?.actionItem ?? heldActionItem(stats),
+    asrModel: asr.modelVersion,
+    llmModel: llm?.model.slice(0, 160) ?? null,
+    llmPromptTokens: llm?.usage?.promptTokens ?? null,
+    llmCompletionTokens: llm?.usage?.completionTokens ?? null,
+    llmCostUsd: llm?.usage?.costUsd ?? null,
+    gradeAttempts: heldReason === "failed" ? 1 : 0,
+    gradedAt: grade ? now : null,
+    heldAt: grade ? null : now,
+  });
+  if (takeId === null) return alreadySaved();
 
   if (grade) {
     await logEvent(db, {

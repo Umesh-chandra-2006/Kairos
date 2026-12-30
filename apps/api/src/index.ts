@@ -2,10 +2,12 @@ import { getEnv } from "@kairos/config";
 import { getDb, runMigrations, seedCourse1 } from "@kairos/db";
 import { createApp } from "./app";
 import { logger } from "./lib/logger";
-import { warmUpASR } from "./services/asr";
+import { assemblyAIClient, warmUpASR } from "./services/asr";
 import { startAudioRetentionJob } from "./services/audioRetention";
-import { GradeAlert, postAlert } from "./services/gradeAlert";
-import { startHeldGradeJob } from "./services/heldGrades";
+import { graderAllowanceResetAt } from "./services/llm";
+import { OpsAlerts, postAlert } from "./services/opsAlerts";
+import { retryDeletions } from "./services/sttDeletions";
+import { startHeldJob } from "./services/heldGrades";
 
 async function main() {
   const env = getEnv();
@@ -20,9 +22,14 @@ async function main() {
   createApp().listen(env.PORT, () => {
     logger.info({ port: env.PORT, env: env.NODE_ENV }, "Kairos API listening");
     startAudioRetentionJob(db);
-    const alert = env.ALERT_URL ? new GradeAlert(db, postAlert(env.ALERT_URL), env.ALERT_HELD_MINUTES) : null;
-    if (!alert) logger.warn({}, "ALERT_URL is empty: nobody is told when grades wait too long");
-    startHeldGradeJob(db, env.HELD_GRADE_RETRY_MINUTES, alert);
+    const alerts = env.ALERT_URL ? new OpsAlerts(db, postAlert(env.ALERT_URL), env.ALERT_HELD_MINUTES, graderAllowanceResetAt) : null;
+    if (!alerts) logger.warn({}, "ALERT_URL is empty: nobody is told when grades wait too long");
+    const assemblyAI = env.ASSEMBLYAI_API_KEY ? assemblyAIClient() : null;
+    startHeldJob(db, {
+      intervalMinutes: env.HELD_GRADE_RETRY_MINUTES,
+      alerts,
+      retryDeletions: assemblyAI ? () => retryDeletions(db, (id) => assemblyAI.remove(id)) : undefined,
+    });
     warmUpASR().catch((err) => logger.error({ err }, "Speech-to-text could not start; recordings will fail until it does"));
   });
 }

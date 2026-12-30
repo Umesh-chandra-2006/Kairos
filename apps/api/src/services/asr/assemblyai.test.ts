@@ -115,7 +115,9 @@ describe("AssemblyAIClient", () => {
       if (init.method === "POST") return reply({ id: "t1", status: "queued" });
       return reply(statuses.length > 1 ? statuses.shift() : statuses[0]);
     }) as unknown as typeof fetch;
-    return { calls, client: new AssemblyAIClient(impl, 5) };
+    const held = new Set<string>();
+    const log = { created: async (id: string) => void held.add(id), deleted: async (id: string) => void held.delete(id) };
+    return { calls, held, client: new AssemblyAIClient(impl, 5, log) };
   }
   const deletes = (calls: Call[]) => calls.filter((c) => c.method === "DELETE").length;
 
@@ -143,6 +145,18 @@ describe("AssemblyAIClient", () => {
     await vi.waitFor(() => expect(deletes(calls)).toBe(3));
     await new Promise((r) => setTimeout(r, 40));
     expect(deletes(calls)).toBe(3);
+  });
+
+  it("strikes a copy off the list only when its deletion is confirmed, or when it is already gone", async () => {
+    const { held, client } = server([{ id: "t1", status: "error", error: "x" }], [500]);
+    await expect(client.transcribe(audio, [])).rejects.toThrow();
+    expect([...held]).toEqual(["t1"]);
+    expect(await client.remove("t1")).toBe(false);
+    expect([...held]).toEqual(["t1"]);
+    const gone = server([], [404]);
+    gone.held.add("t1");
+    expect(await gone.client.remove("t1")).toBe(true);
+    expect([...gone.held]).toEqual([]);
   });
 
   it("gives up after the time limit and still deletes the copy", async () => {

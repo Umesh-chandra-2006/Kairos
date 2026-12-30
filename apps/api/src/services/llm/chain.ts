@@ -47,6 +47,8 @@ export class GraderChain implements ChatJSONProvider {
   readonly name = "chain";
   private readonly cooldownUntil = new Map<string, number>();
   private readonly notServedUntil = new Map<string, number>();
+  /** Models whose allowance for the day is used up, and when it comes back. */
+  private readonly dayLimitUntil = new Map<string, number>();
   private readonly now: () => number;
 
   constructor(
@@ -65,6 +67,18 @@ export class GraderChain implements ChatJSONProvider {
   /** True when at least one model is not cooling down (its daily quota may still be used up). */
   hasAvailableTarget(): boolean {
     return this.targets.some((t) => !this.isCooling(t) && !this.isNotServed(t));
+  }
+
+  /** When the free allowance comes back, if a used-up day is all that stops grading; else null. */
+  allowanceResetAt(): number | null {
+    const now = this.now();
+    const resets: number[] = [];
+    for (const t of this.targets) {
+      const until = this.dayLimitUntil.get(this.targetId(t)) ?? this.dayLimitUntil.get(`quota:${t.quotaKey}`) ?? 0;
+      if (until > now) resets.push(until);
+      else if (!this.isNotServed(t)) return null;
+    }
+    return resets.length > 0 ? Math.min(...resets) : null;
   }
 
   private targetId(t: ChainTarget): string {
@@ -104,7 +118,9 @@ export class GraderChain implements ChatJSONProvider {
       const day = utcDay(this.now());
       if (!(await this.quota.tryTake(target.quotaKey, target.dailyLimit, day))) {
         // The daily allowance is used up: skip it until the next UTC day.
-        this.cooldownUntil.set(`quota:${target.quotaKey}`, this.now() + msUntilNextUtcDay(this.now()));
+        const until = this.now() + msUntilNextUtcDay(this.now());
+        this.cooldownUntil.set(`quota:${target.quotaKey}`, until);
+        this.dayLimitUntil.set(`quota:${target.quotaKey}`, until);
         limited++;
         continue;
       }
@@ -127,7 +143,9 @@ export class GraderChain implements ChatJSONProvider {
             limit.retryAfterMs ?? (limit.scope === "day" ? msUntilNextUtcDay(this.now()) : DEFAULT_MINUTE_COOLDOWN_MS);
           // The free allowance of Cloudflare and OpenRouter is account-wide; Groq's is per model.
           const key = limit.scope === "day" && !target.quotaKey.startsWith("groq:") ? `quota:${target.quotaKey}` : id;
-          this.cooldownUntil.set(key, this.now() + Math.max(wait, 5_000));
+          const until = this.now() + Math.max(wait, 5_000);
+          this.cooldownUntil.set(key, until);
+          if (limit.scope === "day") this.dayLimitUntil.set(key, until);
         }
         if (isNotServedError(err)) this.notServedUntil.set(id, this.now() + NOT_SERVED_MS);
         failures.push(`${id}: ${describeLLMError(err)}`);

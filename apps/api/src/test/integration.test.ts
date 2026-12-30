@@ -6,9 +6,11 @@ import request from "supertest";
 import { eq, sql } from "drizzle-orm";
 import { closeDb, getDb, getPool } from "@kairos/db/client";
 import { runMigrations } from "@kairos/db";
-import { deletedAccounts, events, lessons, llmUsage, progress, refreshTokens, takes, users } from "@kairos/db/schema";
+import { deletedAccounts, events, lessons, llmUsage, progress, refreshTokens, sttDeletions, takes, users } from "@kairos/db/schema";
 import { seedCourse1 } from "@kairos/db";
-import { GradeAlert } from "../services/gradeAlert";
+import { OpsAlerts } from "../services/opsAlerts";
+import { transcribeHeldTakes } from "../services/heldRecordings";
+import { dbDeletionLog, retryDeletions } from "../services/sttDeletions";
 import { createApp } from "../app";
 import { addDaysStr, localDateStr } from "../lib/dates";
 import { setASRProvider, type TranscribeOptions } from "../services/asr";
@@ -669,7 +671,7 @@ describe.skipIf(!ready)("API with database", () => {
     expect(take.status).toBe("pending");
     const sent: string[] = [];
     let down = true;
-    const alert = new GradeAlert(getDb(), async (text) => {
+    const alert = new OpsAlerts(getDb(), async (text) => {
       if (down) throw new Error("no connection");
       sent.push(text);
     }, 90);
@@ -681,7 +683,7 @@ describe.skipIf(!ready)("API with database", () => {
     await alert.check(at(100)); // the message that failed is not lost
     await alert.check(at(110));
     expect(sent).toHaveLength(1);
-    expect(sent[0]).toMatch(/^Kairos: 1 grade has waited over 90 minutes, the oldest for (99|100) minutes/);
+    expect(sent[0]).toMatch(/^Kairos: 1 rep waited over 90 minutes for a grade, the oldest for (99|100) minutes/);
     expect(sent[0]).not.toMatch(/asha/i);
     await alert.check(at(100 + 6 * 60));
     expect(sent).toHaveLength(2);
@@ -689,6 +691,134 @@ describe.skipIf(!ready)("API with database", () => {
     await alert.check(at(500));
     await alert.check(at(510));
     expect(sent.slice(2)).toEqual(["Kairos: no grades are waiting too long any more."]);
+  });
+
+  it("tells the operator once that the free allowance is used up, and does not call that a failure", async () => {
+    const { token } = await register();
+    await onboard(token);
+    setLLMProvider(busyGrader);
+    await postTake(token, lessonIds[0]!);
+    await postTake(token, lessonIds[0]!);
+    const start = Date.now();
+    const at = (minutes: number) => new Date(start + minutes * 60_000);
+    const reset = start + 300 * 60_000;
+    let resetAt: number | null = reset;
+    const sent: string[] = [];
+    const alerts = new OpsAlerts(getDb(), async (text) => void sent.push(text), 90, () => resetAt);
+    await alerts.check(at(5));
+    await alerts.check(at(100));
+    await alerts.check(at(290));
+    const time = new Date(reset + 330 * 60_000).toISOString().slice(11, 16); // India's clock
+    const [h, m] = time.split(":").map(Number) as [number, number];
+    expect(sent).toHaveLength(1);
+    expect(sent[0]).toContain("2 reps waiting for a grade");
+    expect(sent[0]).toContain(`${h % 12 || 12}:${String(m).padStart(2, "0")} ${h < 12 ? "am" : "pm"} IST`);
+    resetAt = null;
+    await alerts.check(at(320)); // being worked off
+    expect(sent).toHaveLength(1);
+    await alerts.check(at(395)); // still there 90 minutes after the reset: now it is a failure
+    expect(sent[1]).toMatch(/2 reps waited over 90 minutes for a grade/);
+  });
+
+  it("keeps a recording that speech-to-text cannot handle, counts the rep, and gives the feedback later", async () => {
+    const { token } = await register();
+    await onboard(token);
+    const auth = { Authorization: `Bearer ${token}` };
+    const db = getDb();
+    const mock = new MockASRProvider();
+    let down = true;
+    setASRProvider({
+      name: "flaky",
+      modelVersion: "flaky@1",
+      transcribe: async (body, mime) => {
+        if (down) throw new Error("AssemblyAI POST transcript answered HTTP 402");
+        return mock.transcribe(body, mime);
+      },
+    });
+    try {
+      const res = await postTake(token, lessonIds[0]!, goodAudio(), "recording-0001");
+      expect(res.status).toBe(201);
+      expect(res.body).toMatchObject({ status: "held", xpAwarded: 10, progress: { streak: 1, xp: 10 }, take: { status: "pending", transcribed: false, hasAudio: true, deliveryBand: null } });
+      // Sent again: the same rep, counted once.
+      const again = await postTake(token, lessonIds[0]!, goodAudio(), "recording-0001");
+      expect(again.body.take.id).toBe(res.body.take.id);
+      expect(again.body.progress.xp).toBe(10);
+      const noise = await postTake(token, lessonIds[0]!, audio({ transcript: "hello there", durationMs: 3_000 }));
+      expect(noise.body.status).toBe("held");
+
+      // A rep with no text must never reach the grader.
+      expect(await gradeHeldTakes(db)).toEqual({ graded: 0, remaining: 0 });
+      const at = (minutes: number) => () => new Date(Date.now() + minutes * 60_000);
+      expect(await transcribeHeldTakes(db, at(0))).toEqual({ transcribed: 0, remaining: 2 });
+      const sent: string[] = [];
+      await new OpsAlerts(db, async (text) => void sent.push(text), 90).check(at(95)());
+      expect(sent).toHaveLength(1);
+      expect(sent[0]).toMatch(/2 reps waited over 90 minutes for speech-to-text/);
+
+      down = false;
+      expect(await transcribeHeldTakes(db, at(5))).toEqual({ transcribed: 0, remaining: 2 }); // waits 10 minutes between tries
+      expect(await transcribeHeldTakes(db, at(11))).toEqual({ transcribed: 1, remaining: 0 });
+      expect((await gradeHeldTakes(db)).graded).toBe(1);
+      const list = (await request(app).get("/api/takes").set(auth)).body.takes;
+      const good = list.find((t: { id: number }) => t.id === res.body.take.id);
+      expect(good).toMatchObject({ status: "graded", transcribed: true });
+      expect(good.contentBand).not.toBeNull();
+      expect(good.deliveryBand).not.toBeNull();
+      expect(good.transcript).toContain("computer science student");
+      // Too short to grade: explained, still counted, nobody is asked to record again.
+      const short = list.find((t: { id: number }) => t.id === noise.body.take.id);
+      expect(short).toMatchObject({ status: "ungraded", contentBand: null });
+      expect(short.actionItem).toMatch(/Your rep still counts/);
+      const [prog] = await db.select().from(progress);
+      expect(prog!.xp).toBe(20);
+    } finally {
+      setASRProvider(null);
+    }
+  });
+
+  it("leaves a recording alone once the user deleted it, and gives up when the audio is gone", async () => {
+    const { token } = await register();
+    await onboard(token);
+    const db = getDb();
+    setASRProvider({ name: "down", modelVersion: "down@1", transcribe: async () => Promise.reject(new Error("no credit")) });
+    try {
+      const deleted = (await postTake(token, lessonIds[0]!)).body.take.id;
+      const lost = (await postTake(token, lessonIds[0]!)).body.take.id;
+      await request(app).delete(`/api/takes/${deleted}`).set("Authorization", `Bearer ${token}`);
+      await db.update(takes).set({ audioKey: null }).where(eq(takes.id, lost));
+      expect(await transcribeHeldTakes(db)).toEqual({ transcribed: 0, remaining: 0 });
+      const [row] = await db.select().from(takes).where(eq(takes.id, lost));
+      expect(row!.actionItem).toMatch(/your rep still counts/);
+    } finally {
+      setASRProvider(null);
+    }
+  });
+
+  it("asks again until AssemblyAI confirms a deletion, and tells the operator after 24 hours", async () => {
+    const db = getDb();
+    await db.delete(sttDeletions);
+    const log = dbDeletionLog(db);
+    await log.created("t-1");
+    await log.created("t-2");
+    await log.deleted("t-2");
+    const at = (hours: number) => new Date(Date.now() + hours * 3_600_000);
+    const asked: string[] = [];
+    const refuse = async (id: string) => (asked.push(id), false);
+    await retryDeletions(db, refuse, at(0)); // too fresh
+    expect(asked).toEqual([]);
+    await retryDeletions(db, refuse, at(1));
+    expect(asked).toEqual(["t-1"]);
+    const sent: string[] = [];
+    const alerts = new OpsAlerts(db, async (text) => void sent.push(text), 90);
+    await alerts.check(at(23));
+    expect(sent).toEqual([]);
+    await alerts.check(at(25));
+    await alerts.check(at(26));
+    expect(sent).toHaveLength(1);
+    expect(sent[0]).toMatch(/has not confirmed deleting 1 transcript after 24 hours/);
+    await retryDeletions(db, async (id) => (await log.deleted(id), true), at(27));
+    await alerts.check(at(28));
+    expect(sent[1]).toMatch(/confirmed every late deletion/);
   });
 
   it("lists past reps newest first, in pages, and only the user's own", async () => {

@@ -24,6 +24,12 @@ interface Transcript {
 
 const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
+/** Keeps count of the copies AssemblyAI still holds. */
+export interface DeletionLog {
+  created(transcriptId: string): Promise<void>;
+  deleted(transcriptId: string): Promise<void>;
+}
+
 /** Names worth listening for: no blanks, no repeats, nothing AssemblyAI would refuse. */
 export function cleanTerms(terms: string[]): string[] {
   const seen = new Set<string>();
@@ -46,6 +52,7 @@ export class AssemblyAIClient {
   constructor(
     private readonly fetchImpl: typeof fetch = fetch,
     private readonly deleteRetryMs = DELETE_RETRY_MS,
+    private readonly log?: DeletionLog,
   ) {}
 
   private async call<T>(path: string, init: RequestInit, signal?: AbortSignal): Promise<T> {
@@ -55,21 +62,25 @@ export class AssemblyAIClient {
       headers: { ...(init.headers as Record<string, string>), Authorization: env.ASSEMBLYAI_API_KEY ?? "" },
       signal,
     });
+    // A copy that is not there any more is what a delete is for.
+    if (init.method === "DELETE" && res.status === 404) return {} as T;
     if (!res.ok) throw new Error(`AssemblyAI ${init.method} ${path.split("/")[1]} answered HTTP ${res.status}`);
     return (await res.json()) as T;
   }
 
-  /** Never throws. A transcript that is still being made may refuse, so this tries again for a while. */
-  private async remove(id: string): Promise<void> {
-    for (let attempt = 1; attempt <= DELETE_TRIES; attempt++) {
+  /** Never throws. True when AssemblyAI confirmed the deletion; only then is the copy struck off the list. */
+  async remove(id: string, tries = 1): Promise<boolean> {
+    for (let attempt = 1; attempt <= tries; attempt++) {
       try {
         await this.call(`/transcript/${id}`, { method: "DELETE" }, AbortSignal.timeout(15_000));
-        return;
+        await this.log?.deleted(id);
+        return true;
       } catch (err) {
-        if (attempt === DELETE_TRIES) logger.error({ err, transcriptId: id }, "AssemblyAI kept a transcript: delete it by hand");
+        if (attempt === tries) logger.error({ err, transcriptId: id }, "AssemblyAI has not deleted a transcript yet; asking again later");
         else await sleep(this.deleteRetryMs);
       }
     }
+    return false;
   }
 
   async transcribe(audio: Buffer, terms: string[]): Promise<{ words: ASRWord[]; transcript: string; durationMs: number }> {
@@ -96,6 +107,8 @@ export class AssemblyAIClient {
       signal,
     );
     const { id } = job;
+    // Written down before anything else, so a crash from here on cannot lose the copy.
+    await this.log?.created(id).catch((err) => logger.error({ err, transcriptId: id }, "Could not note a transcript to delete"));
     try {
       while (job.status !== "completed") {
         if (job.status === "error") throw new Error(`AssemblyAI could not transcribe: ${job.error ?? "no reason given"}`);
@@ -107,7 +120,8 @@ export class AssemblyAIClient {
       return { words, transcript: job.text ?? "", durationMs };
     } finally {
       // Not awaited: the user should not wait for the clean-up.
-      void this.remove(id);
+      // A transcript still being made may refuse, so this tries for a while; then the job goes on asking.
+      void this.remove(id, DELETE_TRIES);
     }
   }
 }

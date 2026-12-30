@@ -182,7 +182,9 @@ describe("Cloudflare", () => {
     let calls = 0;
     vi.stubGlobal("fetch", async () => (++calls === 1 ? usedUp() : good()));
     const { c, clock } = chain([{ provider: cloudflare(), quotaKey: "cloudflare", dailyLimit: 0 }], { t: Date.parse("2026-12-30T10:00:00Z") });
+    expect(c.allowanceResetAt()).toBeNull();
     await expect(c.completeJSON(REQ)).rejects.toMatchObject({ reason: "capacity" });
+    expect(c.allowanceResetAt()).toBe(Date.parse("2026-12-31T05:31:00+05:30"));
     clock.t = Date.parse("2026-12-31T05:29:00+05:30");
     await expect(c.completeJSON(REQ)).rejects.toMatchObject({ reason: "capacity" });
     expect(calls).toBe(1);

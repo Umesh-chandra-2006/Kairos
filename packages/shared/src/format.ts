@@ -14,6 +14,9 @@ export function formatClock(totalSeconds: number): string {
 export const UNGRADED_TEXT =
   "Kairos could not grade what you said this time (content and structure). That is our fault, not yours: your streak and XP count.";
 
+export const RECORDING_WAITS_TEXT =
+  "Kairos could not turn your recording into text just now, so all your feedback comes later. You will see it on the home screen. Your streak and XP are already counted.";
+
 export const TRANSCRIPT_NOTE = "This is the text Kairos graded. A computer wrote it down, so a word or a name can be wrong.";
 
 /** What to show where a band is missing. */

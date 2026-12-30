@@ -170,6 +170,7 @@ export const takes = mysqlTable(
     audioKey: varchar("audioKey", { length: 255 }),
     audioMime: varchar("audioMime", { length: 80 }),
     audioDeletedAt: timestamp("audioDeletedAt"),
+    /** What wrote the transcript. Null on a pending rep: the recording is kept and still waits for speech-to-text. */
     asrModel: varchar("asrModel", { length: 120 }),
     llmModel: varchar("llmModel", { length: 160 }),
     /** Token usage and cost of the one grading call, for the per-rep cost check. */
@@ -279,3 +280,12 @@ export const llmUsage = mysqlTable(
   },
   (t) => [primaryKey({ columns: [t.day, t.quotaKey] })],
 );
+
+// ---------------------------------------------------------------------------
+// stt_deletions: transcripts AssemblyAI made and has not yet confirmed
+// deleting. Only its ids: nothing here says whose they are.
+// ---------------------------------------------------------------------------
+export const sttDeletions = mysqlTable("stt_deletions", {
+  transcriptId: varchar("transcriptId", { length: 64 }).primaryKey(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+});

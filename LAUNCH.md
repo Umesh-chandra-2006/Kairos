@@ -33,7 +33,8 @@ People delete one recording themselves: History, open the answer, Delete this re
 in production with an OpenRouter key. The grader is a Cloudflare or Groq model that passed `grader-check.ts`; for Groq, turn on
 Zero Data Retention first. Correct the AI part of the privacy text when the model is chosen.
 
-Set `ALERT_URL` in `deploy/.env`, so your phone gets a message when grades wait more than 90 minutes.
+Set `ALERT_URL` in `deploy/.env`, so your phone gets a message when grades or recordings wait more than 90 minutes, when the day's
+free grading allowance is used up, and when AssemblyAI has not confirmed a deletion after 24 hours.
 
 Both texts were written by Claude from what the code does. They are not legal advice: have someone who knows
 India's data protection law read them.
@@ -131,9 +132,8 @@ the first unit, and rerun once.
 
 ## Known limits
 
-- One recording is transcribed at a time. If more than 6 are waiting, people get "Kairos is busy,
-  your recording is saved, send it again in a few minutes" and the app keeps it for them. The
-  default reminder is 19:00, so that hour is the busiest.
+- One recording is transcribed at a time on the server. When speech-to-text fails or is too busy, the rep counts, the
+  recording is kept, and the text and feedback come later. The default reminder is 19:00, so that hour is the busiest.
 - Cloudflare gives 10,000 free neurons a day. When they are used up, reps are held and graded after 5:30 am in India; they
   still count for the streak.
 - Raw audio is deleted after 30 days; transcripts and grades stay until the recording or the account is deleted.

@@ -1,15 +1,16 @@
-import { and, asc, eq, inArray, lt, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNotNull, lt, sql } from "drizzle-orm";
 import type { DB } from "@kairos/db/client";
 import { lessons, takes, units } from "@kairos/db/schema";
 import { logger } from "../lib/logger";
 import { logEvent } from "./events.service";
 import { gradeContentAndStructure, GraderUnavailableError, mergeBands } from "./grader";
 import { getLLMProvider } from "./llm";
-import type { GradeAlert } from "./gradeAlert";
 import { MAX_HELD_ATTEMPTS } from "./heldLimits";
+import { transcribeHeldTakes } from "./heldRecordings";
+import type { OpsAlerts } from "./opsAlerts";
 
-/** Held takes graded per run, oldest first, so a backlog drains without using a whole day's quota at once. */
-const BATCH = 10;
+/** Held takes graded per run, oldest first. A day's backlog of 100 is gone in under an hour, before the alert calls it a failure. */
+const BATCH = 20;
 
 /**
  * When each try is due, in minutes after the take was held. Spread over two days, so one bad
@@ -31,7 +32,7 @@ export async function gradeHeldTakes(db: DB, now: () => Date = () => new Date())
   const waiting = await db
     .select({ id: takes.id, heldAt: takes.heldAt, createdAt: takes.createdAt, gradeAttempts: takes.gradeAttempts })
     .from(takes)
-    .where(and(eq(takes.status, "pending"), lt(takes.gradeAttempts, MAX_HELD_ATTEMPTS)))
+    .where(and(eq(takes.status, "pending"), isNotNull(takes.asrModel), lt(takes.gradeAttempts, MAX_HELD_ATTEMPTS)))
     .orderBy(asc(takes.createdAt));
   const due = waiting.filter((t) => isDue(t, now())).slice(0, BATCH);
   if (due.length === 0) return { graded: 0, remaining: waiting.length };
@@ -106,34 +107,46 @@ export async function gradeHeldTakes(db: DB, now: () => Date = () => new Date())
   const [left] = await db
     .select({ n: sql<number>`count(*)` })
     .from(takes)
-    .where(and(eq(takes.status, "pending"), lt(takes.gradeAttempts, MAX_HELD_ATTEMPTS)));
+    .where(and(eq(takes.status, "pending"), isNotNull(takes.asrModel), lt(takes.gradeAttempts, MAX_HELD_ATTEMPTS)));
   return { graded, remaining: Number(left?.n ?? 0) };
 }
 
 let timer: NodeJS.Timeout | null = null;
 let running = false;
 
-/** Retries held grades every `intervalMinutes`, and once shortly after start. */
-export function startHeldGradeJob(db: DB, intervalMinutes: number, alert: GradeAlert | null = null): void {
+export interface HeldJobOptions {
+  intervalMinutes: number;
+  alerts?: OpsAlerts | null;
+  /** Asks AssemblyAI again to delete copies it has not confirmed deleting. */
+  retryDeletions?: () => Promise<unknown>;
+}
+
+/** Every `intervalMinutes`, and once shortly after start: recordings without text, held grades, late deletions, then the alerts. */
+export function startHeldJob(db: DB, options: HeldJobOptions): void {
   if (timer) return;
+  const step = async (what: string, work: () => Promise<unknown>) => {
+    try {
+      await work();
+    } catch (err) {
+      logger.error({ err }, `${what} failed`);
+    }
+  };
   const run = async () => {
     if (running) return;
     running = true;
-    try {
+    await step("Transcribing waiting recordings", async () => {
+      const { transcribed, remaining } = await transcribeHeldTakes(db);
+      if (transcribed > 0 || remaining > 0) logger.info({ transcribed, remaining }, "Waiting recordings run");
+    });
+    await step("Held grades run", async () => {
       const { graded, remaining } = await gradeHeldTakes(db);
       if (graded > 0 || remaining > 0) logger.info({ graded, remaining }, "Held grades run");
-    } catch (err) {
-      logger.error({ err }, "Held grades run failed");
-    }
-    try {
-      await alert?.check();
-    } catch (err) {
-      logger.error({ err }, "The alert about waiting grades could not be sent");
-    } finally {
-      running = false;
-    }
+    });
+    await step("Retrying deletions at AssemblyAI", async () => options.retryDeletions?.());
+    await step("Sending alerts", async () => options.alerts?.check());
+    running = false;
   };
   setTimeout(run, 30_000).unref();
-  timer = setInterval(run, intervalMinutes * 60_000);
+  timer = setInterval(run, options.intervalMinutes * 60_000);
   timer.unref();
 }

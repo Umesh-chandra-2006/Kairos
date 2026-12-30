@@ -73,6 +73,11 @@ export function getLLMProvider(): ChatJSONProvider {
   return cached;
 }
 
+/** When the graders' free allowance comes back (epoch ms), if that is all that stops grading. */
+export function graderAllowanceResetAt(): number | null {
+  return cached instanceof GraderChain ? cached.allowanceResetAt() : null;
+}
+
 /** Tests may inject a provider; pass null to reset. */
 export function setLLMProvider(provider: ChatJSONProvider | null): void {
   cached = provider;

@@ -1,6 +1,8 @@
 import { getEnv } from "@kairos/config";
 import { logger } from "../../lib/logger";
-import { AssemblyAIProvider } from "./assemblyai";
+import { getDb } from "@kairos/db/client";
+import { dbDeletionLog } from "../sttDeletions";
+import { AssemblyAIClient, AssemblyAIProvider } from "./assemblyai";
 import { LocalVerbatimProvider } from "./localVerbatim";
 import { LocalWhisperProvider } from "./localWhisper";
 import { MockASRProvider } from "./mock";
@@ -9,6 +11,11 @@ import type { ASRProvider } from "./types";
 export * from "./types";
 
 let cached: ASRProvider | null = null;
+
+/** AssemblyAI with its deletions noted in the database until confirmed. */
+export function assemblyAIClient(): AssemblyAIClient {
+  return new AssemblyAIClient(fetch, undefined, dbDeletionLog(getDb()));
+}
 
 /**
  * Provider selection happens here only, never at call sites.
@@ -28,7 +35,7 @@ export async function getASRProvider(): Promise<ASRProvider> {
     if (!(await verbatim.available())) {
       throw new Error(`ASR_PROVIDER=${env.ASR_PROVIDER}, but no Python has the local model's packages (see README.md, speech-to-text)`);
     }
-    cached = env.ASR_PROVIDER === "assemblyai" ? new AssemblyAIProvider(verbatim) : verbatim;
+    cached = env.ASR_PROVIDER === "assemblyai" ? new AssemblyAIProvider(verbatim, assemblyAIClient()) : verbatim;
     return cached;
   }
   const whisper = new LocalWhisperProvider();

@@ -98,6 +98,8 @@ export interface TakeView {
   deliveryBand: Band | null;
   actionItem: string;
   transcript: string;
+  /** False: the recording is saved, but has not been turned into text, so nothing is measured (yet, while "pending"). */
+  transcribed: boolean;
   hasAudio: boolean;
 }
 
