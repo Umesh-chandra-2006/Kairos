@@ -3,7 +3,8 @@ D:\Kairos is the only Kairos codebase (user decision, 2026-12-25). Work is on br
 - [ ] Docker: image builds and passes /health on kairos_test with stub speech and grading (2026-12-27); still untried: the full deploy setup (compose, MySQL container, Caddy), sign-up, a recording, the real speech worker
 - [ ] Terms and privacy: hosting, contact email and date still open; no invites before they are filled in (LAUNCH.md)
 - [ ] Typecheck and tests pass 2026-12-27, not yet seen running: approved wording, NVIDIA credit in both settings screens, "days per week" metric and its tests, AssemblyAI as the server default, backup clean-up first
-- [ ] Choose a free grader: 24 test grades on Cloudflare gemma-4-26b-a4b-it (waits for the user's account ID and token in .env), then on Groq qwen3.8-27b (waits for Zero Data Retention); nemotron-3-120b-a12b on a new day if Gemma fails. Show results before changing the main grader; then the privacy text
+- [ ] Make Gemma on Cloudflare (thinking on) the main grader: passed 24 of 24, waits for the user's yes. Needs grading in the background, because a grade takes 12 to 145 s
+- [ ] Privacy wording: draft in D:\Kairos-tools\privacy-text-draft-2026-12-30.md, waits for approval; then both apps
 - [ ] Tip and order wording (grader@8) written, not tried on a model yet: part of the 24 test grades
 - [ ] Before the first invite: grade 3 or 4 real recordings, one with speech-to-text mistakes (user, 2026-12-30)
 - [ ] Final test by the user personally, just before deployment (user, 2026-12-30): nothing is deployed before it
@@ -69,6 +70,7 @@ Stack (keep v0.2 choices): pnpm 10 workspaces, Node 22, TypeScript, Express 4, z
 - [ ] Cohort recruitment: user-run (college, batch groups, working freshers)
 
 ## Done
+- [x] Recordings wait when speech-to-text fails, deletions at AssemblyAI confirmed and retried, alerts split into expected and failing (2026-12-30)
 - [x] Cloudflare Workers AI as a grading provider (off until a model passes); OpenRouter refused in production (2026-12-30)
 - [x] Message to the operator when grades wait over 90 minutes (ALERT_URL): built and tested; needs an address on the server (2026-12-30)
 - [x] New rubrics on the pilot's first AI model: 16 of 16 grades as expected (2026-12-30)

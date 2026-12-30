@@ -24,7 +24,7 @@ const fetchWithReadableErrors: typeof fetch = async (input, init) => {
  * and cache what is sent, while Workers AI itself keeps nothing and does not train on it.
  * The free plan gives 10,000 neurons a day for the whole account, from 00:00 UTC (5:30 am in India).
  */
-export function cloudflareProvider(accountId: string, apiToken: string, model: string, timeoutMs: number): OpenAICompatibleProvider {
+export function cloudflareProvider(accountId: string, apiToken: string, model: string, timeoutMs: number, thinking = true): OpenAICompatibleProvider {
   return new OpenAICompatibleProvider({
     name: "cloudflare",
     baseURL: `https://api.cloudflare.com/client/v4/accounts/${accountId}/ai/v1`,
@@ -33,6 +33,6 @@ export function cloudflareProvider(accountId: string, apiToken: string, model: s
     timeoutMs,
     fetch: fetchWithReadableErrors,
     // Room for the model to think first; without a limit Cloudflare may cut the answer short.
-    extraBody: { max_completion_tokens: 4000 },
+    extraBody: { max_completion_tokens: 8000, ...(thinking ? {} : { chat_template_kwargs: { enable_thinking: false } }) },
   });
 }
