@@ -549,3 +549,10 @@ Checks: Scripted answer (47 s): both ums and the one long pause counted, transcr
 Decisions: none.
 Broken/blocked: The user looked for playback after one answer; the app offers it only from the second answer in a unit, and says nothing about it before. Phone playback itself is still unheard.
 Next: The user records the question again and plays both; reminder check; invites.
+
+## 2026-12-30 16:08
+Done: Session closed by the user. Update 3.1 planned in tasks.md; brief for the next session in D:\Kairos-tools\prompts\next-session-update-3.1.md.
+Checks: The user played both recordings on the phone: playback works. Take 9 (15.5 s, partly hummed): Needs Work / Solid / Strong, no word about the humming; its transcript opens with "Whatever it is" three times.
+Decisions: Update 3.1 is the user's list; the new web look no longer waits for January 2027. Practice as the fifth tab is Claude's suggestion, the user has not agreed yet. "Unlock" is read as a message on a locked rep, not a way to skip the one-a-day rule: also to confirm.
+Broken/blocked: Radar shows the lower of two bands (services/skills.ts). Reminder not confirmed on the phone. Commits after 66e7ea3 are not on GitHub.
+Next: Start with the brief: show rep names, humming idea and screen pictures before building.

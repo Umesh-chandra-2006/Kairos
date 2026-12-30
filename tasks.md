@@ -20,7 +20,15 @@ Launch work, started 2026-12-20 ("fix everything, make it ready to launch"). Use
 - [ ] Grade-trust survey not yet seen working in a browser (needs 3 graded reps on one account)
 
 ## Next
-- [ ] Web app in the phone app's look, Inter and tabs: not before January 2027 (user, 2026-12-27); preview first
+### Update 3.1 (user, 2026-12-30; full brief: D:\Kairos-tools\prompts\next-session-update-3.1.md)
+- [ ] Notice humming and other voiced sound that is not words; take 9 on the server was hummed and got Delivery Strong
+- [ ] Playback from the first answer, in the result and in History
+- [ ] Short first-time tour, like Arcanis
+- [ ] A name for each of the 25 reps (user sees the list first); a friendly message on a locked rep; still one new rep a day
+- [ ] Skill radar: average instead of the lower middle band; clearer look
+- [ ] Fifth tab, Practice: units, reps, try again, playback
+- [ ] Web app in the phone app's look with the same tabs; preview first (user, 2026-12-30, replaces 'not before January 2027')
+
 Build from scratch in D:\Kairos. "D:\Kairos-archive\kairos (3)" (v0.2) is read-only reference: copy useful pieces, never edit it.
 Stack (keep v0.2 choices): pnpm 10 workspaces, Node 22, TypeScript, Express 4, zod, MySQL 8 + Drizzle, custom JWT (jose) + bcryptjs, Expo 54 mobile, Vite + React web fallback, OpenRouter via openai SDK, faster-whisper (local python) for STT, vitest.
 
@@ -30,7 +38,7 @@ Stack (keep v0.2 choices): pnpm 10 workspaces, Node 22, TypeScript, Express 4, z
 - [ ] Onboarding screens (web + mobile): API tested; screens typecheck and build but have not been clicked through in a browser or on a phone
 - [ ] Mobile app on a real phone: all screens written (auth, onboarding, path, recorder with prep/noise check/timer/90s cap, result, replay, settings); typecheck clean and Android JS bundle exports; never run on a device
 - [ ] Daily reminder on a real phone: local notifications scheduled 7 days ahead in the mobile app (no push server); scheduling logic unit tested; never seen firing on a device
-- [ ] Replay playback on a real phone/browser: API tested; players written, untested
+- [x] Replay playback on a real phone: both recordings play (user, 2026-12-30)
 - [ ] Deployment: Dockerfile, deploy/docker-compose.prod.yml, Caddyfile, backup.sh, deploy/README.md written; never built or run (user said do not run Docker; needs host + domain)
 - [ ] Mobile release: eas.json has an APK profile; needs user Expo/EAS account to build
 - [ ] End-to-end test on a budget Android device; measure per-rep cost and latency
