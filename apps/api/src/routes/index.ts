@@ -59,6 +59,7 @@ const onboardingSchema = z.object({
     .regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Use 24-hour HH:MM")
     .optional(),
   timezone: z.string().max(64).refine(isValidTimezone, "Unknown timezone").optional(),
+  tourSeen: z.literal(true).optional(),
 });
 
 const deleteAccountSchema = z.object({ password: z.string().min(1).max(200) });
@@ -105,6 +106,7 @@ export function apiRouter(): Router {
       supportContact: env.SUPPORT_CONTACT || null,
       audioRetentionDays: env.AUDIO_RETENTION_DAYS,
       maxTakesPerDay: env.MAX_TAKES_PER_DAY,
+      latestAppVersion: env.LATEST_APP_VERSION || null,
     });
   });
 

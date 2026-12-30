@@ -56,8 +56,11 @@ export interface GroupMetrics {
   medianDaysPerWeek: number | null;
   /** Same weeks, counting every rep including retakes. Context only. */
   medianRepsPerWeek: number | null;
+  /** The PRD's replay gate: people who played the first-and-latest comparison. */
   replayUsers: number;
   replayPct: number | null;
+  /** People who played any answer anywhere, since update 3.1 (2026-12-30). Context only. */
+  playbackUsers: number;
   surveyAnswers: number;
   gradeTrustPct: number | null;
 }
@@ -152,7 +155,9 @@ function groupMetrics(
   }
 
   const activeUsers = repDates.size;
-  const replayUsers = new Set(groupEvents.filter((e) => e.type === "replay").map((e) => e.userId)).size;
+  // Plays outside the comparison screen carry `source`; the gate leaves them out, so it means the same before and after 3.1.
+  const plays = groupEvents.filter((e) => e.type === "replay");
+  const replayUsers = new Set(plays.filter((e) => !e.meta?.source).map((e) => e.userId)).size;
   const answers = groupEvents.filter((e) => e.type === "survey_answer");
   const agree = answers.filter((e) => e.meta?.answer === "agree").length;
 
@@ -167,6 +172,7 @@ function groupMetrics(
     medianRepsPerWeek: median(repsPerWeek),
     replayUsers,
     replayPct: pct(replayUsers, activeUsers),
+    playbackUsers: new Set(plays.map((e) => e.userId)).size,
     surveyAnswers: answers.length,
     gradeTrustPct: pct(agree, answers.length),
   };
@@ -198,7 +204,7 @@ export function metricsToCsv(result: MetricsResult): string {
     "d7_eligible", "d7_pct", "d7_on_or_after_pct",
     "d28_eligible", "d28_pct", "d28_on_or_after_pct",
     "median_days_per_week", "median_reps_per_week",
-    "replay_users", "replay_pct", "survey_answers", "grade_trust_pct",
+    "replay_users", "replay_pct", "survey_answers", "grade_trust_pct", "any_playback_users",
   ];
   const cell = (v: number | null) => (v === null ? "" : String(v));
   const rows = result.groups.map((g) =>
@@ -208,7 +214,7 @@ export function metricsToCsv(result: MetricsResult): string {
       g.d7.eligible, cell(g.d7.exactPct), cell(g.d7.onOrAfterPct),
       g.d28.eligible, cell(g.d28.exactPct), cell(g.d28.onOrAfterPct),
       cell(g.medianDaysPerWeek), cell(g.medianRepsPerWeek),
-      g.replayUsers, cell(g.replayPct), g.surveyAnswers, cell(g.gradeTrustPct),
+      g.replayUsers, cell(g.replayPct), g.surveyAnswers, cell(g.gradeTrustPct), g.playbackUsers,
     ].join(","),
   );
   const c = result.cost;
@@ -253,7 +259,7 @@ export function killGates(result: MetricsResult): GateRow[] {
     gate("D28 retention, % (rep on day 28)", "A", a.d28.exactPct, 25, a.d28.eligible),
     gate("D28 retention, % (rep on day 28)", "B", b.d28.exactPct, 20, b.d28.eligible),
     gate("Days per week, median per active user", "all", all.medianDaysPerWeek, 4, usersWithWeeks(all)),
-    gate("Replay usage, % of active users", "all", all.replayPct, 30, all.activeUsers),
+    gate("Replay usage, % of active users (first and latest compared)", "all", all.replayPct, 30, all.activeUsers),
     gate("Grade trust, % agree", "all", all.gradeTrustPct, 70, all.surveyAnswers),
   ];
 }

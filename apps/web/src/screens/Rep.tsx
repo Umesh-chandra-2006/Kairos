@@ -14,6 +14,7 @@ import {
 import { api, errorMessage } from "../api";
 import { measureNoiseDb, NOISE_LIMIT_DB, openMicrophone, recordingSupported, startRecording, type ActiveRecording } from "../recorder";
 import { markHeldTakeSeen, removeUnsent, saveUnsent } from "../unsent";
+import { Ring } from "../ui";
 import { FairnessQuestion, TakeResult } from "./TakeResult";
 
 type Phase =
@@ -199,15 +200,21 @@ export function RepScreen({ userId, path, lessonId, onExit }: { userId: number; 
       </header>
 
       <section className="card stack">
-        <p className="prompt">{lesson.prompt}</p>
+        <div>
+          <p className="rep-title">{lesson.name}</p>
+          <p className="prompt">{lesson.prompt}</p>
+        </div>
         <p className="hint">Answer in English. You have up to 90 seconds.</p>
       </section>
 
       {phase.name === "prep" && (
         <section className="card stack center">
           <p className="tip">Tip: {unit.tip}</p>
-          <p className="timer">{prepLeft}</p>
-          <p className="muted">seconds to think. Recording starts after this.</p>
+          <Ring progress={prepLeft / PREP_SECONDS}>
+            <span className="timer">{prepLeft}</span>
+            <span className="hint">seconds to think</span>
+          </Ring>
+          <p className="muted">Recording starts after this.</p>
           <button className="btn primary" onClick={() => void beginCheck()}>
             I'm ready, start recording
           </button>
@@ -237,10 +244,10 @@ export function RepScreen({ userId, path, lessonId, onExit }: { userId: number; 
       {phase.name === "recording" && (
         <section className="card stack center">
           <p className="recording-dot">● Recording</p>
-          <p className="timer" aria-live="off">
-            {formatClock(elapsed)} <span className="muted">/ {formatClock(MAX_TAKE_SECONDS)}</span>
-          </p>
-          <progress max={MAX_TAKE_SECONDS} value={elapsed} />
+          <Ring progress={elapsed / MAX_TAKE_SECONDS}>
+            <span className="timer">{formatClock(elapsed)}</span>
+            <span className="hint">of {formatClock(MAX_TAKE_SECONDS)}</span>
+          </Ring>
           <p className="muted">Recording stops by itself at 1:30.</p>
           <button className="btn primary" onClick={() => void stopAndSubmit()}>
             Stop and get my grade
@@ -287,6 +294,7 @@ export function RepScreen({ userId, path, lessonId, onExit }: { userId: number; 
         <>
           <TakeResult
             take={phase.result.take}
+            source="result"
             footer={
               <p className="xp">
                 +{phase.result.xpAwarded} XP · {phase.result.progress.streak} day streak

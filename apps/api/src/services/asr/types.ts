@@ -35,6 +35,8 @@ export interface ASRResult {
   hasRealTimestamps: boolean;
   /** False when the words are timed too loosely to tell a long pause; pace can still be measured. */
   pausesMeasured?: boolean;
+  /** The longest stretch of voice with no words in it (humming, a tune). Null: none. Absent: the provider does not measure it. */
+  wordless?: { startMs: number; ms: number } | null;
 }
 
 /** Too many recordings are already waiting for speech-to-text. */

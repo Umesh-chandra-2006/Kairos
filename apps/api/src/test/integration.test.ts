@@ -272,6 +272,32 @@ describe.skipIf(!ready)("API with database", () => {
     expect(res.body.take.pauses).toBe(1);
   });
 
+  it("notices humming: a note with its place, and delivery Solid at most", async () => {
+    const { token } = await register();
+    await onboard(token);
+    const hum = await postTake(token, lessonIds[0]!, audio({ transcript: GOOD_ANSWER, durationMs: 30_000, wordless: { startMs: 2_130, ms: 2_050 } }));
+    expect(hum.body.take).toMatchObject({ deliveryBand: "solid", wordless: { atSec: 2, seconds: 2 } });
+    const um = await postTake(token, lessonIds[0]!, audio({ transcript: GOOD_ANSWER, durationMs: 30_000, wordless: { startMs: 2_130, ms: 700 } }));
+    expect(um.body.take).toMatchObject({ deliveryBand: "strong", wordless: null });
+  });
+
+  it("gives each rep a name and its newest answer, and remembers that the tour was seen", async () => {
+    const { token } = await register();
+    expect((await onboard(token)).tourSeen).toBe(false);
+    const auth = { Authorization: `Bearer ${token}` };
+    const first = async () => (await request(app).get("/api/path").set(auth)).body.units[0].lessons;
+    expect((await first())[3]).toMatchObject({ name: "Match the company", status: "locked", latestTake: null });
+    await postTake(token, lessonIds[0]!);
+    const newest = (await postTake(token, lessonIds[0]!)).body.take;
+    expect((await first())[0].latestTake).toMatchObject({ id: newest.id, hasAudio: true, contentBand: newest.contentBand });
+    const history = await request(app).get("/api/takes").set(auth);
+    expect(history.body.takes[0].name).toBe("Three-sentence introduction");
+    await request(app).delete(`/api/takes/${newest.id}`).set(auth);
+    expect((await first())[0].latestTake.id).toBeLessThan(newest.id);
+    const seen = await request(app).patch("/api/me").set(auth).send({ tourSeen: true });
+    expect(seen.body.user.tourSeen).toBe(true);
+  });
+
   it("returns retry, not a grade, for noisy, silent, short or non-English audio", async () => {
     const { token, id } = await register();
     await onboard(token);

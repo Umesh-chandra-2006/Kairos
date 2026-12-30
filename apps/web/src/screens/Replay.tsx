@@ -1,53 +1,17 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { deliveryFacts, type PathView, type ReplayView, type TakeView } from "@kairos/shared";
 import { api, errorMessage } from "../api";
-import { BandChip } from "./Home";
+import { Player } from "../Player";
+import { BandChip } from "../ui";
 
 function TakeCard({ title, take, unitId }: { title: string; take: TakeView; unitId: number }) {
-  const [url, setUrl] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const logged = useRef(false);
-
-  // The audio needs the auth header, so it is fetched as a blob instead of using a plain src URL.
-  useEffect(() => {
-    if (!take.hasAudio) return;
-    let objectUrl: string | null = null;
-    let cancelled = false;
-    api
-      .takeAudio(take.id)
-      .then((blob) => {
-        if (cancelled) return;
-        objectUrl = URL.createObjectURL(blob);
-        setUrl(objectUrl);
-      })
-      .catch((err) => setError(errorMessage(err)));
-    return () => {
-      cancelled = true;
-      if (objectUrl) URL.revokeObjectURL(objectUrl);
-    };
-  }, [take.id, take.hasAudio]);
-
-  function onPlay() {
-    if (logged.current) return;
-    logged.current = true;
-    void api.logEvent("replay", { unitId, takeId: take.id });
-  }
-
   return (
     <section className="card stack">
       <p className="eyebrow">
         {title} · {new Date(take.createdAt).toLocaleDateString()}
       </p>
-      {take.hasAudio ? (
-        url ? (
-          <audio controls src={url} onPlay={onPlay} />
-        ) : (
-          <p className="muted">{error ?? "Loading audio…"}</p>
-        )
-      ) : (
-        <p className="muted">The audio was deleted after 30 days. Your results are kept.</p>
-      )}
-      <div className="bands">
+      <Player takeId={take.id} durationSec={take.durationSec} hasAudio={take.hasAudio} log={{ unitId }} />
+      <div className="chips">
         <BandChip label="Content" band={take.contentBand} />
         <BandChip label="Structure" band={take.structureBand} />
         <BandChip label="Delivery" band={take.deliveryBand} missing="not measured" />

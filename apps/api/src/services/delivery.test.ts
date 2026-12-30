@@ -153,3 +153,19 @@ describe("the filler tip", () => {
     expect(tip(`Um um um um ${rest}`)).not.toContain("basically");
   });
 });
+
+describe("sound without words", () => {
+  const steady = { durationSec: 60, wordCount: 130, wpm: 130, fillers: 0, pauses: 0, longestPauseMs: 0 };
+  it("caps delivery at Solid from 1.5 seconds on, and says so", () => {
+    expect(bandDelivery({ ...steady, wordless: { startMs: 2_000, ms: 1_500 } })).toBe("solid");
+    expect(deliveryActionItem({ ...steady, wordless: { startMs: 2_000, ms: 2_900 } })).toContain("about 3 seconds of humming");
+  });
+  it("leaves ums, no sound, no measurement and anything after 90 seconds alone", () => {
+    for (const wordless of [{ startMs: 0, ms: 1_490 }, { startMs: 90_000, ms: 4_000 }, null, undefined]) {
+      expect(bandDelivery({ ...steady, wordless })).toBe("strong");
+    }
+  });
+  it("never lifts a weaker band", () => {
+    expect(bandDelivery({ ...steady, wpm: 80, wordless: { startMs: 0, ms: 5_000 } })).toBe("needs_work");
+  });
+});

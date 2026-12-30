@@ -9,7 +9,7 @@ import { BANDS, type Band } from "@kairos/db/schema";
 export const SKILLS = ["delivery", "structure", "content"] as const;
 export type Skill = (typeof SKILLS)[number];
 
-/** The current band is the middle band of this many latest takes. */
+/** The current band is the average band of this many latest takes. */
 export const SKILL_WINDOW = 5;
 /** A trend needs at least this many takes before the current window. */
 export const TREND_MIN_PREVIOUS = 3;
@@ -21,6 +21,8 @@ export type Trend = "up" | "steady" | "down";
 export interface SkillView {
   /** Null until the first graded take. */
   band: Band | null;
+  /** The bands the average is made of, oldest first: at most SKILL_WINDOW. */
+  recent: Band[];
   /** Null until there is an earlier window to compare with. */
   trend: Trend | null;
 }
@@ -49,18 +51,25 @@ function mean(xs: number[]): number {
   return xs.reduce((a, b) => a + b, 0) / xs.length;
 }
 
+/**
+ * The average, rounded to the nearest band. Exactly half-way (Strong + Solid), the newest answer
+ * decides: the radar should show where the user is now. It can never sit on the half itself.
+ */
+function averageBand(positions: number[]): number {
+  const average = mean(positions);
+  return positions.at(-1)! > average ? Math.floor(average + 0.5) : Math.ceil(average - 0.5);
+}
+
 function skillView(positions: number[]): SkillView {
-  if (positions.length === 0) return { band: null, trend: null };
+  if (positions.length === 0) return { band: null, recent: [], trend: null };
   const current = positions.slice(-SKILL_WINDOW);
   const previous = positions.slice(-2 * SKILL_WINDOW, -SKILL_WINDOW);
-  // Lower middle on an even count, so one good take does not lift the band.
-  const middle = [...current].sort((a, b) => a - b)[Math.floor((current.length - 1) / 2)]!;
   let trend: Trend | null = null;
   if (previous.length >= TREND_MIN_PREVIOUS) {
     const change = mean(current) - mean(previous);
     trend = change >= TREND_THRESHOLD ? "up" : change <= -TREND_THRESHOLD ? "down" : "steady";
   }
-  return { band: BANDS[middle]!, trend };
+  return { band: BANDS[averageBand(current)]!, recent: current.map((p) => BANDS[p]!), trend };
 }
 
 /** `rows` are the user's graded takes, oldest first. */

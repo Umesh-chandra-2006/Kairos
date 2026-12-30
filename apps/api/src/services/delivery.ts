@@ -1,5 +1,5 @@
 import type { Band } from "@kairos/db/schema";
-import type { ASRWord } from "./asr/types";
+import type { ASRResult, ASRWord } from "./asr/types";
 
 /**
  * Deterministic delivery stats. These are the ONLY delivery numbers in a grade
@@ -12,6 +12,13 @@ export const MAX_TAKE_MS = 90_000;
 
 /** PRD: pauses over 2 seconds. */
 export const LONG_PAUSE_MS = 2_000;
+
+/**
+ * An unbroken stretch of voice with no words in it, this long or longer, is humming, a tune or a noise,
+ * not a hesitation. Set on 2026-12-30: a real hum had 2.05 s; 13 recordings of normal speech, ums
+ * included, had 0.70 s at most, and 1.14 s with noise added.
+ */
+export const WORDLESS_MIN_MS = 1_500;
 
 /** um, umm, uhm, uh, ah, er, erm, hmm, mm, however long: sounds, not words. */
 const HESITATION = /^(?:u+h*m+|u+h+|a+h+|e+r+m*|h+m+|m{2,})$/;
@@ -35,6 +42,13 @@ export interface DeliveryStats {
   /** Count of gaps between words longer than 2 seconds. Null when they could not be measured. */
   pauses: number | null;
   longestPauseMs: number;
+  /** The longest stretch of voice without words, however short. Null or absent: not measured. */
+  wordless?: { startMs: number; ms: number } | null;
+}
+
+/** Humming or another sound without words, long enough to tell the user about; else null. */
+export function wordlessSound(wordless: DeliveryStats["wordless"]): { startMs: number; ms: number } | null {
+  return wordless && wordless.ms >= WORDLESS_MIN_MS && wordless.startMs < MAX_TAKE_MS ? wordless : null;
 }
 
 /** True for um, uh and other hesitation sounds. */
@@ -135,11 +149,20 @@ export function computeDeliveryStats(
   };
 }
 
+/** Everything measured on one transcribed recording. */
+export function measureDelivery(asr: ASRResult): DeliveryStats {
+  const stats = computeDeliveryStats(capWords(asr.words), Math.min(asr.durationMs, MAX_TAKE_MS), asr.pauseWords, {
+    pace: asr.hasRealTimestamps,
+    pauses: asr.hasRealTimestamps && asr.pausesMeasured !== false,
+  });
+  return { ...stats, wordless: asr.wordless ?? null };
+}
+
 /**
  * Maps the stats onto the three bands. Thresholds are a starting point and
  * should be tuned on real cohort recordings.
  * - Needs Work: pace under 90 or over 190 wpm, more than 6 fillers a minute, or 4+ long pauses.
- * - Strong: pace 110 to 170 wpm, at most 2 fillers a minute, at most 1 long pause.
+ * - Strong: pace 110 to 170 wpm, at most 2 fillers a minute, at most 1 long pause, no humming.
  * - Solid: everything in between.
  * Null when the pace was not measured: fillers alone do not make a delivery band. Pauses that
  * were not measured are left out of the judgement.
@@ -154,7 +177,7 @@ export function bandDelivery(stats: DeliveryStats): Band | null {
   if (fillersPerMin > 6) return "needs_work";
   if (pauses >= 4) return "needs_work";
 
-  const strong = stats.wpm >= 110 && stats.wpm <= 170 && fillersPerMin <= 2 && pauses <= 1;
+  const strong = stats.wpm >= 110 && stats.wpm <= 170 && fillersPerMin <= 2 && pauses <= 1 && !wordlessSound(stats.wordless);
   return strong ? "strong" : "solid";
 }
 
@@ -187,6 +210,10 @@ export function deliveryActionItem(stats: DeliveryStats): string {
   }
   if (fillersPerMin > 2) {
     return `You used ${stats.fillers} filler words. Next rep, slow down a little at the start of each sentence so you do not need them.`;
+  }
+  const sound = wordlessSound(stats.wordless);
+  if (sound) {
+    return `Kairos heard about ${Math.round(sound.ms / 1000)} seconds of humming or another sound without words. Next rep, use words from start to end, and stay silent when you need to think.`;
   }
   if (pace > 170) {
     return `You spoke at about ${wpm} words a minute. Next rep, slow down slightly on your most important sentence.`;

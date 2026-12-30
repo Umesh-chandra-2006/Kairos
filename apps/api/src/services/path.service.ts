@@ -22,10 +22,24 @@ export type LessonStatus = "done" | "available" | "locked";
 export interface PathLesson {
   id: number;
   order: number;
+  /** Short name, for locked reps too. */
+  name: string;
   prompt: string;
   status: LessonStatus;
   /** Bands of the latest graded take, if any. */
   latest: { contentBand: Band; structureBand: Band; deliveryBand: Band | null } | null;
+  /** The newest answer that was not deleted, graded or not, to open or play. Bands are null while they are on their way. */
+  latestTake: LatestTake | null;
+}
+
+export interface LatestTake {
+  id: number;
+  date: string;
+  durationSec: number;
+  hasAudio: boolean;
+  contentBand: Band | null;
+  structureBand: Band | null;
+  deliveryBand: Band | null;
 }
 
 export interface PathUnit {
@@ -61,6 +75,7 @@ interface LessonRow {
   id: number;
   order: number;
   unitId: number;
+  name: string;
   promptTemplate: string;
 }
 
@@ -86,6 +101,7 @@ interface PathState {
   /** lessonId -> createdAt of the latest graded or held take. */
   lastDone: Map<number, Date>;
   latestBands: Map<number, PathLesson["latest"]>;
+  latestTake: Map<number, LatestTake>;
   gradedPerUnit: Map<number, number>;
   gradedToday: boolean;
   /** The lesson to do today, per the rules above. */
@@ -99,7 +115,7 @@ async function loadState(db: DB, userId: number, courseId: number, today: string
   const unitRows = await db.select().from(units).where(eq(units.courseId, courseId)).orderBy(asc(units.order));
   const unitOrder = new Map(unitRows.map((u) => [u.id, u.order]));
   const lessonRows = await db
-    .select({ id: lessons.id, order: lessons.order, unitId: lessons.unitId, promptTemplate: lessons.promptTemplate })
+    .select({ id: lessons.id, order: lessons.order, unitId: lessons.unitId, name: lessons.name, promptTemplate: lessons.promptTemplate })
     .from(lessons)
     .innerJoin(units, eq(lessons.unitId, units.id))
     .where(eq(units.courseId, courseId));
@@ -109,6 +125,10 @@ async function loadState(db: DB, userId: number, courseId: number, today: string
 
   const graded = await db
     .select({
+      id: takes.id,
+      durationSec: takes.durationSec,
+      audioKey: takes.audioKey,
+      audioDeletedAt: takes.audioDeletedAt,
       lessonId: takes.lessonId,
       unitId: takes.unitId,
       date: takes.date,
@@ -126,6 +146,7 @@ async function loadState(db: DB, userId: number, courseId: number, today: string
   const firstDone = new Map<number, string>();
   const lastDone = new Map<number, Date>();
   const latestBands = new Map<number, PathLesson["latest"]>();
+  const latestTake = new Map<number, LatestTake>();
   const gradedPerUnit = new Map<number, number>();
   let gradedToday = false;
   for (const t of graded) {
@@ -134,6 +155,17 @@ async function loadState(db: DB, userId: number, courseId: number, today: string
     if (first === undefined || t.date < first) firstDone.set(t.lessonId, t.date);
     lastDone.set(t.lessonId, t.createdAt);
     if (t.status === "graded" && !t.deletedAt) gradedPerUnit.set(t.unitId, (gradedPerUnit.get(t.unitId) ?? 0) + 1);
+    if (!t.deletedAt) {
+      latestTake.set(t.lessonId, {
+        id: t.id,
+        date: t.date,
+        durationSec: t.durationSec,
+        hasAudio: Boolean(t.audioKey) && !t.audioDeletedAt,
+        contentBand: t.contentBand,
+        structureBand: t.structureBand,
+        deliveryBand: t.deliveryBand,
+      });
+    }
     if (t.date === today) gradedToday = true;
     if (t.contentBand && t.structureBand) {
       latestBands.set(t.lessonId, {
@@ -166,7 +198,7 @@ async function loadState(db: DB, userId: number, courseId: number, today: string
 
   return {
     unitRows,
-    state: { orderedLessons, firstDone, lastDone, latestBands, gradedPerUnit, gradedToday, todayLessonId, recordable, courseComplete },
+    state: { orderedLessons, firstDone, lastDone, latestBands, latestTake, gradedPerUnit, gradedToday, todayLessonId, recordable, courseComplete },
   };
 }
 
@@ -202,9 +234,11 @@ export const pathService = {
           .map((l) => ({
             id: l.id,
             order: l.order,
+            name: l.name,
             prompt: l.promptTemplate,
             status: state.firstDone.has(l.id) ? "done" : state.recordable.has(l.id) ? "available" : "locked",
             latest: state.latestBands.get(l.id) ?? null,
+            latestTake: state.latestTake.get(l.id) ?? null,
           })),
       })),
       progress: {

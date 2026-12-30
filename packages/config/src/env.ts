@@ -117,6 +117,9 @@ const envSchema = z
     /** Shown for "forgot password" and on the privacy page, e.g. an email address or a WhatsApp number. */
     SUPPORT_CONTACT: z.string().default(""),
 
+    /** Newest phone app people can download, e.g. 3.1.0. Older apps then show "Update available". Raise it only once the new file is published and its link works. */
+    LATEST_APP_VERSION: z.string().regex(/^(\d+\.\d+\.\d+)?$/, "LATEST_APP_VERSION looks like 3.1.0").default(""),
+
     LOG_LEVEL: z.string().default("info"),
     PORT: z.coerce.number().default(4000),
     CORS_ORIGINS: z.string().default("http://localhost:5173"),

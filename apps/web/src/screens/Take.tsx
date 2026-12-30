@@ -1,11 +1,11 @@
 import { useEffect, useState } from "react";
-import { DELETE_TAKE_TEXT, DELETE_TAKE_TITLE, type TakeView, watchTake } from "@kairos/shared";
+import { DELETE_TAKE_TEXT, DELETE_TAKE_TITLE, findLesson, type PathView, type TakeView, watchTake } from "@kairos/shared";
 import { api, errorMessage } from "../api";
 import { markHeldTakeSeen } from "../unsent";
 import { FairnessQuestion, TakeResult } from "./TakeResult";
 
 /** One past rep: opened from History, from "Feedback ready" or after sending a saved recording. */
-export function TakeScreen({ takeId, onBack }: { takeId: number; onBack: () => void }) {
+export function TakeScreen({ takeId, path, onBack }: { takeId: number; path: PathView; onBack: () => void }) {
   const [take, setTake] = useState<(TakeView & { askSurvey: boolean }) | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [deleting, setDeleting] = useState(false);
@@ -38,6 +38,7 @@ export function TakeScreen({ takeId, onBack }: { takeId: number; onBack: () => v
     [takeId],
   );
 
+  const lesson = take && findLesson(path, take.lessonId)?.lesson;
   return (
     <main className="page">
       <header className="topbar">
@@ -48,7 +49,13 @@ export function TakeScreen({ takeId, onBack }: { takeId: number; onBack: () => v
       </header>
       {error && <p className="error">{error}</p>}
       {!take && !error && <p className="muted center">Loading…</p>}
-      {take && <TakeResult take={take} />}
+      {lesson && (
+        <div>
+          <p className="rep-title">{lesson.name}</p>
+          <p className="prompt">{lesson.prompt}</p>
+        </div>
+      )}
+      {take && <TakeResult take={take} source="history" />}
       {take?.askSurvey && <FairnessQuestion takeId={take.id} />}
       <button className="btn primary" onClick={onBack}>
         Done

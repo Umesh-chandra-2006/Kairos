@@ -27,6 +27,8 @@ export interface PublicUser {
   speechNames: string[];
   graderReview: boolean;
   onboarded: boolean;
+  /** False until the first-time tour was finished or skipped. */
+  tourSeen: boolean;
 }
 
 export interface AuthResult {
@@ -41,9 +43,24 @@ export type LessonStatus = "done" | "available" | "locked";
 export interface PathLesson {
   id: number;
   order: number;
+  /** Short name, for locked reps too. */
+  name: string;
   prompt: string;
   status: LessonStatus;
   latest: { contentBand: Band; structureBand: Band; deliveryBand: Band | null } | null;
+  /** The newest answer that was not deleted, graded or not. */
+  latestTake: LatestTake | null;
+}
+
+export interface LatestTake {
+  id: number;
+  date: string;
+  durationSec: number;
+  hasAudio: boolean;
+  /** Null while on its way, or when it was never given. */
+  contentBand: Band | null;
+  structureBand: Band | null;
+  deliveryBand: Band | null;
 }
 
 export interface PathUnit {
@@ -94,6 +111,8 @@ export interface TakeView {
   wpm: number | null;
   fillers: number;
   pauses: number | null;
+  /** Humming or another sound without words; null when there was none. */
+  wordless: { atSec: number; seconds: number } | null;
   contentBand: Band | null;
   structureBand: Band | null;
   /** Null when the pace could not be measured. */
@@ -109,6 +128,7 @@ export interface TakeView {
 
 /** A rep in the history list, with the question it answered. */
 export interface TakeHistoryItem extends TakeView {
+  name: string;
   prompt: string;
   unitSkill: string;
 }
@@ -123,8 +143,10 @@ export const SKILLS = ["content", "structure", "delivery"] as const;
 export type Skill = (typeof SKILLS)[number];
 
 export interface SkillView {
-  /** The middle band of the last 5 graded reps; null before the first. */
+  /** The average of `recent`; null before the first graded rep. */
   band: Band | null;
+  /** The last graded answers, at most 5, oldest first. */
+  recent: Band[];
   /** Null until there are enough earlier reps to compare with. */
   trend: "up" | "steady" | "down" | null;
 }
@@ -151,6 +173,8 @@ export interface AppConfig {
   supportContact: string | null;
   audioRetentionDays: number;
   maxTakesPerDay: number;
+  /** Newest phone app to download; null when the server does not say. */
+  latestAppVersion: string | null;
 }
 
 /** Whether the server has a recording this device sent. */
@@ -213,4 +237,5 @@ export interface OnboardingInput {
   cohortGroup?: CohortGroup;
   reminderTime?: string;
   timezone?: string;
+  tourSeen?: true;
 }

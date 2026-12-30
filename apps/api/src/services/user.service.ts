@@ -36,6 +36,8 @@ export interface OnboardingInput {
   cohortGroup?: CohortGroup;
   reminderTime?: string;
   timezone?: string;
+  /** The first-time tour was finished or skipped. */
+  tourSeen?: true;
 }
 
 /** Invite codes come from the env (comma-separated lists); matching is case-insensitive. */
@@ -84,6 +86,7 @@ export const userService = {
     }
 
     if (input.reminderTime !== undefined) patch.reminderTime = input.reminderTime;
+    if (input.tourSeen && !user.tourSeenAt) patch.tourSeenAt = new Date();
     if (input.timezone !== undefined) patch.timezone = input.timezone;
 
     if (Object.keys(patch).length > 0) {

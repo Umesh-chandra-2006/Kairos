@@ -1,40 +1,16 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import {
-  BAND_LABELS,
-  checkWaiting,
-  findLesson,
-  type Band,
-  type PathLesson,
-  type PathView,
-  type PublicUser,
-  type SubmitTakeResult,
-  type Waiting,
-} from "@kairos/shared";
+import { checkWaiting, findLesson, lastAnswer, type PathView, type PublicUser, type SubmitTakeResult, type Waiting } from "@kairos/shared";
 import { api, errorMessage } from "../api";
+import { Player } from "../Player";
+import { BandChip, shortDate, Stat } from "../ui";
 import { loadUnsent, removeUnsent, seenHeldTakes, type UnsentRecording } from "../unsent";
 
 interface Props {
   user: PublicUser;
   path: PathView;
   onStartRep: (lessonId: number) => void;
-  onReplay: (unitId: number) => void;
-  onHistory: () => void;
-  onSettings: () => void;
   onOpenTake: (takeId: number) => void;
   onReload: () => Promise<void>;
-}
-
-/** A band, or `missing` when there is none (yet). */
-export function BandChip({ label, band, missing = "on its way" }: { label: string; band: Band | null; missing?: string }) {
-  return (
-    <span className={`chip band-${band ?? "pending"}`}>
-      {label}: {band ? BAND_LABELS[band] : missing}
-    </span>
-  );
-}
-
-function shortDate(date: string): string {
-  return new Date(`${date}T12:00:00`).toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" });
 }
 
 /** A recording the server has not answered for yet (kept on this device), with a button to send it. */
@@ -112,7 +88,7 @@ function UnsentCard({
   }
 
   return (
-    <section className="card stack today-card">
+    <section className="card stack gold-card">
       <p className="eyebrow">Not sent yet</p>
       <p>
         Kairos does not have your recording from{" "}
@@ -130,34 +106,36 @@ function UnsentCard({
   );
 }
 
-function LessonRow({ lesson, isToday, onStart }: { lesson: PathLesson; isToday: boolean; onStart: () => void }) {
-  const locked = lesson.status === "locked";
+const DAY_SECONDS = 24 * 60 * 60;
+
+/** Counts down to midnight on this device, when today's rep closes and the next one opens. */
+function Countdown({ done }: { done: boolean }) {
+  const left = () => {
+    const now = new Date();
+    return DAY_SECONDS - (now.getHours() * 3600 + now.getMinutes() * 60 + now.getSeconds());
+  };
+  const [seconds, setSeconds] = useState(left);
+  useEffect(() => {
+    const timer = setInterval(() => setSeconds(left()), 1000);
+    return () => clearInterval(timer);
+  }, []);
+  const two = (n: number) => String(Math.floor(n)).padStart(2, "0");
   return (
-    <li className={`lesson ${lesson.status} ${isToday ? "today" : ""}`}>
-      <div className="lesson-main">
-        <span className="lesson-mark" aria-hidden>
-          {lesson.status === "done" ? "✓" : locked ? "🔒" : "●"}
-        </span>
-        <span className="lesson-text">{locked ? `Rep ${lesson.order}` : lesson.prompt}</span>
-      </div>
-      {lesson.latest && (
-        <div className="chips">
-          <BandChip label="Content" band={lesson.latest.contentBand} />
-          <BandChip label="Structure" band={lesson.latest.structureBand} />
-          <BandChip label="Delivery" band={lesson.latest.deliveryBand} missing="not measured" />
-        </div>
-      )}
-      {!locked && (
-        <button className="btn small" onClick={onStart}>
-          {lesson.status === "done" ? "Try again" : "Start"}
-        </button>
-      )}
-    </li>
+    <span className="countdown">
+      {done ? "Next rep" : "Resets"} {two(seconds / 3600)}:{two((seconds / 60) % 60)}:{two(seconds % 60)}
+    </span>
   );
 }
 
-export function HomeScreen({ user, path, onStartRep, onReplay, onHistory, onSettings, onOpenTake, onReload }: Props) {
+function greeting(): string {
+  const hour = new Date().getHours();
+  return hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
+}
+
+/** Today: the one rep, the streak and the newest answer. Everything else is in Practice. */
+export function TodayScreen({ user, path, onStartRep, onOpenTake, onReload }: Props) {
   const today = path.today.lessonId ? findLesson(path, path.today.lessonId) : null;
+  const last = lastAnswer(path);
   const [notice, setNotice] = useState<string | null>(null);
   const [arrived, setArrived] = useState<number | null>(null);
   const seen = seenHeldTakes();
@@ -174,123 +152,111 @@ export function HomeScreen({ user, path, onStartRep, onReplay, onHistory, onSett
   }, [gradeSoon]);
 
   return (
-    <main className="page">
-      <header className="topbar">
-        <h1 className="brand small">Kairos</h1>
-        <div>
-          <button className="link" onClick={onHistory}>
-            History
-          </button>{" "}
-          <button className="link" onClick={onSettings}>
-            Settings
-          </button>
-        </div>
-      </header>
+    <>
+      <div>
+        <p className="hint">{greeting()}</p>
+        <h1>{user.name}</h1>
+      </div>
 
-      <section className="stats">
-        <div className="stat">
-          <strong>{path.progress.streak}</strong>
-          <span>day streak</span>
-        </div>
-        <div className="stat">
-          <strong>{path.progress.xp}</strong>
-          <span>XP</span>
-        </div>
-        <div className="stat">
-          <strong>{path.progress.freezesRemaining}</strong>
-          <span>streak freeze</span>
-        </div>
-      </section>
+      <div className="grid today-grid">
+        <div className="col">
+          <UnsentCard
+            userId={user.id}
+            onSent={(takeId, message) => {
+              void onReload();
+              if (takeId !== null) onOpenTake(takeId);
+              else setNotice(message ?? null);
+            }}
+            onArrived={(result) => {
+              void onReload();
+              if (result?.status === "retry") setNotice(result.message);
+              else if (result) setArrived(result.take.id);
+            }}
+          />
+          {arrived !== null && (
+            <section className="card stack notice-card">
+              <p className="eyebrow">Your last rep arrived</p>
+              <p>It was sent before the page closed, and it counts.</p>
+              <button className="btn primary" onClick={() => onOpenTake(arrived)}>
+                See my feedback
+              </button>
+            </section>
+          )}
+          {notice && (
+            <section className="card stack">
+              <p>{notice}</p>
+              <p className="hint">That recording was not graded and does not count against you.</p>
+            </section>
+          )}
 
-      <UnsentCard
-        userId={user.id}
-        onSent={(takeId, message) => {
-          void onReload();
-          if (takeId !== null) onOpenTake(takeId);
-          else setNotice(message ?? null);
-        }}
-        onArrived={(result) => {
-          void onReload();
-          if (result?.status === "retry") setNotice(result.message);
-          else if (result) setArrived(result.take.id);
-        }}
-      />
-      {arrived !== null && (
-        <section className="card stack notice-card">
-          <p className="eyebrow">Your last rep arrived</p>
-          <p>It was sent before the page closed, and it counts.</p>
-          <button className="btn primary" onClick={() => onOpenTake(arrived)}>
-            See my feedback
-          </button>
-        </section>
-      )}
-      {notice && (
-        <section className="card stack">
-          <p>{notice}</p>
-          <p className="hint">That recording was not graded and does not count against you.</p>
-        </section>
-      )}
-
-      {ready.map((held) => (
-        <section className="card stack notice-card" key={held.takeId}>
-          <p className="eyebrow">Feedback ready</p>
-          <p>Your full feedback for the rep on {shortDate(held.date)} is ready.</p>
-          <button className="btn primary" onClick={() => onOpenTake(held.takeId)}>
-            See it
-          </button>
-        </section>
-      ))}
-      {waiting.length > 0 && (
-        <p className="hint">
-          Feedback on what you said in {waiting.length === 1 ? "your last rep" : `${waiting.length} reps`} is on its way. Your streak
-          already counts.
-        </p>
-      )}
-
-      {today && (
-        <section className="card stack today-card">
-          <p className="eyebrow">
-            {path.today.repDone ? "Done for today" : path.today.courseComplete ? "Today's practice" : "Today's rep"} · {today.unit.skill}
-          </p>
-          <p className="prompt">{today.lesson.prompt}</p>
-          <button className="btn primary" onClick={() => onStartRep(today.lesson.id)}>
-            {path.today.repDone ? "Try it again" : "Start today's rep"}
-          </button>
-          {path.today.repDone && (
+          {ready.map((held) => (
+            <section className="card stack notice-card" key={held.takeId}>
+              <p className="eyebrow">Feedback ready</p>
+              <p>Your full feedback for the rep on {shortDate(held.date)} is ready.</p>
+              <button className="btn primary" onClick={() => onOpenTake(held.takeId)}>
+                See it
+              </button>
+            </section>
+          ))}
+          {waiting.length > 0 && (
             <p className="hint">
-              Nice work, {user.name}. {path.today.courseComplete ? "You have finished every rep in this course." : "Your next rep unlocks tomorrow."}
+              Feedback on what you said in {waiting.length === 1 ? "your last rep" : `${waiting.length} reps`} is on its way. Your streak
+              already counts.
             </p>
           )}
-        </section>
-      )}
 
-      <h2 className="section-title">{path.course.title}</h2>
-      {path.units.map((unit) => (
-        <section className="card stack" key={unit.id}>
-          <div className="unit-head">
-            <div>
-              <p className="eyebrow">Unit {unit.order}</p>
-              <h3>{unit.skill}</h3>
-            </div>
-            {unit.gradedTakes >= 2 && (
-              <button className="btn small" onClick={() => onReplay(unit.id)}>
-                Hear your progress
+          {today && (
+            <section className="card stack" data-tour="today">
+              <div className="split">
+                <p className="eyebrow">{path.today.repDone ? "Done for today" : path.today.courseComplete ? "Today's practice" : "Today's rep"}</p>
+                <Countdown done={path.today.repDone} />
+              </div>
+              <div>
+                <p className="rep-title">{today.lesson.name}</p>
+                <p className="prompt">{today.lesson.prompt}</p>
+              </div>
+              <div className="row">
+                <span className="tag">{today.unit.skill}</span>
+                <span className="tag">90 seconds</span>
+              </div>
+              <button className="btn primary" onClick={() => onStartRep(today.lesson.id)}>
+                {path.today.repDone ? "Try it again" : "Start today's rep →"}
               </button>
-            )}
-          </div>
-          <p className="tip">Tip: {unit.tip}</p>
-          <ul className="lessons">
-            {unit.lessons.map((lesson) => (
-              <LessonRow
-                key={lesson.id}
-                lesson={lesson}
-                isToday={lesson.id === path.today.lessonId}
-                onStart={() => onStartRep(lesson.id)}
-              />
-            ))}
-          </ul>
-        </section>
-      ))}
-    </main>
+              {path.today.repDone && (
+                <p className="hint">
+                  Nice work, {user.name}. {path.today.courseComplete ? "You have finished every rep in this course." : "Your next rep unlocks tomorrow."}
+                </p>
+              )}
+            </section>
+          )}
+        </div>
+
+        <div className="col">
+          <section className="stats">
+            <Stat value={path.progress.streak} label="day streak" />
+            <Stat value={path.progress.xp} label="XP" />
+            <Stat value={path.progress.freezesRemaining} label="freezes" />
+          </section>
+          {last && (
+            <section className="card stack">
+              <div className="split">
+                <p className="eyebrow">Last answer</p>
+                <span className="hint">{shortDate(last.take.date)}</span>
+              </div>
+              <p className="strong">{last.lesson.name}</p>
+              <div className="chips">
+                <BandChip label="Content" band={last.take.contentBand} missing="no grade yet" />
+                <BandChip label="Structure" band={last.take.structureBand} missing="no grade yet" />
+                <BandChip label="Delivery" band={last.take.deliveryBand} missing="not measured" />
+              </div>
+              <Player key={last.take.id} takeId={last.take.id} durationSec={last.take.durationSec} hasAudio={last.take.hasAudio} log={{ source: "today" }} />
+              <button className="link left" onClick={() => onOpenTake(last.take.id)}>
+                See the full feedback ›
+              </button>
+            </section>
+          )}
+        </div>
+      </div>
+    </>
   );
 }

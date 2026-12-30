@@ -4,4 +4,7 @@ export * from "./format";
 export * from "./sending";
 export * from "./restore";
 export * from "./opens";
+export * from "./progress";
+export * from "./tour";
+export * from "./version";
 export * from "./watchTake";

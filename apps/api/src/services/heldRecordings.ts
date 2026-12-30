@@ -5,7 +5,7 @@ import { takes } from "@kairos/db/schema";
 import { logger } from "../lib/logger";
 import { ASRBusyError, getASRProvider } from "./asr";
 import { getAudioStorage } from "./audioStorage";
-import { bandDelivery, capWords, computeDeliveryStats, MAX_TAKE_MS } from "./delivery";
+import { bandDelivery, capWords, MAX_TAKE_MS, measureDelivery } from "./delivery";
 import { heldActionItem } from "./grader";
 import { MAX_HELD_ATTEMPTS } from "./heldLimits";
 import { checkQuality, type RetryReason } from "./qualityGate";
@@ -80,16 +80,15 @@ export async function transcribeHeldTakes(db: DB, now: () => Date = () => new Da
         });
         continue;
       }
-      const stats = computeDeliveryStats(words, durationMs, asr.pauseWords, {
-        pace: asr.hasRealTimestamps,
-        pauses: asr.hasRealTimestamps && asr.pausesMeasured !== false,
-      });
+      const stats = measureDelivery(asr);
       await save(take.id, {
         transcript,
         durationSec: stats.durationSec,
         wpm: stats.wpm,
         fillers: stats.fillers,
         pauses: stats.pauses,
+        wordlessMs: stats.wordless?.ms ?? null,
+        wordlessAtMs: stats.wordless?.startMs ?? null,
         deliveryBand: bandDelivery(stats),
         actionItem: heldActionItem(stats),
         asrModel: asr.modelVersion,

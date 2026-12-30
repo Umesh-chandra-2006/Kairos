@@ -55,6 +55,7 @@ export interface PublicUser {
   graderReview: boolean;
   /** True once consent, cohort group and reminder time are all set. */
   onboarded: boolean;
+  tourSeen: boolean;
 }
 
 export interface AuthResult {
@@ -77,6 +78,7 @@ export function toPublicUser(user: User): PublicUser {
     speechNames: user.speechNames ?? [],
     graderReview: user.graderReviewAt !== null,
     onboarded: Boolean(user.consentAt && user.cohortGroup && user.reminderTime),
+    tourSeen: user.tourSeenAt !== null,
   };
 }
 

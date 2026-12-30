@@ -12,9 +12,9 @@ const rows = (...bands: Band[]) => bands.map((b) => row(b));
 describe("computeSkillMap", () => {
   it("is empty before the first graded take", () => {
     expect(computeSkillMap([])).toEqual({
-      delivery: { band: null, trend: null },
-      structure: { band: null, trend: null },
-      content: { band: null, trend: null },
+      delivery: { band: null, recent: [], trend: null },
+      structure: { band: null, recent: [], trend: null },
+      content: { band: null, recent: [], trend: null },
       gradedTakes: 0,
     });
   });
@@ -27,11 +27,29 @@ describe("computeSkillMap", () => {
     expect(map.gradedTakes).toBe(1);
   });
 
-  it("uses the middle band of the latest 5 takes, lower middle on an even count", () => {
-    expect(computeSkillMap(rows("needs_work", "strong")).delivery.band).toBe("needs_work");
+  it("averages the latest 5 takes to the nearest band", () => {
+    expect(computeSkillMap(rows("needs_work", "strong")).delivery.band).toBe("solid");
+    expect(computeSkillMap(rows("strong", "needs_work")).delivery.band).toBe("solid");
+    expect(computeSkillMap(rows("strong", "strong", "solid")).delivery.band).toBe("strong");
+    expect(computeSkillMap(rows("solid", "solid", "needs_work")).delivery.band).toBe("solid");
     expect(computeSkillMap(rows("needs_work", "solid", "solid", "strong", "strong")).delivery.band).toBe("solid");
     // The oldest take falls out of the window.
-    expect(computeSkillMap(rows("needs_work", "needs_work", "needs_work", "strong", "strong", "strong")).delivery.band).toBe("strong");
+    expect(computeSkillMap(rows("needs_work", "strong", "strong", "strong", "strong", "solid")).delivery.band).toBe("strong");
+  });
+
+  it("lets the newest take decide a tie", () => {
+    const band = (...bands: Band[]) => computeSkillMap(rows(...bands)).delivery.band;
+    expect(band("strong", "solid")).toBe("solid");
+    expect(band("solid", "strong")).toBe("strong");
+    expect(band("needs_work", "solid")).toBe("solid");
+    expect(band("solid", "needs_work")).toBe("needs_work");
+    // Four takes, average half-way between Solid and Strong.
+    expect(band("strong", "strong", "strong", "needs_work")).toBe("solid");
+    expect(band("needs_work", "strong", "strong", "strong")).toBe("strong");
+  });
+
+  it("lists the bands behind the average, oldest first", () => {
+    expect(computeSkillMap(rows("needs_work", "solid", "strong", "strong", "solid", "strong")).delivery.recent).toEqual(["solid", "strong", "strong", "solid", "strong"]);
   });
 
   it("gives no trend until 3 takes exist before the current window", () => {

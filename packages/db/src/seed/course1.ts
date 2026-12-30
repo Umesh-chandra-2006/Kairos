@@ -11,6 +11,8 @@ export interface SeedUnit {
   skill: string;
   tip: string;
   rubric: string;
+  /** One short name for each prompt, in the same order. Shown while a rep is still locked. */
+  names: string[];
   prompts: string[];
 }
 
@@ -31,6 +33,14 @@ export const COURSE_1_UNITS: SeedUnit[] = [
       "Structure, Solid: point 2 is there, but point 1 or point 3 (or both) is missing.",
       "Structure, Strong: all three points are there.",
     ].join("\n"),
+    names: [
+      "Three-sentence introduction",
+      "The first question",
+      "Skip the backstory",
+      "Match the company",
+      "Resume walkthrough",
+      "Unit check: your best introduction",
+    ],
     prompts: [
       "Introduce yourself in three sentences: who you are now, one thing you have built or done, and what you want to do next.",
       "Tell me about yourself. Imagine this is the first question in a campus interview for a software role.",
@@ -59,6 +69,15 @@ export const COURSE_1_UNITS: SeedUnit[] = [
       "Structure, Solid: point 2 is there, but point 1 or point 3 (or both) is missing.",
       "Structure, Strong: all three points are there.",
     ].join("\n"),
+    names: [
+      "The problem you solved",
+      "Your project, from zero",
+      "Your own part",
+      "No technical words",
+      "The hardest problem",
+      "Two more weeks",
+      "Unit check: your proudest project",
+    ],
     prompts: [
       "In two or three sentences: what problem does your main project solve, who has that problem, and why does it matter to them? A small college or personal project is fine.",
       "Explain your main project to me. I am a technical interviewer and I have not seen your resume.",
@@ -86,6 +105,14 @@ export const COURSE_1_UNITS: SeedUnit[] = [
       "Structure, Solid: point 2 is there, but point 1 or point 3 (or both) is missing.",
       "Structure, Strong: all three points are there.",
     ].join("\n"),
+    names: [
+      "APIs for a friend",
+      "Arrays or linked lists",
+      "Why indexes are fast",
+      "From address to page",
+      "Processes and threads",
+      "Unit check: your own concept",
+    ],
     prompts: [
       "What is an API? Explain it as if you are talking to a friend who does not code.",
       "What is the difference between an array and a linked list? Say when you would pick each one.",
@@ -113,6 +140,14 @@ export const COURSE_1_UNITS: SeedUnit[] = [
       "Structure, Solid: point 2 is there, but point 1 or point 3 (or both) is missing.",
       "Structure, Strong: all three points are there.",
     ].join("\n"),
+    names: [
+      "Working in a team",
+      "A strength, with proof",
+      "An honest weakness",
+      "Learning from a mistake",
+      "Why hire you",
+      "Unit check: handling a disagreement",
+    ],
     prompts: [
       "Tell me about a time you worked in a team. Start with one line about the situation, then say what you did yourself.",
       "What is one of your strengths? Give one real example that proves it, and say what the result was.",
@@ -176,11 +211,12 @@ export async function seedCourse1(db: DB): Promise<SeedResult> {
       const byOrder = new Map(existing.map((l) => [l.order, l]));
       for (const [l, promptTemplate] of unit.prompts.entries()) {
         const lesson = byOrder.get(l + 1);
+        const name = unit.names[l]!;
         if (!lesson) {
-          await tx.insert(lessons).values({ unitId: unitRow.id, order: l + 1, promptTemplate });
+          await tx.insert(lessons).values({ unitId: unitRow.id, order: l + 1, name, promptTemplate });
           if (!created) added++;
-        } else if (lesson.promptTemplate !== promptTemplate) {
-          await tx.update(lessons).set({ promptTemplate }).where(eq(lessons.id, lesson.id));
+        } else if (lesson.promptTemplate !== promptTemplate || lesson.name !== name) {
+          await tx.update(lessons).set({ name, promptTemplate }).where(eq(lessons.id, lesson.id));
           updated++;
         }
       }

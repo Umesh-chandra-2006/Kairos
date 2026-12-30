@@ -25,6 +25,15 @@ export const RECORDING_WAITS_TEXT =
 
 export const TRANSCRIPT_NOTE = "This is the text Kairos graded. A computer wrote it down, so a word or a name can be wrong.";
 
+/** Tapping a rep that is not open yet. */
+export const LOCKED_REP_TEXT = "This rep isn't available yet. One new rep unlocks each day, so keep going and you'll reach it.";
+
+export const WORDLESS_TITLE = "Some of it was not words.";
+
+export function wordlessText(sound: NonNullable<TakeView["wordless"]>): string {
+  return `Kairos heard about ${sound.seconds} seconds of humming or another sound without words, from ${formatClock(sound.atSec)}. Delivery cannot be Strong with this in it.`;
+}
+
 /** What to show where a band is missing. */
 export function missingBand(status: TakeView["status"]): string {
   return status === "ungraded" ? "not graded" : "on its way";

@@ -34,6 +34,16 @@ describe("Course 1 seed data", () => {
     }
   });
 
+  it("names every prompt in 2 to 5 words, each name once", () => {
+    for (const unit of COURSE_1_UNITS) expect(unit.names).toHaveLength(unit.prompts.length);
+    const all = COURSE_1_UNITS.flatMap((u) => u.names);
+    expect(new Set(all).size).toBe(all.length);
+    for (const name of all) {
+      expect(name.split(" ").length, name).toBeGreaterThanOrEqual(2);
+      expect(name.split(" ").length, name).toBeLessThanOrEqual(5);
+    }
+  });
+
   it("has no duplicate prompts", () => {
     const all = COURSE_1_UNITS.flatMap((u) => u.prompts);
     expect(new Set(all).size).toBe(all.length);

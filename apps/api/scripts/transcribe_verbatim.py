@@ -243,20 +243,32 @@ class Times:
         d = model(TIMES)
         self.net = session(d / "model.int8.onnx")
         table = tokens(d)
+        self.table = table
         self.blank = len(table) - 1
         self.spell: dict[str, list[tuple[str, int]]] = {}
         for i, t in enumerate(table[1:-1], 1):
             if t not in ",.?":
                 self.spell.setdefault(t[0].lower(), []).append((t.lower(), i))
 
-    def __call__(self, audio: np.ndarray, words: list[str]) -> list[tuple[float, float, float]] | None:
-        """(start, end, confidence) for each word, or None if they do not fit the sound."""
+    def hear(self, audio: np.ndarray) -> np.ndarray | None:
+        """The model's own view of the sound: how likely each letter group is in each frame."""
         x = mel(audio, 80)
+        if x is None:
+            return None
+        return self.net.run(None, {"audio_signal": x, "length": np.array([x.shape[2]], dtype=np.int64)})[0][0]
+
+    def letters(self, lp: np.ndarray) -> list[float]:
+        """Seconds at which it hears a letter by itself, without being told the words."""
+        best = lp.argmax(axis=1)
+        new = np.flatnonzero((best != self.blank) & (best != np.append(-1, best[:-1])))
+        return [float(i * self.STEP) for i in new if self.table[best[i]] not in ",.?"]
+
+    def __call__(self, lp: np.ndarray | None, words: list[str]) -> list[tuple[float, float, float]] | None:
+        """(start, end, confidence) for each word, or None if they do not fit the sound."""
         said = [sounds(w) for w in words]
         text = "".join(f"\u2581{s}" for s in said)
-        if x is None or not any(said):
+        if lp is None or not any(said):
             return None
-        lp = self.net.run(None, {"audio_signal": x, "length": np.array([x.shape[2]], dtype=np.int64)})[0][0]
         edges = sorted(((p + len(t), p, i) for p in range(len(text)) for t, i in self.spell.get(text[p], ()) if text.startswith(t, p)))
         dst, src, tok = (np.array(c) for c in zip(*edges))
         ends, first = np.unique(dst, return_index=True)
@@ -344,6 +356,56 @@ def tidy(spans: list[tuple[float, float, float]], db: np.ndarray, offset: float)
     return out
 
 
+# ---------------------------------------------------------------- voice without words
+def voice(audio: np.ndarray) -> np.ndarray:
+    """For each 10 ms: is this a voice holding a tone? The sound must repeat itself (a pitch of
+    70 to 450 Hz), be well above the background, and sit mostly below 1 kHz: breath and hiss do not."""
+    size, step, points = 640, 160, 2048
+    n = (len(audio) - size) // step
+    if n < 1:
+        return np.zeros(0, dtype=bool)
+    window = np.hanning(size)
+    shape = np.fft.irfft(np.abs(np.fft.rfft(window, points)) ** 2)[:260]
+    hz = np.fft.rfftfreq(points, 1 / SR)
+    low, high = (hz > 70) & (hz < 1000), (hz > 1000) & (hz < 4000)
+    a, b = SR // 450, SR // 70
+    db, out = np.empty(n), np.empty(n, dtype=bool)
+    for at in range(0, n, 1000):  # in parts, to keep memory low
+        rows = np.arange(at, min(at + 1000, n))
+        x = audio[rows[:, None] * step + np.arange(size)]
+        x = x - x.mean(axis=1, keepdims=True)
+        db[rows] = 10 * np.log10((x**2).mean(axis=1) + 1e-10)
+        power = np.abs(np.fft.rfft(x * window, points, axis=1)) ** 2
+        same = np.fft.irfft(power, axis=1)[:, :260]
+        same = (same / (same[:, :1] + 1e-12) / (shape / shape[0]))[:, a : b + 1]
+        top = same.max(axis=1, keepdims=True)
+        mid = same[:, 1:-1]
+        pitched = ((mid >= same[:, :-2]) & (mid >= same[:, 2:]) & (mid > 0.9 * top)).any(axis=1) & (top[:, 0] > 0.6)
+        out[rows] = pitched & (power[:, high].sum(axis=1) < 10**-0.6 * power[:, low].sum(axis=1))
+    quiet, loud = np.percentile(db, 10), np.percentile(db, 95)
+    return out & (db > quiet + max(6.0, 0.3 * (loud - quiet)))
+
+
+def wordless(audio: np.ndarray, letters: list[float]) -> dict | None:
+    """The longest unbroken stretch of voice in which the timing model hears no letters: humming, a
+    tune or another sound that is not words. Gaps under a fifth of a second do not break it.
+    The words themselves are no help: the first model writes words for a hum too."""
+    tone = voice(audio)
+    near = np.zeros(len(tone), dtype=bool)
+    for t in letters:
+        near[max(0, int((t - 0.3) * 100)) : max(0, int((t + 0.45) * 100))] = True
+    best, start, size, gap = (0, 0), 0, 0, 0
+    for i in range(len(tone)):
+        if near[i] or gap >= 20:
+            size = gap = 0
+        if tone[i] and not near[i]:
+            start, size, gap = start if size else i, size + 1, 0
+            best = max(best, (size, -start))
+        elif size:
+            gap += 1
+    return {"startMs": -best[1] * 10, "ms": best[0] * 10} if best[0] >= 30 else None
+
+
 # ---------------------------------------------------------------- all of it
 Words, Times = functools.cache(Words), functools.cache(Times)  # load once, however many reps follow
 
@@ -365,17 +427,20 @@ def transcribe(path: str, mode: str = "verbatim") -> dict:
     audio = load(path)
     language, language_sure, english = heard(audio)
     db = loudness(audio)
-    words, segments = [], []
+    words, segments, letters = [], [], []
     timed = True
     for start, end in cut(audio, db):
         part = audio[start:end]
         if (loudness(part) > -55).sum() < 20:  # under a fifth of a second of sound: a silent
             continue  # room or one click, where the model would make words up
+        offset, length = start / SR, (end - start) / SR
+        lp = Times().hear(part)
+        if lp is not None:
+            letters += [offset + t for t in Times().letters(lp)]
         said, sure = Words(mode)(part)
         if not said:
             continue
-        offset, length = start / SR, (end - start) / SR
-        spans = Times()(part, said)
+        spans = Times()(lp, said)
         if spans is None:  # share the time out by length: good for the order of words, not for measuring
             timed = False
             size = np.cumsum([0] + [len(w) + 1 for w in said]) / sum(len(w) + 1 for w in said) * length
@@ -393,6 +458,7 @@ def transcribe(path: str, mode: str = "verbatim") -> dict:
         "durationMs": round(len(audio) / SR * 1000),
         "words": words,
         "timed": timed,
+        "wordless": wordless(audio, letters),
         "segments": segments,
     }
 

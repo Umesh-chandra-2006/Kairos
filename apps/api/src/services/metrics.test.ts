@@ -88,6 +88,16 @@ describe("computeMetrics", () => {
     expect(late.medianDaysPerWeek).toBe(0);
   });
 
+  it("keeps plays outside the comparison screen out of the replay gate", () => {
+    const played: MetricsEvent[] = [
+      { userId: 1, type: "replay", meta: { unitId: 1, takeId: 4 } },
+      { userId: 2, type: "replay", meta: { source: "result", takeId: 5 } },
+    ];
+    const both = [user(1, "A"), user(2, "A")];
+    const [a] = computeMetrics(both, [take(1, "2026-10-02"), take(2, "2026-10-02")], played, at("2026-10-15")).groups;
+    expect(a).toMatchObject({ replayUsers: 1, replayPct: 50, playbackUsers: 2 });
+  });
+
   it("computes replay usage over active users and grade trust over answers", () => {
     const takes = [take(1, "2026-10-01"), take(2, "2026-10-01"), take(3, "2026-10-01")];
     const events: MetricsEvent[] = [

@@ -8,7 +8,7 @@ import { logger } from "../lib/logger";
 import { ASRBusyError, getASRProvider } from "./asr";
 import type { ASRResult } from "./asr/types";
 import { getAudioStorage, newAudioKey } from "./audioStorage";
-import { bandDelivery, capWords, computeDeliveryStats, MAX_TAKE_MS } from "./delivery";
+import { bandDelivery, capWords, MAX_TAKE_MS, measureDelivery, wordlessSound } from "./delivery";
 import { logEvent } from "./events.service";
 import { heldActionItem } from "./grader";
 import { gradeExpectedSoon, gradeInBackground } from "./heldGrades";
@@ -38,6 +38,8 @@ export interface TakeView {
   fillers: number;
   /** Null: not measured. */
   pauses: number | null;
+  /** Humming or another sound without words that lasted too long to be an um; null when there was none. Whole seconds. */
+  wordless: { atSec: number; seconds: number } | null;
   contentBand: Band | null;
   structureBand: Band | null;
   deliveryBand: Band | null;
@@ -72,6 +74,7 @@ export type SubmitTakeResult =
 
 /** A rep in the history list, with the question it answered. */
 export interface TakeHistoryItem extends TakeView {
+  name: string;
   prompt: string;
   unitSkill: string;
 }
@@ -97,6 +100,7 @@ export function toTakeView(take: Take, now: Date = new Date()): TakeView {
     throw new Error(`Take ${take.id} has no grade`);
   }
   const graded = take.status === "graded" && take.contentBand && take.structureBand;
+  const sound = take.wordlessMs === null ? null : wordlessSound({ ms: take.wordlessMs, startMs: take.wordlessAtMs ?? 0 });
   return {
     id: take.id,
     lessonId: take.lessonId,
@@ -108,6 +112,7 @@ export function toTakeView(take: Take, now: Date = new Date()): TakeView {
     wpm: take.wpm,
     fillers: take.fillers ?? 0,
     pauses: take.pauses,
+    wordless: sound && { atSec: Math.floor(sound.startMs / 1000), seconds: Math.round(sound.ms / 1000) },
     contentBand: graded ? take.contentBand : null,
     structureBand: graded ? take.structureBand : null,
     deliveryBand: take.deliveryBand,
@@ -346,10 +351,7 @@ async function submitNew(db: DB, input: SubmitInput, now: Date): Promise<SubmitT
 
   const words = capWords(asr.words);
   const transcript = words.map((w) => w.word).join(" ");
-  const stats = computeDeliveryStats(words, durationMs, asr.pauseWords, {
-    pace: asr.hasRealTimestamps,
-    pauses: asr.hasRealTimestamps && asr.pausesMeasured !== false,
-  });
+  const stats = measureDelivery(asr);
 
   // The rep counts and delivery is shown now. Content and structure take the model a minute or two, so
   // they follow in the background (heldGrades.ts) and are there whenever the user looks.
@@ -360,6 +362,8 @@ async function submitNew(db: DB, input: SubmitInput, now: Date): Promise<SubmitT
     wpm: stats.wpm,
     fillers: stats.fillers,
     pauses: stats.pauses,
+    wordlessMs: stats.wordless?.ms ?? null,
+    wordlessAtMs: stats.wordless?.startMs ?? null,
     deliveryBand: bandDelivery(stats),
     actionItem: heldActionItem(stats),
     asrModel: asr.modelVersion,
@@ -448,6 +452,8 @@ export const takeService = {
           wpm: null,
           fillers: null,
           pauses: null,
+          wordlessMs: null,
+          wordlessAtMs: null,
           contentBand: null,
           structureBand: null,
           deliveryBand: null,
@@ -484,7 +490,7 @@ export const takeService = {
     opts: { limit: number; before?: number },
   ): Promise<{ takes: TakeHistoryItem[]; nextBefore: number | null }> {
     const rows = await db
-      .select({ take: takes, prompt: lessons.promptTemplate, unitSkill: units.skill })
+      .select({ take: takes, name: lessons.name, prompt: lessons.promptTemplate, unitSkill: units.skill })
       .from(takes)
       .innerJoin(lessons, eq(takes.lessonId, lessons.id))
       .innerJoin(units, eq(takes.unitId, units.id))
@@ -493,7 +499,7 @@ export const takeService = {
       .limit(opts.limit + 1);
     const page = rows.slice(0, opts.limit);
     return {
-      takes: page.map((r) => ({ ...toTakeView(r.take), prompt: r.prompt, unitSkill: r.unitSkill })),
+      takes: page.map((r) => ({ ...toTakeView(r.take), name: r.name, prompt: r.prompt, unitSkill: r.unitSkill })),
       nextBefore: rows.length > opts.limit ? page.at(-1)!.take.id : null,
     };
   },

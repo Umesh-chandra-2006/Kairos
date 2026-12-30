@@ -64,6 +64,8 @@ export const users = mysqlTable(
     adultConfirmedAt: timestamp("adultConfirmedAt"),
     /** Optional: when the user let the pilot team read the text of their answers to check the grader. Null = no. */
     graderReviewAt: timestamp("graderReviewAt"),
+    /** When the first-time tour was finished or skipped; it opens by itself only before that. */
+    tourSeenAt: timestamp("tourSeenAt"),
     /** Test and team accounts are left out of the kill-gate metrics. */
     excludeFromMetrics: boolean("excludeFromMetrics").default(false).notNull(),
     createdAt: timestamp("createdAt").defaultNow().notNull(),
@@ -125,6 +127,8 @@ export const lessons = mysqlTable(
       .notNull()
       .references(() => units.id, { onDelete: "cascade" }),
     order: int("order").notNull(),
+    /** Short name, also shown while the rep is locked: says what it practises, not the question. */
+    name: varchar("name", { length: 60 }).default("").notNull(),
     promptTemplate: text("promptTemplate").notNull(),
   },
   (t) => [uniqueIndex("lessons_unit_order_idx").on(t.unitId, t.order)],
@@ -161,6 +165,9 @@ export const takes = mysqlTable(
     fillers: int("fillers"),
     /** Pauses longer than 2 seconds. */
     pauses: int("pauses"),
+    /** Longest stretch of voice with no words in it (humming, a tune), and where it starts. Null: not measured. */
+    wordlessMs: int("wordlessMs"),
+    wordlessAtMs: int("wordlessAtMs"),
     contentBand: mysqlEnum("contentBand", BANDS),
     structureBand: mysqlEnum("structureBand", BANDS),
     deliveryBand: mysqlEnum("deliveryBand", BANDS),

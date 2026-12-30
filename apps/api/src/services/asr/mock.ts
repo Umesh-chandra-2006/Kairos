@@ -24,6 +24,7 @@ export interface MockAsrFixture {
   language?: string;
   durationMs?: number;
   hasRealTimestamps?: boolean;
+  wordless?: { startMs: number; ms: number };
 }
 
 /**
@@ -48,6 +49,7 @@ export class MockASRProvider implements ASRProvider {
       provider: this.name,
       modelVersion: this.modelVersion,
       hasRealTimestamps: fixture.hasRealTimestamps ?? true,
+      wordless: fixture.wordless,
     };
   }
 }

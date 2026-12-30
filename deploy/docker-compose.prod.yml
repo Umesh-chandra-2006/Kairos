@@ -55,6 +55,7 @@ services:
       REGISTRATION_MODE: ${REGISTRATION_MODE:-invite}
       MAX_TAKES_PER_DAY: ${MAX_TAKES_PER_DAY:-15}
       SUPPORT_CONTACT: ${SUPPORT_CONTACT:-thirumaniumeshchandra2006@gmail.com}
+      LATEST_APP_VERSION: ${LATEST_APP_VERSION:-}
       LOG_LEVEL: ${LOG_LEVEL:-info}
     volumes:
       - audio_data:/data

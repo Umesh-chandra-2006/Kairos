@@ -19,6 +19,8 @@ export interface WorkerResult {
   words: ASRWord[];
   /** False when some words could not be timed and their times were shared out by length. */
   timed?: boolean;
+  /** Only from transcribe_verbatim.py. */
+  wordless?: { startMs: number; ms: number } | null;
 }
 
 export interface WorkerCommand {
@@ -291,6 +293,7 @@ export class LocalWhisperProvider implements ASRProvider {
         modelVersion: this.modelVersion,
         minMeanConfidence: this.minMeanConfidence,
         hasRealTimestamps: result.timed !== false,
+        wordless: result.wordless,
       };
     } finally {
       this.inProgress--;

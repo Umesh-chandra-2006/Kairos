@@ -39,7 +39,10 @@ export function AuthScreen({ onSignedIn }: { onSignedIn: (user: PublicUser) => v
 
   return (
     <main className="page">
-      <h1 className="brand">Kairos</h1>
+      <h1 className="logo big">
+        <img src="/kairos-symbol.svg" alt="" width="44" height="44" />
+        Kairos
+      </h1>
       <p className="lead">Speak well, daily. One 90-second spoken answer a day.</p>
 
       <form className="card stack" onSubmit={submit}>
