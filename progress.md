@@ -604,3 +604,10 @@ Checks: Backup, then migration 0007 on a throwaway copy on the server (removed):
 Decisions: The user did not share 3.0.0 with anyone, so the pilot starts on 3.1: no number changes in the middle of it.
 Broken/blocked: 3.1.0 not tried on a phone yet. LATEST_APP_VERSION is empty, so no update message. The user suggests an in-app update (download and install) as 3.1.1; waiting for the answer on doing it before the invites.
 Next: The user installs the 3.1.0 APK and tries a recording, humming, playback and the reminder; then 3.1.1 or the release.
+
+## 2026-12-30 19:53
+Done: In-app update as 3.1.1 (8a7a96e), the user's idea: src/update.tsx and src/appFile.ts in the phone app, server setting LATEST_APP_SHA256 next to LATEST_APP_VERSION. Two APKs in D:\Kairos-tools\apk: Kairos-3.1.1.apk (3) and Kairos-update-test-3.1.0.apk (2), the same code with the older label, only to try the update on the user's phone.
+Checks: 267 tests pass, typecheck clean. In a browser copy with a pretend download: good file, wrong file, missing file, offline, leaving Today, recording screen, no fingerprint. Both APKs: same signing key, live address, no secrets inside; the only new permission is REQUEST_INSTALL_PACKAGES.
+Decisions: Download only after a tap (30 MB, mobile data). The file must match the server's fingerprint. Android's install window never opens over a recording. New dependencies: expo-intent-launcher opens Android's install window; expo-crypto computes the fingerprint.
+Broken/blocked: The real download and install are untried: they need 3.1.1 published and both server settings filled in. 3.1.0 on the user's phone has only the browser link. First build was stopped by low memory and left two Java processes behind; ended, second try fine.
+Next: On the user's yes: push, update the server, publish v3.1.1, check the link, set both settings, then the user tries the update with the test APK.
