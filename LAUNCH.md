@@ -48,7 +48,19 @@ that same key; without it everyone has to uninstall and install again. Never sen
 It runs on 64-bit Android phones (almost all from the last years). People installing it must allow "Install unknown apps" for
 the app they open the file with; Android asks the first time.
 
-People without Android use the web app at `https://<DOMAIN>` in Chrome; it works the same way.
+### Sharing it
+
+https://github.com/Umesh-chandra-2006/Kairos/releases/latest/download/Kairos.apk always downloads the newest release (3.0.0 since 2026-12-30). Android still asks the person to tap Install. Anyone can
+download it; signing up needs an invite code. For a new version, after the user's yes, copy the APK to a file named exactly
+`Kairos.apk` (the link depends on the name), then:
+
+```sh
+gh release create v3.1.0 Kairos.apk -R Umesh-chandra-2006/Kairos --target <commit it was built from> --title "Kairos 3.1.0" --notes "What changed" --latest
+```
+
+Raise `versionCode` for every new version and sign with the same key, or it will not install over the old one.
+
+People without Android use the web app at `https://kairos.subspace.codes` in Chrome; it works the same way.
 
 ## Groups and invite codes
 
@@ -72,11 +84,14 @@ Group A (WhatsApp or similar; fill in the link and address):
 > interviews. Every day you answer one interview question out loud (90 seconds max) and get quick
 > feedback on what you said, how you structured it and how you spoke. Free, about 3 minutes a day.
 >
-> Android: <APK link> (allow "Install unknown apps" when asked). Or open https://<DOMAIN> in Chrome.
-> Invite code: **pilot-a**
-> Privacy: https://<DOMAIN>/privacy
+> Android: https://github.com/Umesh-chandra-2006/Kairos/releases/latest/download/Kairos.apk , then tap the downloaded file (allow "Install unknown apps" when asked). Or open https://kairos.subspace.codes in Chrome.
+> For ages 18 and over. Invite code: **pilot-a**
+> Privacy: https://kairos.subspace.codes/privacy
 >
 > Reply here if anything breaks. It would help me a lot if you stick with it for the 4 weeks.
+
+The real codes are only in `deploy/.env` on the server; `pilot-a` and `pilot-b` stand for them here, because this
+repository is public.
 
 Group B: the same message with code **pilot-b**, and "for getting better at speaking at work and
 in interviews" in the first line.

@@ -556,3 +556,10 @@ Checks: The user played both recordings on the phone: playback works. Take 9 (15
 Decisions: Update 3.1 is the user's list; the new web look no longer waits for January 2027. Practice as the fifth tab is Claude's suggestion, the user has not agreed yet. "Unlock" is read as a message on a locked rep, not a way to skip the one-a-day rule: also to confirm.
 Broken/blocked: Radar shows the lower of two bands (services/skills.ts). Reminder not confirmed on the phone. Commits after 66e7ea3 are not on GitHub.
 Next: Start with the brief: show rep names, humming idea and screen pictures before building.
+
+## 2026-12-30 16:54
+Done: Kairos 3.0.0 published as a GitHub release (tag v3.0.0 on ec81bc6, file Kairos.apk). LAUNCH.md has the link, the steps for the next version and the real address in the invite message; the 3.1 brief is updated.
+Checks: The public link gives the same file as the checked APK (SHA-256 equal).
+Decisions: One link that always gives the newest version.
+Broken/blocked: The signing key was not backed up yet (user has the commands).
+Next: Invites tonight (user); then update 3.1 from D:\Kairos-tools\prompts\next-session-update-3.1.md.
