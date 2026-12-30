@@ -21,13 +21,13 @@ Launch work, started 2026-12-20 ("fix everything, make it ready to launch"). Use
 
 ## Next
 ### Update 3.1 (user, 2026-12-30; full brief: D:\Kairos-tools\prompts\next-session-update-3.1.md)
-- [ ] Notice humming: built on the server and web 2026-12-30, phone to do
-- [ ] Playback from the first answer: web built 2026-12-30, phone to do
-- [ ] Short first-time tour: web built 2026-12-30, phone to do
-- [ ] Rep names (approved by the user) and message on a locked rep: web built 2026-12-30, phone to do
-- [ ] Skill radar average and clearer look: web built 2026-12-30, phone to do
-- [ ] "Update available" message in the phone app: server setting built 2026-12-30, phone to do
-- [ ] Fifth tab, Practice: web built 2026-12-30, phone to do
+- [ ] Notice humming: built 2026-12-30, to be seen on a real phone
+- [ ] Playback from the first answer: built 2026-12-30, to be seen on a real phone
+- [ ] Short first-time tour: built 2026-12-30, to be seen on a real phone
+- [ ] Rep names (approved by the user) and message on a locked rep: built 2026-12-30, to be seen on a real phone
+- [ ] Skill radar average and clearer look: built 2026-12-30, to be seen on a real phone
+- [ ] "Update available" message in the phone app: built 2026-12-30; set LATEST_APP_VERSION after the release
+- [ ] Fifth tab, Practice: built 2026-12-30, to be seen on a real phone
 - [ ] Web app in the phone app's look: built 2026-12-30, waiting for the user's test
 
 Build from scratch in D:\Kairos. "D:\Kairos-archive\kairos (3)" (v0.2) is read-only reference: copy useful pieces, never edit it.

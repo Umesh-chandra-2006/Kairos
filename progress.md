@@ -590,3 +590,10 @@ Checks: Web build and typecheck clean; changed screens clicked through in Chrome
 Decisions: The user wants "Hear your progress" gone because History covers it. The comparison itself stays, because the PRD's replay number (30% gate) counts it; the new place can lower that number.
 Broken/blocked: The phone still runs 3.0.0, so its radar, tabs and History differ until 3.1 is built there. Local and live databases are separate: rep counts differ.
 Next: The user's yes on the web app; then the phone app with the same screens, the update message and the APK.
+
+## 2026-12-30 18:15
+Done: Phone app 3.1.0 written and committed locally (e987b26): Practice tab, new radar, playback, tour, rep names, locked-rep message, humming note, logo on sign-in, "Update available" on Today (src/update.tsx). versionCode 2. Dates written the same in both apps. LAUNCH.md has the LATEST_APP_VERSION step.
+Checks: 266 tests pass, typecheck clean. The phone app was run in Chrome from a temporary copy with made-up users: all tabs, tour (once per account), playback (one at a time, stops and deletes its file on leaving). Update message: shown for a newer server version; silent for equal, older, empty, unreadable and unreachable; stays closed until the app restarts.
+Decisions: The user agreed to the new radar and wants the update message in this version. The message is a card on Today, so it cannot cover a recording.
+Broken/blocked: Not tried on a real phone. Recording was not run in the browser copy (its code is unchanged apart from the rep name). The APK build waits for 2.5 GB of free memory. 3.1 needs the 3.1 server: deploy the server before anyone installs the APK.
+Next: Check the APK (version, signature, address), then ask before push, deploy (backup first), release, and LATEST_APP_VERSION.
