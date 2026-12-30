@@ -1,9 +1,9 @@
 #!/bin/sh
-# One-time setup of a fresh Oracle Cloud Ubuntu server (Ampere A1, ARM) for Kairos.
-# Run as the default "ubuntu" user, after cloning the code to /srv/kairos (deploy/README.md, step 4):
+# One-time setup of a fresh Ubuntu 24.04 server for Kairos.
+# Run as the server's normal user, after cloning the code to /srv/kairos (deploy/README.md, step 4):
 #   sh /srv/kairos/deploy/setup-server.sh
 # It installs Docker and git from Ubuntu's own packages, opens ports 80 and 443 in the server's
-# firewall (Oracle's images allow only SSH), makes the backup folder and adds the daily backup to
+# firewall (some hosts' images allow only SSH), makes the backup folder and adds the daily backup to
 # cron. Safe to run again.
 set -eu
 
@@ -12,7 +12,7 @@ sudo DEBIAN_FRONTEND=noninteractive apt-get install -y docker.io docker-compose-
 sudo systemctl enable --now docker
 sudo usermod -aG docker "$USER"
 
-# Open a port before Oracle's final REJECT rule, once.
+# Open a port, once; before a final REJECT rule if the image has one.
 open_port() {
   proto="$1"
   port="$2"
@@ -35,7 +35,7 @@ sudo mkdir -p /srv/kairos-backups
 sudo chown "$USER":"$USER" /srv/kairos-backups
 chmod 700 /srv/kairos-backups
 
-# Daily database backup at 03:00 server time (UTC on Oracle images).
+# Daily database backup at 03:00 server time (UTC).
 ( crontab -l 2>/dev/null | grep -v 'deploy/backup.sh' || true
   echo "0 3 * * * cd /srv/kairos && sh deploy/backup.sh >> /srv/kairos-backups/backup.log 2>&1" ) | crontab -
 

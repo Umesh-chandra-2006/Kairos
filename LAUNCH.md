@@ -18,10 +18,9 @@ whether a bigger speech-to-text model is worth its slower speed on Indian-accent
 
 ## Before inviting anyone
 
-**No invite goes out while anything on `/terms` or `/privacy` still shows "[To decide: ...]".** Two are left:
-
-1. Server city and country (`Privacy.tsx`; it names Oracle, so change that too if the server is somewhere else)
-2. Date of the terms: the day of the first invite (`Terms.tsx`)
+**No invite goes out while anything on `/terms` or `/privacy` still shows "[To decide: ...]".** One is left:
+the date of the terms, the day of the first invite (`Terms.tsx`). `Privacy.tsx` names Microsoft Azure in Pune: change it if the
+server ever moves to another company or city.
 
 Decided on 2026-12-25: run by Umesh Chandra Tirumani, an individual, Hyderabad; 18 and over, confirmed at sign-up;
 Hyderabad courts; answers are read only to check the grader, and only for users with `graderReviewAt` set.

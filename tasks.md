@@ -8,7 +8,7 @@ D:\Kairos is the only Kairos codebase (user decision, 2026-12-25). Work is on br
 - [ ] Before the first invite: grade 3 or 4 real recordings, one with speech-to-text mistakes (user, 2026-12-30)
 - [ ] Final test by the user personally, just before deployment (user, 2026-12-30): nothing is deployed before it
 - [ ] Test a restore on the server before the first invite (deploy/README.md)
-- [ ] Cohere test on the Oracle server (user, 2026-12-30): one 90 s answer within 30 s, last of 5 within 2.5 min, at least 2 GB free; on a miss show numbers and options, change nothing. On a pass: build the user version of the app with the final address
+- [ ] Cohere test on the Azure server (user, 2026-12-30): one 90 s answer within 30 s, last of 5 within 2.5 min, at least 2 GB free; on a miss show numbers and options, change nothing. On a pass: build the user version of the app with the final address
 - [ ] Word-for-word speech-to-text: built and tried on real models; all tests pass, database tests included; waits on the user's live rep with ums (planned 2026-12-26) and their ears for the um count
 - [ ] Ten-transcript test (ums in and out, do bands move): needs the user's OK, uses 20 of the 50 daily OpenRouter requests
 - [ ] Delivery filler limits (2 and 6 a minute) were set for Whisper, which drops ums; re-tune on real reps

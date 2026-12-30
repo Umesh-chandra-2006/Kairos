@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
 import { CONTACT_EMAIL, PRIVACY_SUMMARY, type AppConfig } from "@kairos/shared";
 import { api } from "../api";
-import { Decide } from "./Terms";
 
 /** The full privacy notice, at /privacy. Readable without an account, so it can go in invite messages. */
 export function PrivacyScreen({ onBack }: { onBack?: () => void }) {
@@ -88,9 +87,8 @@ export function PrivacyScreen({ onBack }: { onBack?: () => void }) {
             technical records, such as the time and size of a request.
           </li>
           <li>
-            <strong>Oracle</strong> (United States) rents Kairos its server, in{" "}
-            <Decide>the server&apos;s city and country, for example Mumbai, India</Decide>. Everything Kairos keeps, and the backups, are
-            stored there.
+            <strong>Microsoft Azure</strong> (United States) rents Kairos its server, in Pune, India. Everything Kairos keeps, and the
+            backups, are stored there.
           </li>
           <li>
             <strong>Expo</strong> (United States) hosts the download of the Android app, so it sees that a device downloads it and from

@@ -486,3 +486,10 @@ Checks: Oracle limits read on Oracle's own Always Free page. Web app started on 
 Decisions: The app's address must be a name the user controls, because it is fixed in the app.
 Broken/blocked: codeslayer.me does not exist in DNS (NXDOMAIN); the user picks a name. No Oracle server yet. The guide bundles master, which is far behind one-kairos: merging needs the user's yes. The backup flag was tried with MySQL 9.7 here, not in the 8.4 container.
 Next: User records 3 or 4 answers in the browser (one of 90 s) and creates the server; then save the recordings to D:\Kairos-stt-samples, deploy on their yes, run the Cohere test.
+
+## 2026-12-30 13:17
+Done: Hosting moved from Oracle (card refused) to Azure for Students: Central India (Pune), D2as_v5, 64 GB, user kairosuser. Guide, setup script comments, launch list and privacy page changed. Web address: kairos.subspace.codes (Namecheap DNS).
+Checks: Prices from Azure's public price list. Typecheck and web build; nothing tried on a server yet.
+Decisions: Start with 2 cores and 8 GB (about $49 a month, two months of credit); the Cohere test decides if it is enough.
+Broken/blocked: Server being created by the user; needs its IP and the A record. Putting code on it needs the user's yes. The new privacy line about Azure has not been approved.
+Next: On the user's yes, connect, check, and run the Cohere test.

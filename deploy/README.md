@@ -1,40 +1,27 @@
-# Putting Kairos on an Oracle Cloud server
+# Putting Kairos on an Azure server
 
 One server runs everything: the API with the web app, the speech-to-text model that counts ums, MySQL, and
-Caddy for HTTPS. It is meant for Oracle Cloud's free allowance: an Ampere A1 machine with 2 cores and 12 GB of memory
-(Oracle halved it in 2026; checked on Oracle's page on 2026-12-30). The AI grader is Gemma on Cloudflare's free plan.
+Caddy for HTTPS. It runs on Azure for Students: $100 of credit for 12 months, no card (Oracle refused the card, 2026-12-30).
+The AI grader is Gemma on Cloudflare's free plan.
 AssemblyAI, which writes down the words, is paid once its free credit is used up.
 
-You need: the Oracle account, an AssemblyAI key, the Cloudflare account id and token, and this laptop with the repo.
-Steps 1 to 3 are in the Oracle web console; the rest is typed into a terminal.
+You need: the Azure for Students account, an AssemblyAI key, the Cloudflare account id and token, and this laptop with the repo.
+Steps 1 to 3 are in the Azure portal and at Namecheap; the rest is typed into a terminal.
 
 ## 1. Create the server
 
-The free machine exists only in the account's **home region**, chosen at sign-up: pick Mumbai or Hyderabad there.
+Azure portal: **Virtual machines > Create**.
 
-Oracle console, home region: **Compute > Instances > Create instance**.
-
-- Image: **Canonical Ubuntu 24.04** (the aarch64 build is picked automatically for Ampere).
-- Shape: **Ampere > VM.Standard.A1.Flex**, **2 OCPUs, 12 GB memory**, no more: that is the whole free allowance
-  (1,500 OCPU hours and 9,000 GB hours a month). If Oracle says "Out of capacity", try again later or another
-  availability domain.
-- Boot volume: leave the default (about 50 GB; 200 GB in total is free).
-- Networking: keep the new VCN and public subnet; **Assign a public IPv4 address**: yes.
-- SSH keys: **Generate a key pair for me**, and save the private key (for example to
-  `C:\Users\<you>\.ssh\kairos.key`).
+- Region **Central India** (Pune), availability zone 2 (zone 1 did not offer this size).
+- Image **Ubuntu Server 24.04 LTS, x64**; size **Standard D2as_v5** (2 cores, 8 GB).
+- User name `kairosuser`; **SSH public key**, new pair. Save the private key as `C:\Users\<you>\.ssh\kairos.pem`.
+- Inbound ports 22, 80 and 443. Disk: Standard SSD, 64 GB. Auto-shutdown off.
 
 Note the **public IP address** shown once the instance is running.
 
-## 2. Open the web ports in Oracle's network
+## 2. The web ports
 
-**Networking > Virtual cloud networks >** your VCN **> Security Lists > Default Security List >
-Add Ingress Rules**, three rules, each with source CIDR `0.0.0.0/0`:
-
-| Protocol | Destination port |
-|---|---|
-| TCP | 80 |
-| TCP | 443 |
-| UDP | 443 |
+Step 1 opened them. To check: the server's **Networking** page lists 22, 80 and 443 as allowed.
 
 ## 3. Pick the web address
 
@@ -56,14 +43,14 @@ On the laptop, in PowerShell, from `D:\Kairos`:
 
 ```powershell
 git bundle create kairos.bundle master
-scp -i $HOME\.ssh\kairos.key kairos.bundle ubuntu@<IP>:~/
-ssh -i $HOME\.ssh\kairos.key ubuntu@<IP>
+scp -i $HOME\.ssh\kairos.pem kairos.bundle kairosuser@<IP>:~/
+ssh -i $HOME\.ssh\kairos.pem kairosuser@<IP>
 ```
 
 Now on the server:
 
 ```sh
-sudo mkdir -p /srv/kairos && sudo chown ubuntu:ubuntu /srv/kairos
+sudo mkdir -p /srv/kairos && sudo chown kairosuser:kairosuser /srv/kairos
 git clone -b master ~/kairos.bundle /srv/kairos
 sh /srv/kairos/deploy/setup-server.sh
 exit
@@ -169,15 +156,13 @@ since that backup come back, so delete them again. Make a fresh backup first (`s
 
 ## Things to know
 
-- **Staying free.** 2 OCPUs and 12 GB across all A1 machines, 200 GB of volumes, 5 volume backups and 10 TB of outgoing
-  data a month are free. With more A1 than that when the 30-day trial ends, Oracle disables all A1 machines and deletes
-  them after 30 days unless the account is upgraded. After an upgrade to Pay As You Go the same allowance stays free, but
-  anything above it is charged: set a budget alert (it warns, it does not stop spending).
-- **Idle servers.** Oracle may take back a free machine that for 7 days stays under 20% on all three: CPU (95th percentile),
-  network, and memory (2.4 GB of 12). One of them above 20% is enough, so check memory with `free -m`. Oracle's page does
-  not say that Pay As You Go accounts are exempt. A server taken back is gone with its backups: keep a copy on the laptop.
+- **Credit.** Prices of 2026-12-30, Central India, 30 days: D2as_v5 $40, disk $6, IP address $4, so about $49 and two months
+  of the $100. D4as_v5 (4 cores, 16 GB) is about $89. See what is left at Azure portal > Education. When the credit is used
+  up Azure stops the server; there is no charge. Before that, copy the data off or close the pilot and delete it.
+- **Never delete the machine** to save credit: its disk, with all data and backups, is deleted with it. **Stop** in the
+  portal keeps both and stops the cost of the machine, not of the disk and IP address.
 - **Backups hold personal data** (emails, transcripts). Keep `/srv/kairos-backups` private. Copy
-  one off the server now and then: `scp -i $HOME\.ssh\kairos.key ubuntu@<IP>:/srv/kairos-backups/<file> .`
+  one off the server now and then: `scp -i $HOME\.ssh\kairos.pem kairosuser@<IP>:/srv/kairos-backups/<file> .`
   Delete that copy before it is 16 days old: the privacy page promises it.
 - **Speed.** Recordings go through this server's speech-to-text model one at a time. On the laptop a
   54-second answer took 11 to 13 s; it has not been timed on a server. `/health` shows `sttQueue`; if it stays above 3, reps wait.
