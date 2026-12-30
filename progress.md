@@ -493,3 +493,10 @@ Checks: Prices from Azure's public price list. Typecheck and web build; nothing 
 Decisions: Start with 2 cores and 8 GB (about $49 a month, two months of credit); the Cohere test decides if it is enough.
 Broken/blocked: Server being created by the user; needs its IP and the A record. Putting code on it needs the user's yes. The new privacy line about Azure has not been approved.
 Next: On the user's yes, connect, check, and run the Cohere test.
+
+## 2026-12-30 14:18
+Done: Server made by the user: Azure B2ps_v2 (Arm, 2 cores, 8 GB, zone 2, Pune), 20.244.108.60, kairos.subspace.codes points to it. With the user's yes: speech software installed in ~/cohere-test and timed; the recording was removed from the server afterwards. eas.json has the final address.
+Checks: Cohere worker with a 90 s clip (the user's 66 s recording, repeated to 90 s): alone 16.0, 15.8, 15.7 s; five together, last one 78.5 and 78.8 s; worker 1.84 GB at most, lowest free 5.4 GB with nothing else running. Held at 40% speed (the size's floor when its saved-up time is gone): 39.8 s alone. All three targets met at normal speed; at the floor the 30 s target would be missed. First real background grade on this PC: 55 s, 84 neurons.
+Decisions: none.
+Broken/blocked: With five at once, answers 2 to 5 probably wait longer than STT_LOCAL_WAIT_MS (20 s after AssemblyAI), so they get AssemblyAI's um count and no pause count; not changed, waits on the user. Memory with MySQL and the app running not measured. Real recordings: scripts A, B, C given, expected bands of Claude saved in D:\Kairos-stt-samples\browser-2026-12-30.
+Next: User's recordings and expected bands; on the user's yes, put the full app on the server; then the user build of the app.

@@ -12,9 +12,10 @@ Steps 1 to 3 are in the Azure portal and at Namecheap; the rest is typed into a 
 
 Azure portal: **Virtual machines > Create**.
 
-- Region **Central India** (Pune), availability zone 2 (zone 1 did not offer this size).
-- Image **Ubuntu Server 24.04 LTS, x64**; size **Standard D2as_v5** (2 cores, 8 GB).
-- User name `kairosuser`; **SSH public key**, new pair. Save the private key as `C:\Users\<you>\.ssh\kairos.pem`.
+- Region **Central India** (Pune), availability zone 2, security type **Standard**.
+- Image **Ubuntu Server 24.04 LTS, Arm64**; size **Standard_B2ps_v2** (2 cores, 8 GB). The student account has no quota for
+  the newer D sizes, and Trusted launch hides this one.
+- User name `kairosuser`; **SSH public key**. The private key is `C:\Users\<you>\.ssh\kairos.pem` on the laptop.
 - Inbound ports 22, 80 and 443. Disk: Standard SSD, 64 GB. Auto-shutdown off.
 
 Note the **public IP address** shown once the instance is running.
@@ -156,16 +157,17 @@ since that backup come back, so delete them again. Make a fresh backup first (`s
 
 ## Things to know
 
-- **Credit.** Prices of 2026-12-30, Central India, 30 days: D2as_v5 $40, disk $6, IP address $4, so about $49 and two months
-  of the $100. D4as_v5 (4 cores, 16 GB) is about $89. See what is left at Azure portal > Education. When the credit is used
-  up Azure stops the server; there is no charge. Before that, copy the data off or close the pilot and delete it.
-- **Never delete the machine** to save credit: its disk, with all data and backups, is deleted with it. **Stop** in the
+- **Credit.** Prices of 2026-12-30, Central India, 30 days: B2ps_v2 $32, disk $6, IP address $4, so about $41 and ten weeks
+  of the $100. See what is left at Azure portal > Education. When the credit is used up Azure stops the server; there is
+  no charge. Before that, copy the data off or close the pilot and delete it.
+- **Never delete the machine** to save credit: its disk, with all data and backups, can be deleted with it. **Stop** in the
   portal keeps both and stops the cost of the machine, not of the disk and IP address.
 - **Backups hold personal data** (emails, transcripts). Keep `/srv/kairos-backups` private. Copy
   one off the server now and then: `scp -i $HOME\.ssh\kairos.pem kairosuser@<IP>:/srv/kairos-backups/<file> .`
   Delete that copy before it is 16 days old: the privacy page promises it.
-- **Speed.** Recordings go through this server's speech-to-text model one at a time. On the laptop a
-  54-second answer took 11 to 13 s; it has not been timed on a server. `/health` shows `sttQueue`; if it stays above 3, reps wait.
+- **Speed.** Recordings go through this server's speech model one at a time: 16 s for a 90-second answer, 79 s for the last of
+  five sent together, about 1.8 GB of memory (2026-12-30, B2ps_v2). This size saves up time to run at full speed; if it
+  ever used all of it, it would drop to 40% and an answer would take 40 s. `/health` shows `sttQueue`.
 - **AI quota.** Cloudflare's free plan gives 10,000 neurons a UTC day, about 116 grades; new ones from 5:30 am in India.
   When they are used up, reps still count and delivery shows at once; content and structure arrive later. The daily
   report shows how many were used.

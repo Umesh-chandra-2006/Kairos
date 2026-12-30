@@ -13,7 +13,7 @@
         "buildType": "apk"
       },
       "env": {
-        "EXPO_PUBLIC_API_URL": "https://SET-THE-SERVER-ADDRESS.sslip.io"
+        "EXPO_PUBLIC_API_URL": "https://kairos.subspace.codes"
       }
     },
     "production": {}
