@@ -380,3 +380,37 @@ Checks: kairos_v3 has the same row counts before and after; only the migration l
 Decisions: The masking-policy message from mysqldump did not matter: the restore is complete.
 Broken/blocked: Both backups hold personal data and are not covered by the 16-day deletion; delete them by hand when no longer needed.
 Next: Build test app v5 (Docker off, server stopped, 3 GB free), install it with the user, then the five phone checks.
+
+## 2026-12-27 21:18
+Done: Test app v5 tried once, not built. No code changed.
+Decisions: Started below the 2.5 GB minimum and beside running Arcanis tests on the user's word ("start it anyways"); the 0.5 GB stop was kept and ended the build after 611 s, at the JavaScript bundling step.
+Broken/blocked: Too little free RAM while Arcanis tests run. The phone was not connected by USB. app-release.apk in the build folder is still v4 (2026-12-26 17:36): do not install it as v5.
+Next: When the Arcanis tests are finished: build v5 again with the same 0.5 GB stop, copy to D:\Kairos-tools\apk, install with adb install -r.
+
+## 2026-12-30 10:17
+Done: Test app v5 tried again after a PC restart, not built. apps/mobile/android/app/build.gradle (generated, ignored by git): extraPackagerArgs = ["--max-workers", "2"].
+Checks: started at 2.59 GB free; stopped by the 0.5 GB limit after 718 s (0.47 GB), at 83% of the JavaScript bundling. The worker limit has NOT been tried yet.
+Decisions: With no limit set, the bundler sizes its workers to the 12 cores, the likely reason both v5 builds ran out of memory. A new "expo prebuild" would remove this setting.
+Broken/blocked: Free RAM settled at 2.41 to 2.44 GB, just under the user's 2.5 GB minimum; starting below it waits on the user. app-release.apk is still v4: do not install it as v5.
+Next: On the user's yes, or at 2.5 GB free: build v5 again with the 0.5 GB stop, copy to D:\Kairos-tools\apk, install with adb install -r.
+
+## 2026-12-30 10:22
+Done: Test app v5 built: D:\Kairos-tools\apk\kairos-phone-test-2026-12-30-v5.apk (30,768,414 bytes). No repo code changed.
+Checks: build successful in 4 min 39 s with 2 bundler workers; lowest free RAM 1.57 GB. Same signing key and package as v4; the delete button and NVIDIA credit are in v5 and not in v4; server address 192.168.0.144:4000.
+Decisions: Started at 2.23 GB free on the user's yes to going below the 2.5 GB minimum.
+Broken/blocked: Not installed: the phone is not connected by USB yet.
+Next: Phone connected: adb install -r the v5 file, start MySQL97 and the server, then the phone checks (delete button, offline opening, held grade, Hindi word, "not measured"). Ask before any graded rep.
+
+## 2026-12-30 10:37
+Done: Test app v5 installed on the vivo V2047 over v4 (data kept) and checked through adb. No code changed. tasks.md updated.
+Checks: PASS offline opening (Wi-Fi and data off: "You are still signed in"; reconnected later). PASS Hindi word (rep 9: "shabash" written correctly, graded as English, 19 s). PASS held grade (rep 10: held, XP counted once, "on its way", graded after a normal restart, "Feedback ready" card). PASS "pauses not measured" (rep 10). PASS delete (rep 10: audio file, transcript and bands gone, not in History, 80 XP and streak kept). PASS NVIDIA credit in Settings.
+Decisions: Answers were a computer voice from the PC speakers into the phone's microphone, so they say nothing about real accents. The held grade was forced for one server run with OPENROUTER_DAILY_LIMIT=1, GROQ_MODELS=",", STT_LOCAL_WAIT_MS=1; .env was not changed. 2 of the 3 allowed graded reps used.
+Broken/blocked: Not seen on the phone: the Delivery band itself as "not measured" (needs a rep without word times). Rep 9's tip reads "Add your year of study (e.g., [your year]) in the opening sentence.": the grader is told to leave such gaps (grader.ts:54), but it reads badly inside "e.g.". Rep 9 is a test answer in the user's own history. MySQL97 was started through the Windows administrator prompt and is still running.
+Next: Look at the delete button and History page in the web app; then the user's items: review of the 25 prompts, Oracle server, hosting/contact/date for the terms.
+
+## 2026-12-30 10:48
+Done: Tips no longer show gaps like "[your year]" (user's request). apps/api/src/services/grader.ts: the grader asks for a missing detail in plain words (grader@5), and withoutGaps() clears any gap that still comes through; 3 tests in grader.test.ts. Web app checked: History, opening an answer, delete (Cancel and Delete), NVIDIA credit in Settings, noise check, recording, result.
+Checks: 232 tests pass, database tests included; typecheck clean; web builds. The web check ran the built web app in a separate headless Chrome, on kairos_test with mock speech and grading: 14 of 14 on the last run.
+Decisions: A gap in "(e.g., ...)" is dropped with its brackets; inside a quoted example it becomes dots; elsewhere only the brackets go. "arr[i]" is left alone.
+Broken/blocked: The new instruction has not met a real model yet (1 of the 3 allowed graded reps is left). The user will have the 25 prompts reviewed by Claude, and will test the app personally one last time just before deployment.
+Next: Apply the prompt review to packages/db/src/seed/course1.ts; correct the Oracle size in deploy/README.md; then the user's Oracle server and the hosting/contact/date blanks.

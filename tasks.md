@@ -2,9 +2,8 @@
 D:\Kairos is the only Kairos codebase (user decision, 2026-12-25). Work is on branch one-kairos (from word-for-word); master is unchanged until the user says to merge. Nothing is pushed.
 - [ ] Docker: image builds and passes /health on kairos_test with stub speech and grading (2026-12-27); still untried: the full deploy setup (compose, MySQL container, Caddy), sign-up, a recording, the real speech worker
 - [ ] Terms and privacy: hosting, contact email and date still open; no invites before they are filled in (LAUNCH.md)
-- [ ] Delete-one-recording button (both apps): typecheck and tests pass 2026-12-27; migration 0004 is on kairos_v3; needs a look in both apps
 - [ ] Typecheck and tests pass 2026-12-27, not yet seen running: approved wording, NVIDIA credit in both settings screens, "days per week" metric and its tests, AssemblyAI as the server default, backup clean-up first
-- [ ] Phone check of held grade, Hindi word, offline opening, "not measured", delete button: needs a new APK (migration 0004 is applied)
+- [ ] Final test by the user personally, just before deployment (user, 2026-12-30): nothing is deployed before it
 - [ ] Test a restore on the server before the first invite (deploy/README.md)
 - [ ] Deploy guide: Oracle's free ARM server is now 2 cores and 12 GB, not 4 and 24
 - [ ] Word-for-word speech-to-text: built and tried on real models; all tests pass, database tests included; waits on the user's live rep with ums (planned 2026-12-26) and their ears for the um count
@@ -68,6 +67,9 @@ Stack (keep v0.2 choices): pnpm 10 workspaces, Node 22, TypeScript, Express 4, z
 - [ ] Cohort recruitment: user-run (college, batch groups, working freshers)
 
 ## Done
+- [x] Delete-one-recording button, seen working on the phone and in the web app (2026-12-30)
+- [x] Tips never show gaps like "[your year]" (2026-12-30)
+- [x] Phone check on test app v5: offline opening, Hindi word, held grade, "pauses not measured", delete button, NVIDIA credit (2026-12-30)
 - [x] Phone test: all five checks pass on the vivo V2047 (2026-12-26)
 - [x] AssemblyAI for the words plus the local model for ums and pauses, seen in real reps on the phone (2026-12-26)
 - [x] Phone app in one typeface, Inter (user's choice), seen on the phone (2026-12-26)

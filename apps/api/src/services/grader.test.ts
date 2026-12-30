@@ -141,6 +141,21 @@ describe("mergeGrade", () => {
   });
 });
 
+describe("no gaps in the action item", () => {
+  it("drops an example that is only a gap (rep 9)", () => {
+    expect(tidyActionItem("Add your year of study (e.g., [your year]) in the opening sentence.")).toBe("Add your year of study in the opening sentence.");
+  });
+  it("puts other gaps in plain words, or dots inside a quoted example", () => {
+    expect(tidyActionItem("Open with [your degree] before the project.")).toBe("Open with your degree before the project.");
+    expect(tidyActionItem('Open with "I am a [your year] student at [college]."')).toBe('Open with "I am a \u2026 student at \u2026."');
+  });
+  it("leaves code and ordinary asides alone", () => {
+    for (const text of ["Say what arr[i] returns when the index is too big.", "Name the result (for example, the time saved) at the end."]) {
+      expect(tidyActionItem(text)).toBe(text);
+    }
+  });
+});
+
 describe("one action item", () => {
   it("keeps the first of two instructions (tips from real reps)", () => {
     expect(
