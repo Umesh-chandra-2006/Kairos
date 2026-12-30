@@ -148,12 +148,16 @@ same as now, or a little lower. Always run the last line: the throwaway copy hol
 ## Restoring a backup
 
 ```sh
-cd /srv/kairos
-gunzip -c /srv/kairos-backups/kairos-<date>.sql.gz | docker compose -f deploy/docker-compose.prod.yml --env-file deploy/.env exec -T mysql sh -c 'mysql -ukairos -p"$MYSQL_PASSWORD" kairos'
+ls /srv/kairos-backups
+bash /srv/kairos/deploy/restore.sh /srv/kairos-backups/kairos-<date>.sql.gz
 ```
 
-This replaces the current data with the backup's. Accounts and the text of recordings that people deleted
-since that backup come back, so delete them again. Make a fresh backup first (`sh deploy/backup.sh`).
+It turns Kairos off, saves the current data as a new backup, shows what will change, and asks before it does anything. What people
+deleted after that backup is deleted again. Lost: accounts and recordings made after it. Everyone has to log in again, and a
+password changed after the backup is the old one again.
+
+It reads the deletions from the current database. If that database is gone (server or disk lost), nothing knows what people
+deleted after the newest backup: repeat the ones asked for by email with `admin.cjs delete-account`, before starting the app.
 
 ## Things to know
 

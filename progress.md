@@ -528,3 +528,10 @@ Checks: Every version of every file on main scanned for secrets, including the r
 Decisions: The repository stays public (user, after hearing that the work log, questions and grading instructions can be read by anyone).
 Broken/blocked: Logo not chosen; no phone build before it. The first push failed with HTTP 401 during upload; it worked with -c http.postBuffer=33554432.
 Next: Logo, icon files, then the build.
+
+## 2026-12-30 15:25
+Done: The user's logo (Voice K, redrawn as a vector in docs/brand) is the app icon, opening screen and browser tab icon. User build made: D:\Kairos-tools\apk\Kairos-3.0.0.apk, sent to the user. Website updated (ec81bc6). deploy/restore.sh restores a backup and repeats the deletions made after it.
+Checks: APK signed with the Kairos key, not debuggable, HTTPS only, final address, none of the .env secrets inside; build took 7 min, lowest free memory 1.5 GB. Website: health fine, new tab icon, Expo gone from the privacy page. Restore tried on the server on a made-up database: a deleted account, a deleted recording with its event bands and a withdrawn review consent stayed gone; other answers came back; a cut-off file and a wrong answer changed nothing.
+Decisions: One command for the restore instead of repeating deletions by hand.
+Broken/blocked: The APK has not been installed on a phone yet. restore.sh has not been run on the real database (switching the app off and on is untested). ALERT_URL empty.
+Next: The user's final test on their phone; alerts; terms date; then invites when the user says so.
