@@ -569,3 +569,10 @@ Done: "Update available" message added to the 3.1 brief and tasks.md.
 Decisions: The user sends the 3.1 link to people themselves once 3.1 is done, because 3.0.0 has no such message.
 Broken/blocked: none new.
 Next: Update 3.1 from D:\Kairos-tools\prompts\next-session-update-3.1.md.
+
+## 2026-12-30 17:13
+Done: Update 3.1 previews, nothing built: 25 rep names, humming rule tried, pictures in D:\Kairos-tools\preview-3.1. Take 9 copied to D:\Kairos-stt-samples\hum-2026-12-30 (read only on the server). Scripts and results in D:\Kairos-tools\hum-check.
+Checks: Rule: longest unbroken stretch of voice where the timing model hears no letters. Take 9: 2.05 s. 13 other recordings of the user: 0.70 s at most; 15 copies with added noise: 1.14 s at most; 30 short clips of other speakers: none. Made-up hums of 3 and 4 s found, one of 2 s measured 1.25 s.
+Decisions: none yet; proposed limit 1.5 s, delivery then Solid at most.
+Broken/blocked: Not tested: laughs, real singing with words, other people's long ums. All waits on the user's yes.
+Next: On the user's yes, build in the order of the brief, starting with the radar (6).
