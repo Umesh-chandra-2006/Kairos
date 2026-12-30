@@ -3,7 +3,7 @@ import { Linking, View } from "react-native";
 import { ADULT_LABEL, type AppConfig } from "@kairos/shared";
 import { api, errorMessage, PRIVACY_URL, serverAddressMissing, TERMS_URL } from "../api";
 import { useSession } from "../session";
-import { Button, Card, Check, Field, Screen, T } from "../ui";
+import { Button, Card, Check, Field, Logo, Screen, T } from "../ui";
 
 /** Opens on sign-in; new people go on to create an account from there. */
 export function AuthView({ start = "login" }: { start?: "login" | "register" }) {
@@ -48,7 +48,7 @@ export function AuthView({ start = "login" }: { start?: "login" | "register" }) 
   return (
     <Screen>
       <View style={{ marginTop: 40, marginBottom: 8, gap: 8 }}>
-        <T variant="eyebrow">{mode === "register" ? "Kairos" : "Welcome"}</T>
+        <Logo />
         <T variant="title" style={{ fontSize: 32, lineHeight: 40 }}>
           {mode === "register" ? "Create your account." : "Good to see you\nagain."}
         </T>

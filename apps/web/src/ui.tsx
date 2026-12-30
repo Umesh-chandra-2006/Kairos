@@ -112,7 +112,3 @@ export function Toast({ title, text, onClose }: { title: string; text: string; o
     </button>
   );
 }
-
-export function shortDate(date: string): string {
-  return new Date(`${date}T12:00:00`).toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" });
-}

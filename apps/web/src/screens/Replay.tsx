@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { deliveryFacts, type PathView, type ReplayView, type TakeView } from "@kairos/shared";
+import { deliveryFacts, shortDate, type PathView, type ReplayView, type TakeView } from "@kairos/shared";
 import { api, errorMessage } from "../api";
 import { Player } from "../Player";
 import { BandChip } from "../ui";
@@ -8,7 +8,7 @@ function TakeCard({ title, take, unitId }: { title: string; take: TakeView; unit
   return (
     <section className="card stack">
       <p className="eyebrow">
-        {title} · {new Date(take.createdAt).toLocaleDateString()}
+        {title} · {shortDate(take.date)}
       </p>
       <Player takeId={take.id} durationSec={take.durationSec} hasAudio={take.hasAudio} log={{ unitId }} />
       <div className="chips">

@@ -258,7 +258,10 @@ export default function RepScreen() {
       </View>
 
       <Card>
-        <T variant="prompt">{lesson.prompt}</T>
+        <View>
+          <T strong style={{ fontSize: 13, lineHeight: 19, color: t.primary }}>{lesson.name}</T>
+          <T variant="prompt">{lesson.prompt}</T>
+        </View>
         <T variant="hint">Answer in English. You have up to 90 seconds.</T>
       </Card>
 
@@ -339,6 +342,7 @@ export default function RepScreen() {
         <>
           <TakeResultCard
             take={phase.result.take}
+            source="result"
             footer={
               <T strong>
                 +{phase.result.xpAwarded} XP · {phase.result.progress.streak} day streak

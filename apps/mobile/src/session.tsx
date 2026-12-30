@@ -17,6 +17,9 @@ interface Session {
   reloadPath: () => Promise<void>;
   signOut: () => Promise<void>;
   deleteAccount: (password: string) => Promise<void>;
+  /** The first-time tour is open. */
+  touring: boolean;
+  setTouring: (on: boolean) => void;
 }
 
 const countsAsOpen = createOpenCounter();
@@ -29,6 +32,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<PublicUser | null>(null);
   const [path, setPath] = useState<PathView | null>(null);
   const [pathError, setPathError] = useState<string | null>(null);
+  const [touring, setTouring] = useState(false);
 
   const reloadPath = useCallback(async () => {
     try {
@@ -42,6 +46,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const clear = useCallback(() => {
     setUser(null);
     setPath(null);
+    setTouring(false);
     void cancelReminders();
   }, []);
 
@@ -108,8 +113,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   }, [onboarded, reminderTime, repDone, path]);
 
   const value = useMemo<Session>(
-    () => ({ loading, unreachable, retry: restore, user, path, pathError, setUser, reloadPath, signOut, deleteAccount }),
-    [loading, unreachable, restore, user, path, pathError, reloadPath, signOut, deleteAccount],
+    () => ({ loading, unreachable, retry: restore, user, path, pathError, setUser, reloadPath, signOut, deleteAccount, touring, setTouring }),
+    [loading, unreachable, restore, user, path, pathError, reloadPath, signOut, deleteAccount, touring],
   );
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
 }

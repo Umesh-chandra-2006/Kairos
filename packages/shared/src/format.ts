@@ -88,3 +88,9 @@ export function newClientKey(): string {
   for (let i = 0; i < 32; i++) out += Math.floor(Math.random() * 16).toString(16);
   return out;
 }
+
+/** "Tue 29 Dec", the same on every device. */
+export function shortDate(date: string): string {
+  const [day, month, number] = new Date(`${date}T12:00:00`).toDateString().split(" ");
+  return `${day} ${Number(number)} ${month}`;
+}

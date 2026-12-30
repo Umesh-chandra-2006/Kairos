@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { checkWaiting, findLesson, lastAnswer, type PathView, type PublicUser, type SubmitTakeResult, type Waiting } from "@kairos/shared";
+import { checkWaiting, findLesson, lastAnswer, shortDate, type PathView, type PublicUser, type SubmitTakeResult, type Waiting } from "@kairos/shared";
 import { api, errorMessage } from "../api";
 import { Player } from "../Player";
-import { BandChip, shortDate, Stat } from "../ui";
+import { BandChip, Stat } from "../ui";
 import { loadUnsent, removeUnsent, seenHeldTakes, type UnsentRecording } from "../unsent";
 
 interface Props {

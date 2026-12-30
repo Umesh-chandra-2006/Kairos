@@ -5,6 +5,7 @@ import { parseNames } from "@kairos/shared";
 import { api, errorMessage, PRIVACY_URL, TERMS_URL } from "../../src/api";
 import { NamesField } from "../../src/screens/NamesField";
 import { useSession } from "../../src/session";
+import { TourTarget } from "../../src/Tour";
 import { Button, Card, Chevron, fonts, Row, Screen, Stat, T, useAppearance, useTheme, type Appearance } from "../../src/ui";
 import { useOnFocus } from "../../src/useOnFocus";
 
@@ -85,7 +86,7 @@ function NamesCard() {
 export default function ProfileScreen() {
   const router = useRouter();
   const t = useTheme();
-  const { user, path, signOut } = useSession();
+  const { user, path, signOut, setTouring } = useSession();
   const { appearance, setAppearance } = useAppearance();
   const { data } = useOnFocus(loadProgress);
   const [leaving, setLeaving] = useState(false);
@@ -93,19 +94,21 @@ export default function ProfileScreen() {
 
   return (
     <Screen tab>
-      <View style={{ flexDirection: "row", alignItems: "center", gap: 14 }}>
-        <View style={{ width: 60, height: 60, borderRadius: 16, alignItems: "center", justifyContent: "center", backgroundColor: `${t.primary}20` }}>
-          <T style={{ fontFamily: fonts.displaySemi, fontSize: 22, lineHeight: 30, color: t.primary }}>{initials(user.name)}</T>
+      <TourTarget tab="profile">
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 14 }}>
+          <View style={{ width: 60, height: 60, borderRadius: 16, alignItems: "center", justifyContent: "center", backgroundColor: `${t.primary}20` }}>
+            <T style={{ fontFamily: fonts.displaySemi, fontSize: 22, lineHeight: 30, color: t.primary }}>{initials(user.name)}</T>
+          </View>
+          <View style={{ flex: 1 }}>
+            <T variant="heading" numberOfLines={1}>
+              {user.name}
+            </T>
+            <T variant="hint" numberOfLines={1}>
+              {user.email}
+            </T>
+          </View>
         </View>
-        <View style={{ flex: 1 }}>
-          <T variant="heading" numberOfLines={1}>
-            {user.name}
-          </T>
-          <T variant="hint" numberOfLines={1}>
-            {user.email}
-          </T>
-        </View>
-      </View>
+      </TourTarget>
 
       <View style={{ flexDirection: "row", gap: 10 }}>
         <Stat value={path?.progress.streak ?? "–"} label="streak" />
@@ -128,6 +131,7 @@ export default function ProfileScreen() {
       <T variant="eyebrow">Account</T>
       <Card style={{ paddingVertical: 4, gap: 0 }}>
         <LinkRow first title="Settings" detail="Reminder, password, your data" onPress={() => router.push("/settings")} />
+        <LinkRow title="Take the tour" detail="A short walk through the five tabs" onPress={() => setTouring(true)} />
         <LinkRow title="Privacy notice" onPress={() => void Linking.openURL(PRIVACY_URL)} />
         <LinkRow title="Terms of service" onPress={() => void Linking.openURL(TERMS_URL)} />
       </Card>

@@ -1,53 +1,90 @@
 import { Fragment } from "react";
 import { View } from "react-native";
-import Svg, { Circle, Line, Polygon, Rect, Text as SvgText } from "react-native-svg";
-import { BAND_LABELS, SKILLS, type Band, type ProgressOverview } from "@kairos/shared";
-import { fonts, useTheme } from "./ui";
+import Svg, { Circle, Polygon, Rect, Text as SvgText } from "react-native-svg";
+import { BAND_LABELS, radarCaption, SKILLS, trendLine, type Band, type ProgressOverview } from "@kairos/shared";
+import { fonts, T, useTheme } from "./ui";
 
 const LEVEL: Record<Band, number> = { needs_work: 1, solid: 2, strong: 3 };
+const BANDS: Band[] = ["needs_work", "solid", "strong"];
 const SKILL_LABELS = { content: "Content", structure: "Structure", delivery: "Delivery" };
 
-/** The skill radar: one corner per skill, one ring per band. Words only, never a number. */
+/** The skill radar: one corner per skill, one coloured ring per band. Words only, never a number. */
 export function SkillRadar({ skills }: { skills: ProgressOverview["skills"] }) {
   const t = useTheme();
-  const center = { x: 150, y: 124 };
-  const radius = 84;
   const at = (i: number, level: number) => {
     const angle = -Math.PI / 2 + (i * 2 * Math.PI) / SKILLS.length;
-    return { x: center.x + Math.cos(angle) * radius * (level / 3), y: center.y + Math.sin(angle) * radius * (level / 3) };
+    return { x: 150 + Math.cos(angle) * 88 * (level / 3), y: 116 + Math.sin(angle) * 88 * (level / 3) };
   };
   const points = (level: (i: number) => number) => SKILLS.map((_, i) => at(i, level(i))).map((p) => `${p.x},${p.y}`).join(" ");
   const levels = SKILLS.map((skill) => (skills[skill].band ? LEVEL[skills[skill].band!] : 0));
   const summary = SKILLS.map((s) => `${SKILL_LABELS[s]}: ${skills[s].band ? BAND_LABELS[skills[s].band!] : "no grade yet"}`).join(", ");
+  const caption = radarCaption(skills.gradedTakes);
+  const trend = trendLine(skills);
   return (
-    <View accessible accessibilityLabel={summary} style={{ alignItems: "center" }}>
-      <Svg width="100%" height={232} viewBox="0 0 300 232">
-        {[1, 2, 3].map((level) => (
-          <Polygon key={level} points={points(() => level)} fill="none" stroke={t.muted} strokeOpacity={0.35} strokeWidth={1} />
-        ))}
-        {SKILLS.map((skill, i) => {
-          const end = at(i, 3);
-          return <Line key={skill} x1={center.x} y1={center.y} x2={end.x} y2={end.y} stroke={t.muted} strokeOpacity={0.35} strokeWidth={1} />;
-        })}
-        <Polygon points={points((i) => levels[i]!)} fill={t.primary} fillOpacity={0.2} stroke={t.primary} strokeWidth={2} strokeLinejoin="round" />
-        {SKILLS.map((skill, i) => {
-          const dot = at(i, levels[i]!);
-          const corner = at(i, 3);
-          const band = skills[skill].band;
-          const y = i === 0 ? corner.y - 22 : corner.y + 20;
-          return (
-            <Fragment key={skill}>
-              {band && <Circle cx={dot.x} cy={dot.y} r={4} fill={t.primary} />}
-              <SvgText x={corner.x} y={y} textAnchor="middle" fontFamily={fonts.bodySemi} fontSize={12} fill={t.text}>
-                {SKILL_LABELS[skill]}
-              </SvgText>
-              <SvgText x={corner.x} y={y + 14} textAnchor="middle" fontFamily={fonts.label} fontSize={10} fill={band ? t.bands[band].fg : t.muted}>
-                {band ? BAND_LABELS[band] : "–"}
-              </SvgText>
+    <View style={{ gap: 12 }}>
+      <View accessible accessibilityLabel={summary} style={{ width: "100%", maxWidth: 400, aspectRatio: 300 / 186, alignSelf: "center" }}>
+        <Svg width="100%" height="100%" viewBox="0 0 300 186">
+          {[...BANDS].reverse().map((band) => (
+            <Fragment key={band}>
+              <Polygon points={points(() => LEVEL[band])} fill={t.surface} />
+              <Polygon points={points(() => LEVEL[band])} fill={t.bands[band].fg} fillOpacity={0.11} stroke={t.bands[band].fg} strokeOpacity={0.6} strokeWidth={1} />
             </Fragment>
-          );
-        })}
-      </Svg>
+          ))}
+          {skills.gradedTakes > 0 && (
+            <Polygon points={points((i) => levels[i]!)} fill={t.primary} fillOpacity={0.28} stroke={t.text} strokeWidth={2.2} strokeLinejoin="round" />
+          )}
+          {SKILLS.map((skill, i) => {
+            const band = skills[skill].band;
+            const dot = at(i, levels[i]!);
+            const corner = at(i, 3);
+            return (
+              <Fragment key={skill}>
+                {band && <Circle cx={dot.x} cy={dot.y} r={5.5} fill={t.bands[band].fg} stroke={t.surface} strokeWidth={2} />}
+                <SvgText x={corner.x} y={i === 0 ? corner.y - 10 : corner.y + 20} textAnchor="middle" fontFamily={fonts.bodySemi} fontSize={12.5} fill={t.text}>
+                  {SKILL_LABELS[skill]}
+                </SvgText>
+              </Fragment>
+            );
+          })}
+        </Svg>
+      </View>
+      <View style={{ flexDirection: "row", flexWrap: "wrap", justifyContent: "center", columnGap: 14, rowGap: 6 }}>
+        {BANDS.map((band) => (
+          <View key={band} style={{ flexDirection: "row", alignItems: "center", gap: 5 }}>
+            <View style={{ width: 9, height: 9, borderRadius: 9, backgroundColor: t.bands[band].fg }} />
+            <T variant="hint">{BAND_LABELS[band]}</T>
+          </View>
+        ))}
+      </View>
+      {skills.gradedTakes > 0 && (
+        <View style={{ gap: 9, paddingTop: 12, borderTopWidth: 1, borderTopColor: t.line }}>
+          {SKILLS.map((skill) => {
+            const { band, recent } = skills[skill];
+            return (
+              <View key={skill} style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+                <T strong style={{ width: 82 }}>
+                  {SKILL_LABELS[skill]}
+                </T>
+                <View style={{ flex: 1, flexDirection: "row", gap: 5 }}>
+                  {recent.map((one, i) => (
+                    <View key={i} style={{ width: 16, height: 8, borderRadius: 4, backgroundColor: t.bands[one].fg }} />
+                  ))}
+                </View>
+                <View style={{ borderRadius: 999, paddingHorizontal: 10, paddingVertical: 3, backgroundColor: band ? t.bands[band].bg : "transparent" }}>
+                  <T style={{ fontFamily: fonts.label, fontSize: 11, lineHeight: 16, color: band ? t.bands[band].fg : t.muted }}>
+                    {band ? BAND_LABELS[band] : "not measured"}
+                  </T>
+                </View>
+              </View>
+            );
+          })}
+        </View>
+      )}
+      {trend && <T>{trend}</T>}
+      <View>
+        {caption.title && <T strong>{caption.title}</T>}
+        <T variant="hint">{caption.text}</T>
+      </View>
     </View>
   );
 }

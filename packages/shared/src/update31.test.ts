@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isOlderVersion, lastAnswer, radarCaption, wordlessText, type PathView } from "./index";
+import { shortDate, isOlderVersion, lastAnswer, radarCaption, wordlessText, type PathView } from "./index";
 
 describe("isOlderVersion", () => {
   it("compares number by number", () => {
@@ -38,4 +38,11 @@ describe("lastAnswer", () => {
 
 it("words the humming note with its length and place", () => {
   expect(wordlessText({ atSec: 2, seconds: 3 })).toContain("about 3 seconds of humming or another sound without words, from 0:02");
+});
+
+describe("shortDate", () => {
+  it("writes the day before the month, without a leading zero", () => {
+    expect(shortDate("2026-12-29")).toBe("Tue 29 Dec");
+    expect(shortDate("2027-01-03")).toBe("Sun 3 Jan");
+  });
 });

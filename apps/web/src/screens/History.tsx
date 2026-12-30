@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
-import { findLesson, missingBand, type HistoryPage, type PathView } from "@kairos/shared";
+import { findLesson, missingBand, shortDate, type HistoryPage, type PathView } from "@kairos/shared";
 import { api, errorMessage } from "../api";
 import { Player } from "../Player";
-import { BandChip, shortDate } from "../ui";
+import { BandChip } from "../ui";
 
 /** Past answers, newest first. Opening one shows it in full, with the button to delete it. */
 interface Props {

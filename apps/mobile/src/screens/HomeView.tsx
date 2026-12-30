@@ -1,15 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Text, View } from "react-native";
 import { useFocusEffect, useRouter } from "expo-router";
-import { checkWaiting, findLesson, type PathLesson, type SubmitTakeResult, type Waiting } from "@kairos/shared";
+import { checkWaiting, findLesson, lastAnswer, shortDate, type SubmitTakeResult, type Waiting } from "@kairos/shared";
 import { api, errorMessage, submitTake } from "../api";
+import { Player } from "../Player";
 import { useSession } from "../session";
+import { TourTarget } from "../Tour";
 import { loadUnsent, removeUnsent, seenHeldTakes, type UnsentRecording } from "../unsent";
 import { BandChip, Button, Card, fonts, Pill, Row, Screen, Stat, T, Tag, useTheme } from "../ui";
-
-function shortDate(date: string): string {
-  return new Date(`${date}T12:00:00`).toDateString().slice(0, 10);
-}
+import { UpdateCard } from "../update";
+import { PathPending } from "./PathPending";
 
 /** A recording the server has not answered for yet (kept on this phone), with a button to send it. */
 function UnsentCard({
@@ -102,31 +102,6 @@ function UnsentCard({
   );
 }
 
-function LessonRow({ lesson, isToday, onStart }: { lesson: PathLesson; isToday: boolean; onStart: () => void }) {
-  const t = useTheme();
-  const locked = lesson.status === "locked";
-  return (
-    <View style={{ borderTopWidth: 1, borderTopColor: t.line, paddingVertical: 12, gap: 8 }}>
-      <View style={{ flexDirection: "row", gap: 10 }}>
-        <T style={{ color: lesson.status === "done" ? t.success : locked ? t.muted : t.primary }}>
-          {lesson.status === "done" ? "✓" : locked ? "🔒" : "●"}
-        </T>
-        <T variant={locked ? "muted" : "body"} strong={isToday} style={{ flex: 1 }}>
-          {locked ? `Rep ${lesson.order}` : lesson.prompt}
-        </T>
-      </View>
-      {lesson.latest && (
-        <Row>
-          <BandChip label="Content" band={lesson.latest.contentBand} />
-          <BandChip label="Structure" band={lesson.latest.structureBand} />
-          <BandChip label="Delivery" band={lesson.latest.deliveryBand} missing="not measured" />
-        </Row>
-      )}
-      {!locked && <Button small label={lesson.status === "done" ? "Try again" : "Start"} onPress={onStart} />}
-    </View>
-  );
-}
-
 const DAY_SECONDS = 24 * 60 * 60;
 
 /** Seconds until midnight on this phone, when the next rep unlocks. */
@@ -160,10 +135,11 @@ function greeting(): string {
   return hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
 }
 
+/** Today: the one rep, the streak and the newest answer. Everything else is in Practice. */
 export function HomeView() {
   const router = useRouter();
   const t = useTheme();
-  const { user, path, pathError, reloadPath } = useSession();
+  const { user, path, reloadPath } = useSession();
   const [notice, setNotice] = useState<string | null>(null);
   const [arrived, setArrived] = useState<number | null>(null);
   const [seen, setSeen] = useState<Set<number> | null>(null);
@@ -190,25 +166,9 @@ export function HomeView() {
     }, [gradeSoon, reloadPath]),
   );
 
-  if (!path) {
-    return (
-      <Screen tab scroll={false}>
-        <View style={{ flex: 1, justifyContent: "center", gap: 16 }}>
-          {pathError ? (
-            <>
-              <T variant="error" style={{ textAlign: "center" }}>
-                {pathError}
-              </T>
-              <Button label="Try again" onPress={() => void reloadPath()} />
-            </>
-          ) : (
-            <ActivityIndicator />
-          )}
-        </View>
-      </Screen>
-    );
-  }
+  if (!path) return <PathPending />;
 
+  const last = lastAnswer(path);
   const today = path.today.lessonId ? findLesson(path, path.today.lessonId) : null;
   const startRep = (lessonId: number) => router.push({ pathname: "/rep/[lessonId]", params: { lessonId: String(lessonId) } });
   const openTake = (takeId: number) => router.push({ pathname: "/take/[takeId]", params: { takeId: String(takeId) } });
@@ -225,6 +185,7 @@ export function HomeView() {
         <Pill>🔥 {path.progress.streak}-day streak</Pill>
       </View>
 
+      <UpdateCard />
       {user && (
         <UnsentCard
           userId={user.id}
@@ -276,30 +237,35 @@ export function HomeView() {
       )}
 
       {today && (
-        <Card>
-          <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
-            <T variant="eyebrow">
-              {path.today.repDone ? "Done for today" : path.today.courseComplete ? "Today's practice" : "Today's rep"}
-            </T>
-            <Countdown done={path.today.repDone} />
-          </View>
-          <T variant="prompt">{today.lesson.prompt}</T>
-          <Row>
-            <Tag label={today.unit.skill} />
-            <Tag label="90 seconds" />
-          </Row>
-          <Button
-            kind="primary"
-            label={path.today.repDone ? "Try it again" : "Start today's rep →"}
-            onPress={() => startRep(today.lesson.id)}
-          />
-          {path.today.repDone && (
-            <T variant="hint">
-              Nice work, {user?.name}.{" "}
-              {path.today.courseComplete ? "You have finished every rep in this course." : "Your next rep unlocks tomorrow."}
-            </T>
-          )}
-        </Card>
+        <TourTarget tab="today">
+          <Card>
+            <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
+              <T variant="eyebrow">
+                {path.today.repDone ? "Done for today" : path.today.courseComplete ? "Today's practice" : "Today's rep"}
+              </T>
+              <Countdown done={path.today.repDone} />
+            </View>
+            <View>
+              <T strong style={{ fontSize: 13, lineHeight: 19, color: t.primary }}>{today.lesson.name}</T>
+              <T variant="prompt">{today.lesson.prompt}</T>
+            </View>
+            <Row>
+              <Tag label={today.unit.skill} />
+              <Tag label="90 seconds" />
+            </Row>
+            <Button
+              kind="primary"
+              label={path.today.repDone ? "Try it again" : "Start today's rep →"}
+              onPress={() => startRep(today.lesson.id)}
+            />
+            {path.today.repDone && (
+              <T variant="hint">
+                Nice work, {user?.name}.{" "}
+                {path.today.courseComplete ? "You have finished every rep in this course." : "Your next rep unlocks tomorrow."}
+              </T>
+            )}
+          </Card>
+        </TourTarget>
       )}
 
       <View style={{ flexDirection: "row", gap: 10 }}>
@@ -308,31 +274,22 @@ export function HomeView() {
         <Stat value={path.progress.freezesRemaining} label="freezes" />
       </View>
 
-      <T variant="heading">{path.course.title}</T>
-      {path.units.map((unit) => (
-        <Card key={unit.id}>
-          <T variant="eyebrow">Unit {unit.order}</T>
-          <T variant="heading">{unit.skill}</T>
-          <T variant="muted">Tip: {unit.tip}</T>
-          {unit.gradedTakes >= 2 && (
-            <Button
-              small
-              label="Hear your progress"
-              onPress={() => router.push({ pathname: "/replay/[unitId]", params: { unitId: String(unit.id) } })}
-            />
-          )}
-          <View>
-            {unit.lessons.map((lesson) => (
-              <LessonRow
-                key={lesson.id}
-                lesson={lesson}
-                isToday={lesson.id === path.today.lessonId}
-                onStart={() => startRep(lesson.id)}
-              />
-            ))}
+      {last && (
+        <Card>
+          <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
+            <T variant="eyebrow">Last answer</T>
+            <T variant="hint">{shortDate(last.take.date)}</T>
           </View>
+          <T strong>{last.lesson.name}</T>
+          <Row>
+            <BandChip label="Content" band={last.take.contentBand} missing="no grade yet" />
+            <BandChip label="Structure" band={last.take.structureBand} missing="no grade yet" />
+            <BandChip label="Delivery" band={last.take.deliveryBand} missing="not measured" />
+          </Row>
+          <Player key={last.take.id} takeId={last.take.id} durationSec={last.take.durationSec} hasAudio={last.take.hasAudio} log={{ source: "today" }} />
+          <Button kind="link" left label="See the full feedback ›" onPress={() => openTake(last.take.id)} />
         </Card>
-      ))}
+      )}
     </Screen>
   );
 }

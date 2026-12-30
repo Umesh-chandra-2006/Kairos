@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import {
   ActivityIndicator,
   Pressable,
@@ -12,19 +12,34 @@ import {
   type ViewProps,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import Svg, { Circle, Path } from "react-native-svg";
+import Svg, { Circle, Defs, G, LinearGradient, Path, Rect, Stop } from "react-native-svg";
 import { BAND_LABELS, type Band } from "@kairos/shared";
 import { fonts, useTheme } from "./theme";
 
 export { fonts, useAppearance, useTheme, type Appearance } from "./theme";
 
+const tabScrolls = new Set<() => void>();
+/** The tour lights up the top part of each tab. */
+export function scrollTabsToTop(): void {
+  tabScrolls.forEach((scroll) => scroll());
+}
+
 /** `tab`: the screen sits above the tab bar, which already leaves room for the phone's own buttons. */
 export function Screen({ children, scroll = true, tab = false }: { children: ReactNode; scroll?: boolean; tab?: boolean }) {
   const t = useTheme();
+  const list = useRef<ScrollView>(null);
+  useEffect(() => {
+    if (!tab) return;
+    const toTop = () => list.current?.scrollTo({ y: 0, animated: false });
+    tabScrolls.add(toTop);
+    return () => {
+      tabScrolls.delete(toTop);
+    };
+  }, [tab]);
   return (
     <SafeAreaView edges={tab ? ["top", "left", "right"] : undefined} style={[styles.flex, { backgroundColor: t.bg }]}>
       {scroll ? (
-        <ScrollView contentContainerStyle={styles.page} keyboardShouldPersistTaps="handled">
+        <ScrollView ref={list} contentContainerStyle={styles.page} keyboardShouldPersistTaps="handled">
           {children}
         </ScrollView>
       ) : (
@@ -94,6 +109,59 @@ export function Chevron() {
   );
 }
 
+/** The Kairos mark with the name, on the sign-in screen (docs/brand/kairos-symbol.svg). */
+export function Logo() {
+  const bars = [[0, 0, 276], [69, 82, 112], [138, 39, 90], [138, 147, 90], [207, 3, 78], [207, 195, 78]] as const;
+  return (
+    <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+      <Svg width={36} height={36} viewBox="0 0 1024 1024">
+        <Defs>
+          <LinearGradient id="gold" gradientUnits="userSpaceOnUse" x1={0} y1={0} x2={0} y2={276}>
+            <Stop offset={0} stopColor="#FFC720" />
+            <Stop offset={1} stopColor="#E88A00" />
+          </LinearGradient>
+        </Defs>
+        <G transform="translate(217.56 194.56) scale(2.3003)" fill="url(#gold)">
+          {bars.map(([x, y, height]) => (
+            <Rect key={`${x}-${y}`} x={x} y={y} width={49} height={height} rx={24.5} />
+          ))}
+        </G>
+      </Svg>
+      <T style={{ fontFamily: fonts.display, fontSize: 22, lineHeight: 30 }}>Kairos</T>
+    </View>
+  );
+}
+
+export function LockIcon({ size = 14 }: { size?: number }) {
+  const t = useTheme();
+  const line = { stroke: t.muted, strokeWidth: 1.8, strokeLinecap: "round" as const, strokeLinejoin: "round" as const, fill: "none" };
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24">
+      <Rect x={5} y={11} width={14} height={9} rx={2} {...line} />
+      <Path d="M8 11V8a4 4 0 0 1 8 0v3" {...line} />
+    </Svg>
+  );
+}
+
+/** A short message over the page that goes away by itself. */
+export function Toast({ title, text, onClose }: { title: string; text: string; onClose: () => void }) {
+  const t = useTheme();
+  useEffect(() => {
+    const timer = setTimeout(onClose, 6_000);
+    return () => clearTimeout(timer);
+  }, [title, onClose]);
+  return (
+    <Pressable
+      accessibilityLiveRegion="polite"
+      onPress={onClose}
+      style={{ position: "absolute", left: 16, right: 16, bottom: 14, gap: 3, padding: 16, borderRadius: 12, borderWidth: 1, borderColor: t.primary, backgroundColor: t.surface2, elevation: 6 }}
+    >
+      <T strong>{title}</T>
+      <T variant="hint">{text}</T>
+    </Pressable>
+  );
+}
+
 /** A small fact (the streak, a timer). Not a button. */
 export function Pill({ children }: { children: ReactNode }) {
   const t = useTheme();
@@ -141,13 +209,15 @@ interface ButtonProps {
   busy?: boolean;
   selected?: boolean;
   small?: boolean;
+  /** A link that lines up with the text above it instead of standing in the middle. */
+  left?: boolean;
 }
 
-export function Button({ label, onPress, kind = "default", disabled, busy, selected, small }: ButtonProps) {
+export function Button({ label, onPress, kind = "default", disabled, busy, selected, small, left }: ButtonProps) {
   const t = useTheme();
   if (kind === "link") {
     return (
-      <Pressable accessibilityRole="button" onPress={onPress} disabled={disabled} hitSlop={8} style={styles.linkButton}>
+      <Pressable accessibilityRole="button" onPress={onPress} disabled={disabled} hitSlop={8} style={[styles.linkButton, left && { alignSelf: "flex-start" }]}>
         <Text style={[styles.body, { color: t.primary, fontFamily: fonts.bodySemi, fontSize: 14 }]}>{label}</Text>
       </Pressable>
     );

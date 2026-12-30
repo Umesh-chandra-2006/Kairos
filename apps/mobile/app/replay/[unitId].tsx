@@ -1,74 +1,19 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { ActivityIndicator, View } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { setAudioModeAsync, useAudioPlayer, useAudioPlayerStatus } from "expo-audio";
-import { deliveryFacts, formatClock, type ReplayView, type TakeView } from "@kairos/shared";
-import { api, clearAudioCache, downloadTakeAudio, errorMessage } from "../../src/api";
+import { deliveryFacts, shortDate, type ReplayView, type TakeView } from "@kairos/shared";
+import { api, errorMessage } from "../../src/api";
+import { Player } from "../../src/Player";
 import { useSession } from "../../src/session";
 import { BandChip, Button, Card, Row, Screen, T } from "../../src/ui";
 
-function Player({ uri, onFirstPlay }: { uri: string; onFirstPlay: () => void }) {
-  const player = useAudioPlayer({ uri });
-  const status = useAudioPlayerStatus(player);
-  const logged = useRef(false);
-
-  function toggle() {
-    if (status.playing) {
-      player.pause();
-      return;
-    }
-    if (status.duration > 0 && status.currentTime >= status.duration - 0.1) void player.seekTo(0);
-    player.play();
-    if (!logged.current) {
-      logged.current = true;
-      onFirstPlay();
-    }
-  }
-
-  return (
-    <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
-      <Button small kind="primary" label={status.playing ? "Pause" : "Play"} onPress={toggle} />
-      <T variant="muted">
-        {formatClock(status.currentTime)} / {formatClock(status.duration)}
-      </T>
-    </View>
-  );
-}
-
 function TakeCard({ title, take, unitId }: { title: string; take: TakeView; unitId: number }) {
-  const [uri, setUri] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (!take.hasAudio) return;
-    let cancelled = false;
-    downloadTakeAudio(take.id).then(
-      (local) => {
-        if (!cancelled) setUri(local);
-      },
-      (err) => {
-        if (!cancelled) setError(errorMessage(err));
-      },
-    );
-    return () => {
-      cancelled = true;
-    };
-  }, [take.id, take.hasAudio]);
-
   return (
     <Card>
       <T variant="eyebrow">
-        {title} · {new Date(take.createdAt).toLocaleDateString()}
+        {title} · {shortDate(take.date)}
       </T>
-      {!take.hasAudio ? (
-        <T variant="muted">The audio was deleted after 30 days. Your results are kept.</T>
-      ) : uri ? (
-        <Player uri={uri} onFirstPlay={() => void api.logEvent("replay", { unitId, takeId: take.id })} />
-      ) : error ? (
-        <T variant="error">{error}</T>
-      ) : (
-        <ActivityIndicator />
-      )}
+      <Player takeId={take.id} durationSec={take.durationSec} hasAudio={take.hasAudio} log={{ unitId }} />
       <Row>
         <BandChip label="Content" band={take.contentBand} />
         <BandChip label="Structure" band={take.structureBand} />
@@ -89,12 +34,7 @@ export default function ReplayScreen() {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    void setAudioModeAsync({ allowsRecording: false, playsInSilentMode: true });
     api.replay(unitId).then(setReplay, (err) => setError(errorMessage(err)));
-    // The downloaded recordings are only for this screen.
-    return () => {
-      void clearAudioCache();
-    };
   }, [unitId]);
 
   return (
