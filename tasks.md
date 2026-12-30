@@ -26,6 +26,7 @@ Launch work, started 2026-12-20 ("fix everything, make it ready to launch"). Use
 - [ ] Short first-time tour, like Arcanis
 - [ ] A name for each of the 25 reps (user sees the list first); a friendly message on a locked rep; still one new rep a day
 - [ ] Skill radar: average instead of the lower middle band; clearer look
+- [ ] "Update available" message in the phone app, linking to the newest release (user, 2026-12-30)
 - [ ] Fifth tab, Practice: units, reps, try again, playback
 - [ ] Web app in the phone app's look with the same tabs; preview first (user, 2026-12-30, replaces 'not before January 2027')
 

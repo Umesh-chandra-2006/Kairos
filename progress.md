@@ -563,3 +563,9 @@ Checks: The public link gives the same file as the checked APK (SHA-256 equal).
 Decisions: One link that always gives the newest version.
 Broken/blocked: The signing key was not backed up yet (user has the commands).
 Next: Invites tonight (user); then update 3.1 from D:\Kairos-tools\prompts\next-session-update-3.1.md.
+
+## 2026-12-30 17:03
+Done: "Update available" message added to the 3.1 brief and tasks.md.
+Decisions: The user sends the 3.1 link to people themselves once 3.1 is done, because 3.0.0 has no such message.
+Broken/blocked: none new.
+Next: Update 3.1 from D:\Kairos-tools\prompts\next-session-update-3.1.md.
